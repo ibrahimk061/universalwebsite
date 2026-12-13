@@ -63,7 +63,7 @@ return new class extends Migration
             $table->foreignId('shipping_class_id')->constrained()->cascadeOnDelete();
             $table->unsignedInteger('cost'); // paisa
             $table->timestamps();
-            $table->unique(['shipping_method_id', 'shipping_class_id']);
+            $table->unique(['shipping_method_id', 'shipping_class_id'], 'shipping_class_costs_method_class_unique');
         });
 
         Schema::table('products', function (Blueprint $table) {
