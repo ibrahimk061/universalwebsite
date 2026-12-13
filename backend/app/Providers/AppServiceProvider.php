@@ -2,8 +2,12 @@
 
 namespace App\Providers;
 
+use App\Domain\Catalog\Models\Attribute;
+use App\Domain\Catalog\Models\AttributeSet;
+use App\Domain\Catalog\Models\Brand;
 use App\Domain\Catalog\Models\Category;
 use App\Policies\ActivityPolicy;
+use App\Policies\CatalogReferencePolicy;
 use App\Policies\CategoryPolicy;
 use App\Support\Phone\BangladeshPhone;
 use Illuminate\Auth\Notifications\ResetPassword;
@@ -27,6 +31,9 @@ class AppServiceProvider extends ServiceProvider
     {
         Gate::policy(Activity::class, ActivityPolicy::class);
         Gate::policy(Category::class, CategoryPolicy::class);
+        foreach ([Brand::class, Attribute::class, AttributeSet::class] as $model) {
+            Gate::policy($model, CatalogReferencePolicy::class);
+        }
 
         // Short, stable type names in polymorphic columns (slugs, faqs, seo_metadata).
         Relation::morphMap(['category' => Category::class]);

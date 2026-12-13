@@ -83,7 +83,7 @@ Order is the dependency order. Each item is one or a few PRs.
 - **Depends on:** P1-1, D-10.
 
 ### P1-3 Catalog
-Delivered in parts: **P1-3a** slugs, redirects, categories (admin + public API), SEO metadata, FAQs, rich-text sanitiser; **P1-3b** brands, attributes, attribute sets, products, variants; **P1-3c** images and product API.
+Delivered in parts: **P1-3a** slugs, redirects, categories (admin + public API), SEO metadata, FAQs, rich-text sanitiser; **P1-3b** brands, attributes + values, attribute sets (admin); **P1-3c** products and variants (generator, SKUs, prices); **P1-3d** images and public product API.
 - **Do:** categories (tree), brands, attributes + values, attribute sets per industry, products (simple/variable/bundle), variants with generator, images with alt text, SEO fields, SEO content blocks (top intro, bottom rich text, FAQ list, optional category price table; `ARCHITECTURE.md` §5.1), slug + redirect on change, Filament resources (form tabs per blueprint §10.3), public catalog endpoints.
 - **Acceptance:** unique SKU and combination enforced; generator warns above 50 combinations and never overwrites existing SKUs; simple product has one variant; public API hides cost price and draft products; category tree limited to 3 levels with full-path URLs; renaming or moving a category creates 301s for it and all its descendants; product slug change creates 301; a slug already used by any product, page, top-level category or reserved word is rejected.
 - **Depends on:** P1-2, **D-6**.
