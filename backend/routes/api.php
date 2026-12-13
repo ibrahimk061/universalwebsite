@@ -51,7 +51,8 @@ Route::middleware('throttle:120,1')->name('api.v1.')->group(function () {
         ->where('slug', '[a-z0-9\-]+')
         ->name('products.show');
     Route::get('/resolve', ResolvePathController::class)->name('resolve');
-    Route::get('/appearance', AppearanceController::class)->name('appearance');
+    Route::get('/appearance', [AppearanceController::class, 'show'])->name('appearance');
+    Route::get('/sections', [AppearanceController::class, 'sections'])->name('sections');
 });
 
 // Delivery areas and charge estimates (docs/API_CONTRACT.md §3).

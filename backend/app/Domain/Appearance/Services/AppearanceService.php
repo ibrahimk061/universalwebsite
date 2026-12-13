@@ -4,9 +4,11 @@ namespace App\Domain\Appearance\Services;
 
 use App\Domain\Appearance\Exceptions\AppearanceRuleViolation;
 use App\Domain\Appearance\Models\AppearanceVersion;
+use App\Domain\Appearance\Support\Banners;
 use App\Domain\Appearance\Support\Contrast;
 use App\Domain\Appearance\Support\CustomCss;
 use App\Domain\Appearance\Support\Menus;
+use App\Domain\Appearance\Support\Sections;
 use App\Domain\Appearance\Support\Widgets;
 use App\Domain\Identity\Enums\Permission;
 use App\Domain\Media\Models\Media;
@@ -227,6 +229,26 @@ final class AppearanceService
         $this->authorize($actor, Permission::AppearanceManage);
         $widgets = Widgets::normalise($input);
         $this->update($actor, fn (array $data) => ['widgets' => $widgets] + $data, 'Widgets updated');
+    }
+
+    /**
+     * @param  array<int, mixed>  $input  Filament Builder items [{type, data}]
+     */
+    public function saveSections(array $input, User $actor): void
+    {
+        $this->authorize($actor, Permission::AppearanceManage);
+        $sections = Sections::normalise($input);
+        $this->update($actor, fn (array $data) => ['sections' => $sections] + $data, 'Sections updated');
+    }
+
+    /**
+     * @param  array<int, mixed>  $input
+     */
+    public function saveBanners(array $input, User $actor): void
+    {
+        $this->authorize($actor, Permission::AppearanceManage);
+        $banners = Banners::normalise($input);
+        $this->update($actor, fn (array $data) => ['banners' => $banners] + $data, 'Banners updated');
     }
 
     /**

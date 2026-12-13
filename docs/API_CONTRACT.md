@@ -108,12 +108,30 @@ The store's **published** appearance (`Cache-Control: public, max-age=60`; Next.
 
 **Widgets (built, P1-8b):** non-empty areas (`footer_1..4`, `footer_bottom`), each a list of `{ "type": "text|links|contact|social|payment_icons", "data": { "title": …, … } }`. Text is sanitised HTML; links are safe URLs; social links are https only.
 
-Sections and banners arrive in P1-8c. Tracking IDs come from Integrations → Marketing (P1-11).
+**Banners (built, P1-8c):** only enabled, in-schedule banners: `{ "id", "kind": "popup|top_bar", "text", "image": {url,alt,width,height}|null, "mobile_image", "link", "button_label", "pages": "all|home", "frequency": "every_visit|once_per_session|once_per_day|once", "ends_at" }`. The storefront enforces the frequency per visitor (local storage keyed by `id`).
+
+Tracking IDs come from Integrations → Marketing (P1-11).
 
 Menu item URLs are resolved by the API (categories → full category path, products → root slug). Inactive/unpublished targets are dropped. Menus are max 3 levels.
 
-### `GET /sections?page=home`
-Enabled, in-schedule sections of the published version, in order. Each: `id, type, variant, visible_on, settings` plus resolved `data` (e.g. products for `featured_products`, categories for `category_showcase`). Product data uses the normal card shape. Empty sections are omitted.
+### `GET /sections?page=home` (built, P1-8c)
+Enabled, in-schedule sections of the published version (or the draft with `?preview=<token>`), in order. Only `page=home` exists for now (other pages → 404). Each item: `id` (stable uuid), `type`, `variant`, `title`, `visible_on` (`all|mobile|desktop`) plus type fields:
+
+| type | fields |
+|---|---|
+| `hero_slider` | `slides[{image, mobile_image, heading, text, cta_label, link}]`, `tiles[{image, label, link}]` (0–2) |
+| `image_banner` | `image, mobile_image, link` |
+| `dual_promo` | `tiles` (2) |
+| `marquee` | `messages[]`, `link` (respect `prefers-reduced-motion`) |
+| `product_grid` | `source` (`featured|latest|sale|category|manual`), `products[]` (normal card shape; published only; hand-picked order kept), `view_all_link` |
+| `category_showcase` | `categories[{id, name, url, image}]` (visible only) |
+| `service_cards` | `cards[{icon, title, text}]` |
+| `testimonials` | `items[{name, location, quote}]` (real customer quotes entered by staff) |
+| `video` | `url` (https YouTube/Vimeo only) |
+| `rich_text` | `html` (sanitised) |
+| `faq` | `items[{question, answer}]` (answer sanitised HTML; storefront emits FAQPage JSON-LD) |
+
+A product or category section with nothing to show is omitted. `Cache-Control: public, max-age=60` (preview: `no-store`).
 
 ### `GET /categories`
 Tree of visible categories, max 3 levels: `id, name, slug, path, url, image ({url, alt} or null), children[]`. A category is visible only if it and all its ancestors are active. Cached; cleared on any category change.
