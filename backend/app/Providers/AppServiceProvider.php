@@ -6,6 +6,8 @@ use App\Domain\Catalog\Models\Attribute;
 use App\Domain\Catalog\Models\AttributeSet;
 use App\Domain\Catalog\Models\Brand;
 use App\Domain\Catalog\Models\Category;
+use App\Domain\Catalog\Models\Product;
+use App\Domain\Catalog\Models\ProductVariant;
 use App\Policies\ActivityPolicy;
 use App\Policies\CatalogReferencePolicy;
 use App\Policies\CategoryPolicy;
@@ -36,7 +38,7 @@ class AppServiceProvider extends ServiceProvider
         }
 
         // Short, stable type names in polymorphic columns (slugs, faqs, seo_metadata).
-        Relation::morphMap(['category' => Category::class]);
+        Relation::morphMap(['category' => Category::class, 'product' => Product::class, 'product_variant' => ProductVariant::class]);
 
         // Staff (and later customer) passwords. In production, also reject
         // passwords found in known data breaches.
