@@ -25,7 +25,7 @@ class BlockedPhoneResource extends Resource
 {
     protected static ?string $model = BlockedPhone::class;
 
-    protected static ?string $slug = 'orders/blocked-phones';
+    protected static ?string $slug = 'blocked-phones';
 
     protected static ?string $modelLabel = 'blocked phone';
 
