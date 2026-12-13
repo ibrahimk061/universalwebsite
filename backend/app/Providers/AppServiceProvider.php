@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Domain\Appearance\Models\AppearanceVersion;
 use App\Domain\Catalog\Models\Attribute;
 use App\Domain\Catalog\Models\AttributeSet;
 use App\Domain\Catalog\Models\Brand;
@@ -19,6 +20,7 @@ use App\Domain\Shipping\Models\ShippingMethod;
 use App\Domain\Shipping\Models\ShippingZone;
 use App\Domain\Tax\Models\VatRate;
 use App\Policies\ActivityPolicy;
+use App\Policies\AppearancePolicy;
 use App\Policies\CatalogReferencePolicy;
 use App\Policies\CategoryPolicy;
 use App\Policies\IntegrationPolicy;
@@ -55,6 +57,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(ProductVariant::class, ProductPolicy::class);
         Gate::policy(VatRate::class, SettingsPolicy::class);
         Gate::policy(BlockedPhone::class, OrderPolicy::class);
+        Gate::policy(AppearanceVersion::class, AppearancePolicy::class);
         Gate::policy(Order::class, OrderPolicy::class);
         Gate::policy(Integration::class, IntegrationPolicy::class);
         Gate::policy(IntegrationLog::class, IntegrationPolicy::class);

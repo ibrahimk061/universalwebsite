@@ -1,0 +1,177 @@
+<?php
+
+namespace Tests\Feature\Appearance;
+
+use App\Domain\Appearance\Exceptions\AppearanceRuleViolation;
+use App\Domain\Appearance\Models\AppearanceVersion;
+use App\Domain\Appearance\Services\AppearanceService;
+use App\Domain\Appearance\Services\ThemeRegistry;
+use App\Domain\Appearance\Support\Contrast;
+use App\Domain\Appearance\Support\CustomCss;
+use App\Domain\Identity\Enums\StaffRole;
+use App\Models\User;
+use Database\Seeders\RolesAndPermissionsSeeder;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Spatie\Activitylog\Models\Activity;
+use Tests\TestCase;
+
+class AppearanceServiceTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private AppearanceService $service;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(RolesAndPermissionsSeeder::class);
+        $this->service = app(AppearanceService::class);
+    }
+
+    private function staff(StaffRole $role): User
+    {
+        return User::factory()->staff($role)->create();
+    }
+
+    /** @return array<string, mixed> */
+    private function designInput(array $colors = []): array
+    {
+        $design = $this->service->draftData()['design'];
+        $design['colors'] = array_replace($design['colors'], $colors);
+
+        return $design;
+    }
+
+    public function test_baby_theme_defaults_pass_wcag_aa(): void
+    {
+        $baby = app(ThemeRegistry::class)->find('baby');
+        $this->assertNotNull($baby);
+        $this->assertSame([], AppearanceService::contrastIssues($baby['default_design']['colors']));
+        $this->assertSame(21.0, Contrast::ratio('#000000', '#FFFFFF'));
+    }
+
+    public function test_fresh_install_serves_theme_defaults_without_a_published_version(): void
+    {
+        $this->getJson('/api/v1/appearance')->assertOk()
+            ->assertJsonPath('data.theme', 'baby')
+            ->assertJsonPath('data.version', null)
+            ->assertJsonPath('data.design.colors.primary', '#B83E70')
+            ->assertHeader('Cache-Control', 'max-age=60, public');
+    }
+
+    public function test_draft_changes_are_invisible_until_published_and_logged(): void
+    {
+        $editor = $this->staff(StaffRole::ContentEditor);
+        $manager = $this->staff(StaffRole::Manager);
+
+        $warnings = $this->service->saveDesign($this->designInput(['primary' => '#ffb6c1']), $editor);
+        $this->assertNotEmpty($warnings, 'Light pink with white button text must be flagged');
+        $this->getJson('/api/v1/appearance')->assertJsonPath('data.design.colors.primary', '#B83E70');
+        $this->assertTrue($this->service->hasUnpublishedChanges());
+
+        // Content editors draft; only publishers publish.
+        try {
+            $this->service->publish($editor);
+            $this->fail('Content editor must not publish');
+        } catch (AuthorizationException) {
+        }
+
+        $version = $this->service->publish($manager, 'Pink test');
+        $this->getJson('/api/v1/appearance')->assertJsonPath('data.design.colors.primary', '#FFB6C1')
+            ->assertJsonPath('data.version.id', $version->id);
+        $this->assertFalse($this->service->hasUnpublishedChanges());
+        $this->assertSame(2, Activity::query()->where('log_name', 'appearance')->count());
+    }
+
+    public function test_preview_token_shows_the_draft_and_expires(): void
+    {
+        $editor = $this->staff(StaffRole::ContentEditor);
+        $this->service->saveDesign($this->designInput(['accent' => '#FFE08A']), $editor);
+        $token = $this->service->previewToken($editor);
+
+        $this->getJson('/api/v1/appearance?preview='.$token)->assertOk()
+            ->assertJsonPath('data.preview', true)
+            ->assertJsonPath('data.design.colors.accent', '#FFE08A')
+            ->assertHeader('Cache-Control', 'no-store, private');
+        $this->getJson('/api/v1/appearance?preview=bad')->assertForbidden();
+
+        $expired = $this->service->previewToken($editor, time() - AppearanceService::PREVIEW_TTL_SECONDS - 10);
+        $this->assertFalse($this->service->verifyPreviewToken($expired));
+        $this->assertFalse($this->service->verifyPreviewToken(substr($token, 0, -1).'0'));
+    }
+
+    public function test_invalid_design_values_are_refused(): void
+    {
+        $editor = $this->staff(StaffRole::ContentEditor);
+
+        foreach ([
+            ['colors' => ['primary' => 'red']],
+            ['fonts' => ['heading' => 'Comic Sans']],
+            ['header_style' => 'not-in-theme'],
+            ['logo_media_id' => 999],
+        ] as $bad) {
+            try {
+                $this->service->saveDesign(array_replace_recursive($this->designInput(), $bad), $editor);
+                $this->fail('Should refuse '.json_encode($bad));
+            } catch (AppearanceRuleViolation) {
+            }
+        }
+        $this->assertFalse($this->service->hasUnpublishedChanges());
+    }
+
+    public function test_custom_css_is_owner_only_and_validated(): void
+    {
+        $owner = $this->staff(StaffRole::Owner);
+        $manager = $this->staff(StaffRole::Manager);
+
+        foreach (['@import url(https://x.test/a.css);', 'a{background:url(javascript:alert(1))}', '</style><script>', 'a{width:expression(1)}', 'a{background:url(http://x.test/a.png)}', 'a{content:"\\3c"}'] as $css) {
+            try {
+                CustomCss::validate($css);
+                $this->fail("Should refuse {$css}");
+            } catch (AppearanceRuleViolation) {
+            }
+        }
+        $this->assertSame('.x{color:red;background:url(/a.png)}', CustomCss::validate('.x{color:red;background:url(/a.png)}'));
+
+        $this->service->saveCustomise(['custom_css' => '.x{color:red}', 'verification' => ['google' => 'abc123XYZ_-']], $owner);
+        $this->assertSame('.x{color:red}', $this->service->draftData()['customise']['custom_css']);
+
+        $this->expectException(AuthorizationException::class);
+        $this->service->saveCustomise(['custom_css' => ''], $manager);
+    }
+
+    public function test_switching_theme_with_preset_keeps_a_backup_and_rollback_restores(): void
+    {
+        $owner = $this->staff(StaffRole::Owner);
+        $this->service->saveDesign($this->designInput(['primary' => '#2F6690']), $owner);
+        $first = $this->service->publish($owner);
+
+        $this->service->activateTheme('baby', applyPreset: true, actor: $owner);
+        $this->assertSame('#B83E70', $this->service->draftData()['design']['colors']['primary']);
+        $this->assertSame(1, AppearanceVersion::query()->where('status', 'backup')->count());
+        $this->service->publish($owner);
+        $this->getJson('/api/v1/appearance')->assertJsonPath('data.design.colors.primary', '#B83E70');
+
+        $this->service->rollback($first, $owner);
+        $this->getJson('/api/v1/appearance')->assertJsonPath('data.design.colors.primary', '#2F6690');
+        $this->assertSame('#2F6690', $this->service->draftData()['design']['colors']['primary']);
+    }
+
+    public function test_only_the_last_ten_published_versions_are_kept(): void
+    {
+        $owner = $this->staff(StaffRole::Owner);
+        for ($i = 0; $i < 12; $i++) {
+            $this->service->saveDesign($this->designInput(['primary' => sprintf('#2F66%02d', $i)]), $owner);
+            $this->service->publish($owner);
+        }
+        $this->assertSame(AppearanceService::KEEP_PUBLISHED, AppearanceVersion::query()->where('status', 'published')->count());
+        $this->assertSame(1, AppearanceVersion::query()->where('status', 'draft')->count());
+    }
+
+    public function test_order_support_cannot_edit_appearance(): void
+    {
+        $this->expectException(AuthorizationException::class);
+        $this->service->saveDesign($this->designInput(), $this->staff(StaffRole::OrderSupport));
+    }
+}

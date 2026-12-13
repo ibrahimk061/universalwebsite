@@ -25,9 +25,18 @@ database, admin, domain and active theme. Multi-store tenancy in one install sta
 
 ### 1.1 What a theme is
 
-A theme is a **code package in the storefront**, not something uploaded through admin
-(uploaded code would be a security risk). Each theme lives in
-`frontend/themes/<theme-id>/` and contains:
+A theme is a **code package in Git**, not something uploaded through admin
+(uploaded code would be a security risk).
+
+**As built (P1-8a):** the manifest and default design live in the backend at
+`backend/resources/themes/<theme-id>/theme.json` (read by `ThemeRegistry`; the folder name
+must equal `id`). The storefront package `frontend/themes/<theme-id>/` (P1-9) holds only
+components/overrides and uses the same id; colours, fonts and styles come from `GET /appearance`.
+The Baby theme palette (rose `#B83E70`, denim `#3E6F98`, blush background) is an original
+design by Claude because no reference sites were supplied (owner, 2026-12-13); every default
+pair passes WCAG AA, which a test enforces.
+
+Planned storefront package layout:
 
 ```text
 theme.json            manifest (see below)
@@ -123,12 +132,21 @@ From the reference screenshot plus the blueprint §5.1:
 Each type has a **settings schema** (validated in Laravel), one or more **variants** per
 theme, and a fallback that renders nothing if content is empty.
 
-### 2.2 Draft, preview, publish
+### 2.2 Draft, preview, publish (built in P1-8a)
 
 Appearance changes (Design, Menus, Widgets, Sections, Banners) are saved as **draft**.
 "Preview" opens the storefront with a signed preview token showing the draft. "Publish"
 copies draft → live, records who published, and triggers storefront cache revalidation.
 The last 10 published versions are kept for rollback.
+
+As built: one `draft` row in `appearance_versions`; Publish creates a `published` row (newest =
+live, cached); Restore re-publishes an older version and resets the draft to it; applying a
+theme preset first saves a `backup` row (last 5 kept). Permissions: `appearance.manage` edits
+the draft (Content Editor, Manager, Owner), `appearance.publish` publishes and restores
+(Manager, Owner), `appearance.code` edits Customise (Owner). The preview link is
+`{STOREFRONT_URL}/api/preview?token=…` (the storefront route arrives in P1-9). If
+`STOREFRONT_REVALIDATE_URL` and `STOREFRONT_REVALIDATE_SECRET` are set, Publish calls it
+(best effort, 3 s timeout).
 
 ---
 
