@@ -94,7 +94,9 @@ UNIQUE(`parent_id`, `slug`). **Maximum 3 levels** (owner decision 2026-12-13): c
 
 **category_product** — `category_id`, `product_id`, PK(both).
 
-**product_images** — `id`, `product_id` FK CASCADE, `variant_id` FK nullable, `path`, `alt_text`, `width`, `height`, `sort_order`, timestamps.
+**media_folders** — `id`, `parent_id` FK RESTRICT nullable, `name`, `path` (display, e.g. "Products / Baby clothing"), UNIQUE(`parent_id`,`name`); max 4 levels; logical only (moving never moves files, so URLs stay stable). **media** — `id`, `folder_id` FK NULL ON DELETE, `disk`, `path` UNIQUE (`media/YYYY/MM/…`), `original_name`, `mime_type` (jpeg/png/webp only, checked from file content), `size_bytes`, `width`, `height`, `alt_text` (default), `uploaded_by`, timestamps. Owner request 2026-12-13: product images are picked from this folder-based media library.
+
+**product_images** — `id`, `product_id` FK CASCADE, `media_id` FK RESTRICT (an image in use cannot be deleted), `variant_id` FK NULL ON DELETE, `alt_text` nullable (override; falls back to the media alt, then the product name), `sort_order` (first = main image), timestamps.
 
 **attributes** — `id`, `name`, `slug` UNIQUE, `display_type` ENUM(`select`,`swatch`,`text`,`number`), `is_variation` BOOL, `is_filterable` BOOL, `sort_order`, timestamps.
 
