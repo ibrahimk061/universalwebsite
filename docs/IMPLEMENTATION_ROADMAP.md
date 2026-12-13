@@ -48,6 +48,8 @@ Per `CLAUDE.md` §3 and §12, each backlog item follows the same loop:
 | **D-14** | Should Appearance → Customise allow arbitrary custom JavaScript? | (a) No: custom CSS + analytics ID fields (GA4, GTM, Meta Pixel) only. (b) Yes, Owner only, audit-logged. | (a). Custom JS can steal customer data at checkout if an admin account is compromised, and it forces a weaker Content Security Policy. GTM already covers most marketing tags. | P1-8 Appearance |
 | **D-15** | Build all 6 themes before the first launch, or launch BUBELLE on the Baby theme first? | (a) Baby theme in Phase 1, the other five in Phase 2. (b) All six before launch. | (a). The theme engine is built once in Phase 1, so later themes are mostly tokens, variants and presets, and BUBELLE goes live sooner. | Phase plan |
 | **D-16** | What should each theme look like? | Owner supplies 1–3 reference sites or screenshots per theme, or a designer produces mockups. | References per theme before that theme starts. Claude will not copy another brand's design. | Each theme's build |
+| **D-17** | When does a COD order count as a "purchase" for GA4 / Meta ads? | (a) When the order is placed (standard; ads optimise faster but include orders later cancelled or refused). (b) Only when staff confirm it, sent server-side. (c) Both: browser purchase at placement, plus a server-side "confirmed" / "delivered" event for reporting. | (c) | P1-11 Tracking |
+| **D-18** | Show a cookie consent banner on BUBELLE? | (a) Yes, with Google Consent Mode v2. (b) No banner; tracking on by default, disclosed in the privacy policy. | Confirm the legal requirement for Bangladesh with an adviser; the feature is built either way. | P1-11 Tracking |
 
 Non-blocking preferences (sensible defaults will be proposed in the related PR): guest cart expiry (30 days), max quantity per line (10), order reference format.
 
@@ -120,6 +122,11 @@ Order is the dependency order. Each item is one or a few PRs.
 - **Do:** staging environment, backups + restore test, error monitoring, uptime check, queue worker + scheduler, HTTPS/HSTS/CORS, release checklist from blueprint §22.
 - **Acceptance:** `release-readiness` checklist all pass or explicitly accepted by owner; restore test done; no critical/high findings open.
 - **Depends on:** P1-1…P1-9, **D-11**.
+
+### P1-11 Analytics & marketing tracking
+- **Do:** everything in `docs/TRACKING.md`: tracking settings (GTM, GA4, Meta Pixel, Conversions API token, verification codes), GTM and direct modes, shared event builder, the full GA4 e-commerce dataLayer + matching Meta Pixel events, purchase-once guard, server-side Meta Conversions API with de-duplication, Consent Mode support.
+- **Acceptance:** every event in TRACKING.md §2 fires with server-sourced values; no personal data in the dataLayer; purchase fires once per order (reload test); browser and server Purchase share `event_id`; tracking scripts never block LCP or break the cart when blocked; token encrypted and never logged.
+- **Depends on:** P1-6 (orders), P1-9 (storefront), **D-17, D-18**.
 
 ### 4.1 Phase 2A — one item per theme
 

@@ -96,7 +96,7 @@ The store's **published** appearance, fetched once per revalidation by Next.js (
                "top_bar": {…}, "header_cta": {…}, "footer_1": {…}, "mobile": {…} },
     "widgets": { "footer_1": [ { "type": "contact", "title": "…", "settings": {…} } ] },
     "banners": [ { "kind": "popup", "image": {…}, "link": "…", "frequency": "daily" } ],
-    "analytics": { "ga4": "G-XXXX", "gtm": null, "meta_pixel": null },
+    "tracking": { "gtm": "GTM-XXXX", "ga4": null, "meta_pixel": null, "consent_mode": "granted", "verification": { "google": "…", "meta": "…" } },
     "custom_css": "…"
   }
 }
@@ -273,6 +273,7 @@ Headers: `Idempotency-Key` (required), `X-Cart-Token` or `Authorization`.
 
 ```json
 { "data": { "reference": "BB-7K3Q9M", "status": "pending", "payment_status": "unpaid",
+  "tracking": { "purchase_sent": false, "event_id": "BB-7K3Q9M" },
   "totals": {…}, "items": [ … ], "tracking_url": "/order/BB-7K3Q9M?t=…" } }
 ```
 
@@ -280,6 +281,7 @@ Replaying the same key + payload returns the same `201` body. Same key + differe
 
 ### `GET /orders/{reference}?t={access_token}`
 Guest order lookup. Requires the signed access token issued at placement (prevents reference enumeration / IDOR). Returns status timeline, items, totals, masked phone and address.
+`POST /orders/{reference}/tracking/purchase-sent?t=…` marks the browser `purchase` event as sent (idempotent), so the confirmation page never fires it twice (`docs/TRACKING.md` §3).
 
 ### `POST /orders/{reference}/cancel` (customer)
 Allowed only while `status = pending` (proposal; **D-8**).
