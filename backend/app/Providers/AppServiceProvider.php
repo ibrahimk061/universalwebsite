@@ -8,6 +8,8 @@ use App\Domain\Catalog\Models\Brand;
 use App\Domain\Catalog\Models\Category;
 use App\Domain\Catalog\Models\Product;
 use App\Domain\Catalog\Models\ProductVariant;
+use App\Domain\Integrations\Models\Integration;
+use App\Domain\Integrations\Models\IntegrationLog;
 use App\Domain\Media\Models\Media;
 use App\Domain\Media\Models\MediaFolder;
 use App\Domain\Shipping\Models\ShippingClass;
@@ -17,6 +19,7 @@ use App\Domain\Tax\Models\VatRate;
 use App\Policies\ActivityPolicy;
 use App\Policies\CatalogReferencePolicy;
 use App\Policies\CategoryPolicy;
+use App\Policies\IntegrationPolicy;
 use App\Policies\MediaPolicy;
 use App\Policies\ProductPolicy;
 use App\Policies\SettingsPolicy;
@@ -48,6 +51,8 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(MediaFolder::class, MediaPolicy::class);
         Gate::policy(ProductVariant::class, ProductPolicy::class);
         Gate::policy(VatRate::class, SettingsPolicy::class);
+        Gate::policy(Integration::class, IntegrationPolicy::class);
+        Gate::policy(IntegrationLog::class, IntegrationPolicy::class);
         foreach ([ShippingZone::class, ShippingMethod::class, ShippingClass::class] as $model) {
             Gate::policy($model, ShippingPolicy::class);
         }

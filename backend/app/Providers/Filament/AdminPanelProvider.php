@@ -34,7 +34,7 @@ class AdminPanelProvider extends PanelProvider
             // Two-factor (authenticator app) for staff; mandatory for Owner and Manager.
             ->multiFactorAuthentication([AppAuthentication::make()->recoverable()], isRequired: true)
             ->multiFactorAuthenticationRequiredMiddlewareName(RequireTwoFactorForPrivilegedStaff::class)
-            ->navigationGroups(['Staff & Security'])
+            ->navigationGroups(['Catalog', 'Media', 'Delivery', 'Integrations', 'Settings', 'Staff & Security'])
             ->colors([
                 'primary' => Color::Amber,
             ])
