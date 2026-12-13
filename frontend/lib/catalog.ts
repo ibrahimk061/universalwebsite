@@ -1,7 +1,7 @@
 import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
 import { ApiError, apiFetch } from "@/lib/api/client";
-import type { CategoryDetail, Paginated, ProductCard, ProductDetail, ResolvedPath, SitemapData } from "@/lib/api/types";
+import type { CategoryDetail, Paginated, ProductCard, ProductDetail, ResolvedPath, ShippingArea, SitemapData } from "@/lib/api/types";
 
 /**
  * Cached catalogue reads. Prices and stock status change during the day,
@@ -73,5 +73,17 @@ export async function getSitemap(): Promise<SitemapData> {
     return (await apiFetch<{ data: SitemapData }>("/sitemap")).data;
   } catch {
     return { categories: [], products: [] };
+  }
+}
+
+/** Districts and police stations for the checkout address (GET /shipping/areas). Empty when the API is unreachable. */
+export async function getShippingAreas(): Promise<ShippingArea[]> {
+  "use cache";
+  cacheTag("shipping");
+  cacheLife("hours");
+  try {
+    return (await apiFetch<{ data: ShippingArea[] }>("/shipping/areas")).data;
+  } catch {
+    return [];
   }
 }

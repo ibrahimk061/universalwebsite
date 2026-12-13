@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import { AddToCart } from "@/components/cart/AddToCart";
 import { StoreImage } from "@/components/ui/StoreImage";
 import type { ProductDetail } from "@/lib/api/types";
 import { choose, matchVariant, valueState, type Selection } from "@/lib/variants";
@@ -10,9 +11,8 @@ type Props = Pick<ProductDetail, "name" | "images" | "attributes" | "variants" |
 /**
  * Gallery + variant picker + price. Prices shown are the API's (server
  * revalidates them again at checkout); nothing is calculated here.
- * The "Add to cart" button arrives with the cart (P1-9c) in `actions`.
  */
-export function ProductPurchase({ product, heading, actions }: { product: Props; heading: ReactNode; actions?: ReactNode }) {
+export function ProductPurchase({ product, heading }: { product: Props; heading: ReactNode }) {
   const slugs = product.attributes.map((a) => a.slug);
   const [selected, setSelected] = useState<Selection>({});
   const [imageId, setImageId] = useState<number | null>(product.images[0]?.id ?? null);
@@ -135,7 +135,10 @@ export function ProductPurchase({ product, heading, actions }: { product: Props;
           {variant && <p className="text-sm text-muted">SKU: {variant.sku}</p>}
         </div>
 
-        {actions}
+        <AddToCart
+          variant={variant}
+          needsChoice={product.attributes.length > 0 ? `Choose ${product.attributes.map((a) => a.name.toLowerCase()).join(" and ")} first.` : null}
+        />
       </div>
     </div>
   );

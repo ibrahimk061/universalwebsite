@@ -11,6 +11,10 @@ See the root `README.md` for setup and `.env.example` for configuration.
 - `app/[...path]`: every root-level catalogue URL (category / product / old URL → 301 / 404), static per URL.
 - `lib/catalog.ts`: cached catalogue reads; `lib/listing.ts`: filter/sort/page URL state; `lib/variants.ts`: variant picker rules.
 - `components/catalog`: category page, filters, pagination, client listing (`/api/listing/`); `components/product`: product page.
+- Cart and checkout (P1-9c): `lib/shop.ts` is the server-only bridge (cart cookie, secret, shopper IP, same-origin
+  checks) used by `app/api/cart/*` and `app/api/orders/*`; `lib/cart-client.ts` is the browser side.
+  Pages: `components/cart` (add to cart, badge, `/cart/`), `components/checkout` (`/checkout/`, COD only),
+  `components/order` (`/order/{reference}/?t=…`, status and customer cancel while Pending). All noindex.
 - `app/api/preview`, `app/api/revalidate`: Appearance preview and publish hooks (docs/THEME_SYSTEM.md §2.2).
 
 Local run against a local API: set `IMAGE_OPTIMIZATION=false` (the optimiser refuses localhost images).

@@ -196,3 +196,57 @@ export type SitemapData = {
   categories: { url: string; updated_at: string | null }[];
   products: { url: string; updated_at: string | null }[];
 };
+
+// ---- Cart, checkout, orders (docs/API_CONTRACT.md §3–5) ----
+
+export type CartNotice = "price_changed" | "unavailable" | "quantity_over_limit";
+
+export type CartItem = {
+  id: number;
+  variant_id: number;
+  product_name: string;
+  product_url: string;
+  variant_label: string | null;
+  sku: string;
+  image: Image | null;
+  quantity: number;
+  unit_price: Money;
+  line_total: Money;
+  vat_rate: string;
+  availability: "in_stock" | "out_of_stock";
+  max_qty: number;
+  notices: CartNotice[];
+};
+
+export type Totals = { subtotal: Money; vat: Money; discount: Money; shipping: Money | null; total: Money };
+
+export type ShippingOption = { id: number; type: string; title: string; cost: Money; selected?: boolean };
+
+export type Cart = {
+  items: CartItem[];
+  coupon: unknown;
+  totals: Totals;
+  shipping_options: ShippingOption[] | null;
+  valid_for_checkout: boolean;
+};
+
+export type ShippingArea = { district: string; police_stations: string[]; served: boolean };
+
+export type OrderView = {
+  reference: string;
+  status: string;
+  payment_status: string;
+  fulfilment_status: string;
+  payment_method: string;
+  placed_at: string;
+  can_cancel: boolean;
+  customer: { name: string; phone: string };
+  address: { district: string; police_station: string; address_line: string | null; landmark: string | null } | null;
+  shipping: { title: string | null; cost: Money };
+  items: { product_name: string; variant_label: string | null; sku: string; quantity: number; unit_price: Money; line_total: Money; vat_rate: string; vat: Money }[];
+  totals: Required<{ [K in keyof Totals]: Money }>;
+  timeline: { status: string; at: string | null }[];
+  access_token?: string;
+};
+
+export type ApiErrorEnvelope = { error: { code: string; message: string; fields?: Record<string, string[]>; details?: Record<string, unknown> } };

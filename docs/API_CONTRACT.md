@@ -67,6 +67,7 @@ Lists add pagination:
 | `Idempotency-Key` | required on `POST /orders`, `POST /payments/*/initiate` (UUID v4) |
 | `Accept-Language` | Not used yet (D-6 default: single language). Reserved for a later Bengali locale. |
 | `X-Request-Id` | echoed in responses and logs |
+| `X-Client-IP` | Shopper IP forwarded by the storefront server. Laravel trusts it **only** together with a valid `X-Storefront-Secret` (middleware `TrustStorefrontClientIp`), so per-IP rate limits and the order's `ip_address` count the shopper, not the storefront server. |
 
 ### 1.5 Rate limits (initial)
 
@@ -413,6 +414,7 @@ Rules: phones are stored as E.164 (`+8801XXXXXXXXX`); customer passwords need 8+
 |---|---|---|
 | `POST` | Next.js `/api/revalidate` | Called by Laravel queue with shared secret + tags (`appearance`, `product:{id}`, `category:{id}`, …) |
 | `GET` | Next.js `/api/preview?token=` | Enables draft preview for Appearance (signed, short-lived token) |
+| BFF | Next.js `/api/cart/`, `/api/cart/items/`, `/api/cart/items/{id}/`, `/api/cart/quote/`, `/api/orders/`, `/api/orders/{reference}/`, `/api/orders/{reference}/cancel/` (built, P1-9c) | The browser only talks to the storefront. These routes forward to the Laravel endpoints above, keep the cart token in an httpOnly `cart` cookie (sent as `X-Cart-Token`, never returned to the browser), add `X-Storefront-Secret` + `X-Client-IP`, whitelist request fields, and reject writes whose `Origin` is not the store or whose body is not JSON (403/415). |
 | — | Admin | No public admin API. Filament uses Laravel services directly (blueprint §18). |
 
 ---

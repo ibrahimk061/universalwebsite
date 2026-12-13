@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { CartBadge } from "@/components/cart/CartBadge";
 import { DesktopNav } from "@/components/layout/DesktopNav";
 import { MobileNav } from "@/components/layout/MobileNav";
 import { Icon } from "@/components/ui/Icon";
@@ -59,10 +60,7 @@ export function Header({ appearance, storeName }: { appearance: Appearance | nul
           {item.label}
         </SmartLink>
       ))}
-      <Link href="/cart/" prefetch={false} className="rounded-ctl p-2 hover:bg-primary-soft hover:text-primary">
-        <Icon name="bag" className="size-6" />
-        <span className="sr-only">Cart</span>
-      </Link>
+      <CartBadge />
     </div>
   );
 

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { Footer } from "@/components/layout/Footer";
 import { Header } from "@/components/layout/Header";
 import { PopupBanners } from "@/components/layout/PopupBanner";
@@ -71,7 +72,10 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
           {children}
         </main>
         <Footer appearance={appearance} storeName={storeName} />
-        <PopupBanners banners={banners.filter((b) => b.kind === "popup")} />
+        {/* Reads the URL in the browser: its own boundary keeps every page's shell static. */}
+        <Suspense fallback={null}>
+          <PopupBanners banners={banners.filter((b) => b.kind === "popup")} />
+        </Suspense>
       </body>
     </html>
   );

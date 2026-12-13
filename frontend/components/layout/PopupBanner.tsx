@@ -10,6 +10,9 @@ import { shouldShowBanner } from "@/lib/banner-frequency";
 
 const KEY = (id: string) => `banner-seen:${id}`;
 
+/** Never interrupt a purchase with a marketing popup. */
+const QUIET_PATHS = /^\/(cart|checkout|order)(\/|$)/;
+
 function readSeen(id: string): { session: boolean; lastSeenAt: number | null } {
   try {
     const stored = Number(window.localStorage.getItem(KEY(id)));
@@ -40,7 +43,7 @@ function markSeen(id: string): void {
 export function PopupBanners({ banners }: { banners: Banner[] }) {
   const pathname = usePathname();
   const refs = useRef(new Map<string, HTMLDialogElement>());
-  const candidates = banners.filter((b) => b.pages === "all" || pathname === "/");
+  const candidates = QUIET_PATHS.test(pathname) ? [] : banners.filter((b) => b.pages === "all" || pathname === "/");
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
