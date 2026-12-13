@@ -11,6 +11,7 @@ use App\Domain\Catalog\Models\ProductVariant;
 use App\Policies\ActivityPolicy;
 use App\Policies\CatalogReferencePolicy;
 use App\Policies\CategoryPolicy;
+use App\Policies\ProductPolicy;
 use App\Support\Phone\BangladeshPhone;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -33,6 +34,8 @@ class AppServiceProvider extends ServiceProvider
     {
         Gate::policy(Activity::class, ActivityPolicy::class);
         Gate::policy(Category::class, CategoryPolicy::class);
+        Gate::policy(Product::class, ProductPolicy::class);
+        Gate::policy(ProductVariant::class, ProductPolicy::class);
         foreach ([Brand::class, Attribute::class, AttributeSet::class] as $model) {
             Gate::policy($model, CatalogReferencePolicy::class);
         }

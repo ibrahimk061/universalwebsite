@@ -1,0 +1,187 @@
+<?php
+
+namespace Tests\Feature\Admin;
+
+use App\Domain\Catalog\Enums\ProductStatus;
+use App\Domain\Catalog\Enums\StockStatus;
+use App\Domain\Catalog\Models\Attribute;
+use App\Domain\Catalog\Models\Category;
+use App\Domain\Catalog\Models\Product;
+use App\Domain\Catalog\Services\CategoryService;
+use App\Domain\Catalog\Services\ProductService;
+use App\Domain\Identity\Enums\StaffRole;
+use App\Filament\Resources\Products\Pages\CreateProduct;
+use App\Filament\Resources\Products\Pages\EditProduct;
+use App\Filament\Resources\Products\ProductResource;
+use App\Filament\Resources\Products\RelationManagers\VariantsRelationManager;
+use App\Models\User;
+use Database\Seeders\RolesAndPermissionsSeeder;
+use Filament\Actions\Testing\TestAction;
+use Filament\Facades\Filament;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Livewire;
+use Tests\TestCase;
+
+class ProductAdminTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private Category $category;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(RolesAndPermissionsSeeder::class);
+        Filament::setCurrentPanel('admin');
+        $this->category = app(CategoryService::class)->create(['name' => 'Baby']);
+    }
+
+    private function signIn(StaffRole $role): User
+    {
+        $user = User::factory()->staff($role)->create();
+        $user->forceFill(['app_authentication_secret' => 'JBSWY3DPEHPK3PXP'])->save();
+        $this->actingAs($user);
+
+        return $user;
+    }
+
+    public function test_owner_creates_a_simple_product_with_prices_in_taka(): void
+    {
+        $this->signIn(StaffRole::Owner);
+
+        Livewire::test(CreateProduct::class)
+            ->fillForm([
+                'type' => 'simple',
+                'status' => 'active',
+                'name' => 'Cotton Romper',
+                'slug' => 'cotton-romper',
+                'product_code' => 'rmp-001',
+                'category_ids' => [$this->category->id],
+                'variant_regular_price' => '1,250.50',
+                'variant_sale_price' => '999',
+                'variant_cost_price' => '600',
+                'key_features' => ['Soft cotton'],
+            ])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $product = Product::query()->where('slug', 'cotton-romper')->sole();
+        $variant = $product->variants()->sole();
+        $this->assertSame(ProductStatus::Active, $product->status);
+        $this->assertSame([125050, 99900, 60000], [$variant->regular_price, $variant->sale_price, $variant->cost_price]);
+        $this->assertSame('RMP-001', $variant->sku);
+        $this->assertSame(99900, $product->min_price);
+    }
+
+    public function test_rule_violations_land_on_the_right_field(): void
+    {
+        $this->signIn(StaffRole::Owner);
+
+        Livewire::test(CreateProduct::class)
+            ->fillForm([
+                'type' => 'simple', 'status' => 'draft', 'name' => 'X', 'slug' => 'x-item', 'product_code' => 'X1',
+                'variant_regular_price' => '100', 'variant_sale_price' => '150',
+            ])
+            ->call('create')
+            ->assertHasFormErrors(['variant_sale_price']);
+
+        Livewire::test(CreateProduct::class)
+            ->fillForm([
+                'type' => 'simple', 'status' => 'draft', 'name' => 'Baby', 'slug' => 'baby', 'product_code' => 'X2',
+                'variant_regular_price' => '100',
+            ])
+            ->call('create')
+            ->assertHasFormErrors(['slug']);
+
+        $this->assertSame(0, Product::query()->count());
+    }
+
+    public function test_manager_never_sees_cost_price(): void
+    {
+        $this->signIn(StaffRole::Manager);
+
+        Livewire::test(CreateProduct::class)
+            ->assertFormFieldIsHidden('variant_cost_price');
+    }
+
+    public function test_variants_can_be_generated_and_edited_from_the_product_page(): void
+    {
+        $owner = $this->signIn(StaffRole::Owner);
+        $size = Attribute::query()->create(['name' => 'Size', 'slug' => 'size', 'is_variation' => true]);
+        $s = $size->values()->create(['label' => '0-3M', 'slug' => '0-3m']);
+        $m = $size->values()->create(['label' => '3-6M', 'slug' => '3-6m']);
+        $tee = app(ProductService::class)->create([
+            'type' => 'variable', 'name' => 'Tee', 'product_code' => 'TEE', 'category_ids' => [$this->category->id],
+        ], $owner);
+
+        Livewire::test(VariantsRelationManager::class, ['ownerRecord' => $tee, 'pageClass' => EditProduct::class])
+            ->callAction(TestAction::make('generate')->table(), [
+                'selection' => [$size->id => [$s->id, $m->id]],
+                'regular_price' => '450',
+            ])
+            ->assertNotified();
+
+        $this->assertSame(['TEE-0-3M', 'TEE-3-6M'], $tee->variants()->pluck('sku')->all());
+
+        $variant = $tee->variants()->first();
+        Livewire::test(VariantsRelationManager::class, ['ownerRecord' => $tee, 'pageClass' => EditProduct::class])
+            ->callAction(TestAction::make('edit')->table($variant), [
+                'regular_price' => '500',
+                'sale_price' => '',
+                'stock_status' => 'out_of_stock',
+            ])
+            ->assertHasNoFormErrors();
+
+        $variant->refresh();
+        $this->assertSame(50000, $variant->regular_price);
+        $this->assertSame(StockStatus::OutOfStock, $variant->stock_status);
+    }
+
+    public function test_edit_page_saves_general_fields_and_categories(): void
+    {
+        $owner = $this->signIn(StaffRole::Owner);
+        $other = app(CategoryService::class)->create(['name' => 'Toys']);
+        $product = app(ProductService::class)->create([
+            'type' => 'simple', 'name' => 'Rattle', 'product_code' => 'RTL', 'category_ids' => [$this->category->id],
+            'variant' => ['regular_price' => 30000],
+        ], $owner);
+
+        Livewire::test(EditProduct::class, ['record' => $product->getRouteKey()])
+            ->assertFormFieldIsDisabled('type')
+            ->fillForm(['name' => 'Wooden Rattle', 'category_ids' => [$other->id], 'primary_category_id' => $other->id])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $product->refresh();
+        $this->assertSame('Wooden Rattle', $product->name);
+        $this->assertSame($other->id, $product->primary_category_id);
+        $this->assertSame([$other->id], $product->categories()->pluck('categories.id')->all());
+    }
+
+    public function test_roles_without_catalog_manage_can_only_view(): void
+    {
+        $owner = User::factory()->staff(StaffRole::Owner)->create();
+        $product = app(ProductService::class)->create([
+            'type' => 'simple', 'name' => 'Rattle', 'product_code' => 'RTL', 'variant' => ['regular_price' => 30000],
+        ], $owner);
+
+        foreach ([StaffRole::OrderSupport, StaffRole::ContentEditor] as $role) {
+            $this->signIn($role);
+            $this->get(ProductResource::getUrl('index'))->assertOk();
+            $this->get(ProductResource::getUrl('create'))->assertForbidden();
+            $this->get(ProductResource::getUrl('edit', ['record' => $product]))->assertForbidden();
+        }
+    }
+
+    public function test_pages_render_for_owner(): void
+    {
+        $owner = $this->signIn(StaffRole::Owner);
+        $product = app(ProductService::class)->create([
+            'type' => 'bundle', 'name' => 'Gift', 'product_code' => 'GIFT', 'variant' => ['regular_price' => 30000],
+        ], $owner);
+
+        $this->get(ProductResource::getUrl('index'))->assertOk()->assertSee('Gift');
+        $this->get(ProductResource::getUrl('create'))->assertOk();
+        $this->get(ProductResource::getUrl('edit', ['record' => $product]))->assertOk();
+    }
+}
