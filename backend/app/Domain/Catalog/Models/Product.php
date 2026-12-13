@@ -6,6 +6,7 @@ use App\Domain\Catalog\Enums\ProductStatus;
 use App\Domain\Catalog\Enums\ProductType;
 use App\Domain\Content\Models\Faq;
 use App\Domain\Content\Models\SeoMetadata;
+use App\Domain\Shipping\Models\ShippingClass;
 use App\Support\Html\RichText;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -27,6 +28,7 @@ use Illuminate\Database\Eloquent\Relations\MorphOne;
  * @property int|null $brand_id
  * @property int|null $primary_category_id
  * @property int|null $attribute_set_id
+ * @property int|null $shipping_class_id
  * @property string|null $short_description
  * @property string|null $intro_html
  * @property string|null $description_html
@@ -53,6 +55,7 @@ class Product extends Model
             'key_features' => 'array',
             'min_price' => 'integer',
             'max_price' => 'integer',
+            'shipping_class_id' => 'integer',
         ];
     }
 
@@ -89,6 +92,11 @@ class Product extends Model
     public function categories(): BelongsToMany
     {
         return $this->belongsToMany(Category::class);
+    }
+
+    public function shippingClass(): BelongsTo
+    {
+        return $this->belongsTo(ShippingClass::class);
     }
 
     public function attributeSet(): BelongsTo
