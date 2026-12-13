@@ -8,11 +8,14 @@ use App\Domain\Catalog\Enums\StockStatus;
 use App\Domain\Catalog\Models\AttributeValue;
 use App\Domain\Catalog\Models\Brand;
 use App\Domain\Catalog\Models\Category;
+use App\Domain\Catalog\Models\Product;
 use App\Domain\Catalog\Models\ProductVariant;
 use App\Domain\Content\Models\SeoMetadata;
 use App\Domain\Identity\Enums\Permission;
+use App\Domain\Media\Models\Media;
 use App\Domain\Routing\Services\SlugRegistry;
 use App\Filament\Resources\Categories\Schemas\CategoryForm;
+use App\Filament\Support\MediaOptions;
 use App\Filament\Support\MoneyInput;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\RichEditor;
@@ -94,6 +97,34 @@ class ProductForm
                             Select::make('component_variant_id')->label('Product')
                                 ->options(fn () => self::componentOptions())->searchable()->required()->distinct(),
                             TextInput::make('quantity')->numeric()->integer()->minValue(1)->maxValue(99)->default(1)->required(),
+                        ]),
+                ]),
+
+                Tab::make('Images')->schema([
+                    Repeater::make('images')->relationship()
+                        ->defaultItems(0)->addActionLabel('Add image from media library')
+                        ->orderColumn('sort_order')->reorderable()->collapsible()
+                        ->columns(2)
+                        ->helperText('Pick images from the media library (upload them under Media → Media library). The first image is the main image.')
+                        ->schema([
+                            Select::make('folder')->label('Folder')
+                                ->options(fn () => MediaOptions::folders(withNone: true))
+                                ->placeholder('All folders')->live()->dehydrated(false)
+                                ->afterStateHydrated(function (Select $component, Get $get) {
+                                    $folderId = Media::query()->whereKey($get('media_id'))->value('folder_id');
+                                    $component->state($folderId === null ? null : (string) $folderId);
+                                }),
+                            Select::make('media_id')->label('Image')->required()->searchable()->allowHtml()
+                                ->options(fn (Get $get) => MediaOptions::images($get('folder')))
+                                ->getOptionLabelUsing(fn ($value) => ($m = Media::query()->find($value)) ? MediaOptions::label($m) : null),
+                            TextInput::make('alt_text')->label('Alt text (optional)')->maxLength(191)
+                                ->helperText('Leave empty to use the image\'s default alt text.'),
+                            Select::make('variant_id')->label('Variant (optional)')
+                                // $record here is the repeater item; the product is the page's record.
+                                ->options(fn ($livewire) => ($product = method_exists($livewire, 'getRecord') ? $livewire->getRecord() : null) instanceof Product
+                                    ? $product->variants()->pluck('sku', 'id')->all()
+                                    : [])
+                                ->placeholder('All variants'),
                         ]),
                 ]),
 
