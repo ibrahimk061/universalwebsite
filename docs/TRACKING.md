@@ -17,7 +17,7 @@ in the shared storefront, never inside a theme.
 | **TikTok Pixel, Google Ads conversions, Microsoft Clarity, others** | Added as tags in GTM | GTM (no code change needed) |
 | Search Console / Meta domain verification | Verification codes | `<meta>` tags in `<head>` |
 
-Settings live in **Appearance → Customise → Tracking** (Owner only, audit-logged).
+Settings live in **Integrations → Marketing & tracking** (GTM, GA4, Facebook Pixel + Conversions API; Owner only, secrets encrypted, audit-logged), matching the owner's FlowTech admin (owner request 2026-12-13). Site verification codes stay in Appearance → Customise.
 IDs are validated by format. The Conversions API token is stored encrypted, never sent to
 the browser and never shown again after saving.
 
