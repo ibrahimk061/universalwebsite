@@ -104,7 +104,11 @@ The store's **published** appearance (`Cache-Control: public, max-age=60`; Next.
 }
 ```
 
-Menus, widgets, sections and banners are filled by P1-8b. Planned menu shape: `"menus": { "primary": { "style": "mega", "items": [ { "label": "Baby", "url": "/baby/", "children": [ … ] } ] } }`. Tracking IDs come from Integrations → Marketing (P1-11).
+**Menus (built, P1-8b):** only active locations (`primary`, `top_bar`, `header_cta`, `mobile`, `footer_1..3`): `{ "title": null, "style": "mega", "items": [ { "label": "Baby", "url": "/baby/", "new_tab": false, "children": [ … ] } ] }`. Category and product links are resolved to their current URL; hidden categories and unpublished products are dropped (with their sub-items). A category link with "include sub-categories" lists its visible children. Max 3 levels.
+
+**Widgets (built, P1-8b):** non-empty areas (`footer_1..4`, `footer_bottom`), each a list of `{ "type": "text|links|contact|social|payment_icons", "data": { "title": …, … } }`. Text is sanitised HTML; links are safe URLs; social links are https only.
+
+Sections and banners arrive in P1-8c. Tracking IDs come from Integrations → Marketing (P1-11).
 
 Menu item URLs are resolved by the API (categories → full category path, products → root slug). Inactive/unpublished targets are dropped. Menus are max 3 levels.
 

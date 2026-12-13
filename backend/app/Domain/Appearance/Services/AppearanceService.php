@@ -6,6 +6,8 @@ use App\Domain\Appearance\Exceptions\AppearanceRuleViolation;
 use App\Domain\Appearance\Models\AppearanceVersion;
 use App\Domain\Appearance\Support\Contrast;
 use App\Domain\Appearance\Support\CustomCss;
+use App\Domain\Appearance\Support\Menus;
+use App\Domain\Appearance\Support\Widgets;
 use App\Domain\Identity\Enums\Permission;
 use App\Domain\Media\Models\Media;
 use App\Models\User;
@@ -205,6 +207,26 @@ final class AppearanceService
         }
 
         $this->update($actor, fn (array $data) => ['customise' => ['custom_css' => $css, 'verification' => $verification]] + $data, 'Customise updated');
+    }
+
+    /**
+     * @param  array<string, mixed>  $input  location => {active, style, title, items}
+     */
+    public function saveMenus(array $input, User $actor): void
+    {
+        $this->authorize($actor, Permission::AppearanceManage);
+        $menus = Menus::normalise($input, $this->themes->options($this->draftData()['theme'], 'menu_styles'));
+        $this->update($actor, fn (array $data) => ['menus' => $menus] + $data, 'Menus updated');
+    }
+
+    /**
+     * @param  array<string, mixed>  $input  area => widgets
+     */
+    public function saveWidgets(array $input, User $actor): void
+    {
+        $this->authorize($actor, Permission::AppearanceManage);
+        $widgets = Widgets::normalise($input);
+        $this->update($actor, fn (array $data) => ['widgets' => $widgets] + $data, 'Widgets updated');
     }
 
     /**

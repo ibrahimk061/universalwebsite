@@ -14,6 +14,7 @@ use Filament\Schemas\Components\EmbeddedSchema;
 use Filament\Schemas\Components\Form;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
+use Filament\Support\Exceptions\Halt;
 use Filament\Support\Icons\Heroicon;
 
 /**
@@ -78,7 +79,11 @@ class CustomisePage extends AppearancePage
     public function save(): void
     {
         $data = $this->form->getState();
-        $this->guard(fn () => $this->service()->saveCustomise($data, $this->actor()), asFieldErrors: true);
+        try {
+            $this->guard(fn () => $this->service()->saveCustomise($data, $this->actor()), asFieldErrors: true);
+        } catch (Halt) {
+            return;
+        }
         Notification::make()->success()->title('Saved to draft')->body('Publish to make it live.')->send();
     }
 }

@@ -74,6 +74,20 @@ abstract class AppearancePage extends Page
         ];
     }
 
+    /** "menus.top_bar.items.0.children.1.url" → "Top bar › item 1 › item 2 › url" */
+    private static function where(string $field): string
+    {
+        $parts = [];
+        foreach (explode('.', $field) as $part) {
+            if (in_array($part, ['menus', 'widgets', 'items', 'children', 'data'], true)) {
+                continue;
+            }
+            $parts[] = ctype_digit($part) ? 'item '.((int) $part + 1) : str_replace('_', ' ', $part);
+        }
+
+        return 'Check: '.implode(' › ', $parts);
+    }
+
     /** Pages with a form re-fill it here after the draft is replaced. */
     protected function afterDraftChanged(): void {}
 
@@ -91,7 +105,7 @@ abstract class AppearancePage extends Page
             if ($asFieldErrors) {
                 throw ValidationException::withMessages(['data.'.$e->field => $e->getMessage()]);
             }
-            Notification::make()->danger()->title($e->getMessage())->send();
+            Notification::make()->danger()->title($e->getMessage())->body(self::where($e->field))->persistent()->send();
 
             throw new Halt;
         } catch (AuthorizationException $e) {
