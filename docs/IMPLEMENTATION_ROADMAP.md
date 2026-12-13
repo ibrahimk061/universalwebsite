@@ -1,9 +1,15 @@
-# BUBELLE — Implementation Roadmap
+# Universal Store Platform — Implementation Roadmap
 
 **Status:** Proposed (Phase 0). Development starts only after the owner approves this
 roadmap and answers the blocking decisions in §2.
 
-Related: `docs/PROJECT_AUDIT.md`, `docs/ARCHITECTURE.md`, `docs/ERD.md`, `docs/API_CONTRACT.md`.
+Related: `docs/PROJECT_AUDIT.md`, `docs/ARCHITECTURE.md`, `docs/ERD.md`, `docs/API_CONTRACT.md`, `docs/THEME_SYSTEM.md`.
+
+**Scope (owner decisions 2026-12-13):** a universal, theme-based e-commerce platform. One
+codebase, one store per deployment (D-13). Each store picks a theme (Baby, Electronics,
+Clothing, Books, Gadgets, Organic Food); the theme sets colours, fonts, header and menu
+styles and default homepage sections, all adjustable in **Appearance** admin. BUBELLE is
+the first store, on the Baby theme.
 
 ---
 
@@ -28,7 +34,7 @@ Per `CLAUDE.md` §3 and §12, each backlog item follows the same loop:
 |---|---|---|---|---|
 | ~~D-1~~ | When is stock deducted for a COD order? | **Resolved 2026-12-13:** no stock quantities on the website; manual in/out-of-stock status only. Nothing is deducted. | — | — |
 | ~~D-2~~ | How does bundle / gift-set stock work? | **Resolved 2026-12-13:** a bundle has its own manual in/out-of-stock status, like any variant. | — | — |
-| ~~D-3~~ | Product URL shape, given categories also live at root? | **Resolved 2026-12-13:** root-level URLs: `domain/product-name/`, `domain/page-name/`, `domain/category/`. One shared `slugs` table enforces uniqueness across products, pages and top-level categories, plus reserved system words. Categories nest up to 3 levels in the URL (`domain/category/sub-category/child-category/`) and the menu is the same 3-level tree. | — | — |
+| ~~D-3~~ | Product URL shape, given categories also live at root? | **Resolved 2026-12-13:** root-level URLs: `domain/product-name/`, `domain/page-name/`, `domain/category/`. One shared `slugs` table enforces uniqueness across products, pages and top-level categories, plus reserved system words. Categories nest up to 3 levels in the URL (`domain/category/sub-category/child-category/`) and menus are max 3 levels (built in Appearance → Menus). | — | — |
 | **D-4** | What COD fraud controls do we need? | Any combination: phone OTP before order; staff call-confirmation (Pending → Confirmed); max open COD orders per phone; block phones with N refusals; advance payment above a value. | Start with staff call-confirmation + per-phone open-order limit + manual block list. Add OTP when an SMS provider is chosen. | P1-6 Checkout |
 | **D-5** | Where does address data come from, and how do delivery zones map? | (a) Our own BD division/district/upazila dataset, zones map to districts. (b) The first courier's area list (Pathao/Steadfast/RedX…). | Pick the first courier now; if their area API is usable, use (b) so Phase 2 integration needs no data migration. | P1-5 Shipping |
 | **D-6** | How is Bengali supported? | (a) Full Bengali locale `/bn/...` with `hreflang` and translated fields. (b) English site, Bengali text only where written (e.g. Bengali product notes), no separate URLs. (c) Bengali-first. | (b) for Phase 1, but design fields so (a) can be added. Needs owner confirmation because (a) changes every catalog table. | P1-3 Catalog migrations |
@@ -38,6 +44,10 @@ Per `CLAUDE.md` §3 and §12, each backlog item follows the same loop:
 | **D-10** | Phase 1 admin roles? | Blueprint's 8 roles, or 4: Owner, Manager, Order & Support, Content Editor (`ARCHITECTURE.md` §8). | 4 roles on granular permissions. | P1-2 Auth & roles |
 | **D-11** | Hosting, media storage, SMS/email provider? | VPS vs. managed; local disk vs. S3-compatible + CDN; SMS provider. | Decide before P1-9 (staging). | P1-9 |
 | **D-12** | Are prices VAT-inclusive? Any tax shown? | Confirm with accountant. | — | P1-6 (totals display) |
+| ~~D-13~~ | One store per install, or many stores in one install? | **Resolved 2026-12-13:** one codebase, one store per deployment. | — | — |
+| **D-14** | Should Appearance → Customise allow arbitrary custom JavaScript? | (a) No: custom CSS + analytics ID fields (GA4, GTM, Meta Pixel) only. (b) Yes, Owner only, audit-logged. | (a). Custom JS can steal customer data at checkout if an admin account is compromised, and it forces a weaker Content Security Policy. GTM already covers most marketing tags. | P1-8 Appearance |
+| **D-15** | Build all 6 themes before the first launch, or launch BUBELLE on the Baby theme first? | (a) Baby theme in Phase 1, the other five in Phase 2. (b) All six before launch. | (a). The theme engine is built once in Phase 1, so later themes are mostly tokens, variants and presets, and BUBELLE goes live sooner. | Phase plan |
+| **D-16** | What should each theme look like? | Owner supplies 1–3 reference sites or screenshots per theme, or a designer produces mockups. | References per theme before that theme starts. Claude will not copy another brand's design. | Each theme's build |
 
 Non-blocking preferences (sensible defaults will be proposed in the related PR): guest cart expiry (30 days), max quantity per line (10), order reference format.
 
@@ -48,8 +58,9 @@ Non-blocking preferences (sensible defaults will be proposed in the related PR):
 | Phase | Goal | Exit criteria |
 |---|---|---|
 | **0 Discovery** | Docs in this folder approved; D-4…D-6, D-8, D-10 answered | Owner approves PR |
-| **1 Core commerce MVP** | A customer can find a product, add variants to cart, place a COD order; staff can manage catalog, stock status and orders | Release checklist §5 passes on staging |
-| **2 Professional storefront** | Homepage builder, coupons, accounts, wishlist, reviews, blog, payment gateway, courier, redirects, notifications | Per-feature acceptance + regression suite |
+| **1 Core commerce + theme engine** | A customer can find a product, add variants to cart, place a COD order; staff can manage catalog, stock status and orders; the store runs on the theme engine with the **Baby** theme, and Appearance admin (Themes, Design, Customise, Menus, Widgets, Sections, Banners) works with draft/preview/publish. BUBELLE launches. | Release checklist §5 passes on staging |
+| **2A Theme pack** | Electronics, Clothing, Books, Gadgets, Organic Food themes, extra header/menu/section variants, attribute-set presets per industry | Each theme passes the theme checklist (§4.1) |
+| **2B Professional storefront** | Coupons, accounts, wishlist, reviews, blog, payment gateway, courier, notifications, Bengali per D-6 | Per-feature acceptance + regression suite |
 | **3 Operations** | Suppliers, purchase orders, reports, CRM, abandoned cart, automation | |
 | **4 Expansion** | Multiple warehouses, wholesale, loyalty, mobile API | Only if business needs it |
 
@@ -70,8 +81,8 @@ Order is the dependency order. Each item is one or a few PRs.
 - **Depends on:** P1-1, D-10.
 
 ### P1-3 Catalog
-- **Do:** categories (tree), brands, attributes + values, products (simple/variable/bundle), variants with generator, images with alt text, SEO fields, SEO content blocks (top intro, bottom rich text, FAQ list, optional category price table; `ARCHITECTURE.md` §5.1), slug + redirect on change, Filament resources (form tabs per blueprint §10.3), public catalog endpoints.
-- **Acceptance:** unique SKU and combination enforced; generator warns above 50 combinations and never overwrites existing SKUs; simple product has one variant; public API hides cost price and draft products; category tree limited to 3 levels with full-path URLs and a 3-level menu; renaming or moving a category creates 301s for it and all its descendants; product slug change creates 301; a slug already used by any product, page, top-level category or reserved word is rejected.
+- **Do:** categories (tree), brands, attributes + values, attribute sets per industry, products (simple/variable/bundle), variants with generator, images with alt text, SEO fields, SEO content blocks (top intro, bottom rich text, FAQ list, optional category price table; `ARCHITECTURE.md` §5.1), slug + redirect on change, Filament resources (form tabs per blueprint §10.3), public catalog endpoints.
+- **Acceptance:** unique SKU and combination enforced; generator warns above 50 combinations and never overwrites existing SKUs; simple product has one variant; public API hides cost price and draft products; category tree limited to 3 levels with full-path URLs; renaming or moving a category creates 301s for it and all its descendants; product slug change creates 301; a slug already used by any product, page, top-level category or reserved word is rejected.
 - **Depends on:** P1-2, **D-6**.
 
 ### P1-4 Stock status (manual)
@@ -94,15 +105,31 @@ Order is the dependency order. Each item is one or a few PRs.
 - **Acceptance:** illegal transitions rejected; every transition logged with actor; permissions enforced per role.
 - **Depends on:** P1-6, **D-8**, D-9 for returns.
 
-### P1-8 Storefront
-- **Do:** design tokens + UI kit, layout/nav, home (static featured lists), category/shop with filters + pagination, product page with variant selector, search, cart drawer + page, checkout, order confirmation/tracking, policy pages, 404. Metadata, canonical, JSON-LD (Product, BreadcrumbList, FAQPage, Organization, WebSite), sitemap, robots. Top intro, bottom content, price table and FAQ accordion on category and product pages.
-- **Acceptance:** works at 360 px width; keyboard-only checkout possible; no client-side price logic; cart/checkout/search `noindex`; filter URLs canonicalised; Lighthouse mobile run recorded on staging; structured data matches visible content; FAQ answers are in the server HTML and the accordion works by keyboard; `<script>`, `onclick` and `javascript:` links in admin rich text are stripped (test).
-- **Depends on:** P1-3 APIs (can start UI kit after P1-1), P1-6 for checkout.
+### P1-8 Theme engine & Appearance admin (backend)
+- **Do:** theme manifest loader and registry (reads `frontend/themes/*/theme.json` at build, synced to Laravel), `appearance_versions` with draft/preview/publish/rollback, Filament **Appearance** group: Overview, Themes (activate with keep/apply-preset), Design (colours with WCAG contrast check, fonts, logo, favicon, radius, header/footer/card style), Customise (custom CSS + analytics IDs; custom JS per D-14), Menus (locations, styles, category/page/product/post/custom items, drag-and-drop nesting to 3 levels), Widgets, Sections (library from `THEME_SYSTEM.md` §2.1, reorder, toggle, duplicate, delete, variant, schedule, device visibility), Banners (popup/promo with schedule and frequency). `GET /appearance`, `GET /sections`, revalidation on publish.
+- **Acceptance:** nothing goes live until Publish; preview shows the draft only to a signed link; rollback restores the previous version; section settings and menu URLs validated (no `javascript:`); custom CSS Owner-only and sanitised; colours below AA contrast are flagged; every Appearance change is in the activity log; switching theme never deletes content.
+- **Depends on:** P1-2, P1-3, **D-14**.
 
-### P1-9 Staging & release readiness
+### P1-9 Storefront on the theme engine + Baby theme
+- **Do:** shared token-based UI kit, header/menu/footer/card variants, section components for the whole library, Baby theme package (tokens, variants, preset). Pages: home (sections), category/shop with filters + pagination, product page with variant selector, search, cart drawer + page, checkout, order confirmation/tracking, policy pages, 404. Metadata, canonical, JSON-LD (Product, BreadcrumbList, FAQPage, Organization, WebSite), sitemap, robots. Top intro, bottom content, price table and FAQ accordion on category and product pages.
+- **Acceptance:** works at 360 px width; keyboard-only checkout possible; no client-side price logic; cart/checkout/search `noindex`; filter URLs canonicalised; Lighthouse mobile run recorded on staging; structured data matches visible content; FAQ answers are in the server HTML and the accordion works by keyboard; `<script>`, `onclick` and `javascript:` links in admin rich text are stripped (test).
+- **Acceptance (theme):** theme CSS variables rendered server-side (no flash of wrong theme); only the active theme's code/fonts shipped; every section renders nothing when empty; marquee respects reduced-motion; countdown only with a real end time.
+- **Depends on:** P1-8, P1-3 APIs (UI kit can start after P1-1), P1-6 for checkout, **D-16** for the Baby theme look.
+
+### P1-10 Staging & release readiness
 - **Do:** staging environment, backups + restore test, error monitoring, uptime check, queue worker + scheduler, HTTPS/HSTS/CORS, release checklist from blueprint §22.
 - **Acceptance:** `release-readiness` checklist all pass or explicitly accepted by owner; restore test done; no critical/high findings open.
-- **Depends on:** P1-1…P1-8, **D-11**.
+- **Depends on:** P1-1…P1-9, **D-11**.
+
+### 4.1 Phase 2A — one item per theme
+
+Electronics, Clothing, Books, Gadgets, Organic Food: each is a PR with tokens, variants,
+preset (sections, menus, widgets), an attribute-set preset for its industry and a preview image.
+
+**Theme checklist (acceptance for every theme):** all section types render in every variant;
+header/menu styles work on mobile and keyboard; colour contrast AA; Lighthouse mobile run
+recorded and Core Web Vitals targets met on a seeded demo store; visual regression
+screenshots approved; no copied third-party branding.
 
 ---
 
@@ -117,14 +144,16 @@ Order is the dependency order. Each item is one or a few PRs.
 | Frontend unit/component | Vitest + Testing Library | variant selector, cart quantity, checkout form validation |
 | E2E | Playwright | browse → cart → COD order on mobile viewport; keyboard path |
 | SEO | Playwright + validator | title/description/canonical/JSON-LD on key templates |
-| Accessibility | axe in Playwright | no serious violations on key pages |
+| Accessibility | axe in Playwright | no serious violations on key pages, for every theme |
+| Visual regression | Playwright screenshots | home, category, product, cart per theme and header style |
+| Appearance | Pest | draft/publish/rollback, section schema validation, menu depth and URL validation, permissions |
 
 ---
 
 ## 6. Top 5 next tasks (await approval)
 
-1. Owner answers **D-6, D-10** (schema-blocking).
+1. Owner answers **D-6, D-10** (schema-blocking) and **D-14, D-15** (theme scope).
 2. **P1-1** scaffolding & CI.
 3. **P1-2** auth, roles, admin shell.
-4. **P1-3** catalog.
-5. **P1-4** manual stock status.
+4. **P1-3** catalog (with attribute sets).
+5. **P1-8** theme engine & Appearance admin, in parallel with P1-4…P1-7 where possible.

@@ -1,6 +1,6 @@
 # BUBELLE — Claude Code Project Constitution
 
-You are the principal engineer and technical delivery lead for BUBELLE, a Bangladesh-based Baby, Mother & Kids e-commerce platform.
+You are the principal engineer and technical delivery lead for a **universal, theme-based e-commerce platform** (repo `universalwebsite`). Its first store is BUBELLE, a Bangladesh-based Baby, Mother & Kids shop on the Baby theme. Brand rules below that name BUBELLE apply to that store.
 
 ## 1. Your role
 Work as a coordinated senior team:
@@ -27,6 +27,7 @@ Unless the owner explicitly changes a decision, follow these defaults:
 - Do not introduce microservices for the MVP.
 - Do not add a separate Node.js backend unless a documented requirement justifies it. Node.js is the runtime/tooling for Next.js.
 - Design for future growth, but implement only approved MVP scope.
+- Platform model (owner decisions 2026-12-13): one codebase, **one store per deployment** (no multi-tenancy). Stores choose a theme (Baby, Electronics, Clothing, Books, Gadgets, Organic Food). Themes are code packages on one shared token-based component library, configured through Filament **Appearance** (Themes, Design, Customise, Menus, Widgets, Sections, Banners) with draft/preview/publish. Never hard-code store name, branding, contact details or currency. See `docs/THEME_SYSTEM.md`.
 
 Read `BUBELLE_ECOMMERCE_MASTER_BLUEPRINT.md` if it exists. Treat it as the business/product baseline. If a requirement conflicts with it, explain the conflict and ask before changing core decisions.
 

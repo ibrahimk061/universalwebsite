@@ -11,6 +11,15 @@
 
 ---
 
+## 0. Scope change (2026-12-13, after the first audit)
+
+The owner widened the goal: the repository becomes a **universal, theme-based e-commerce
+platform** (one store per deployment; themes for Baby, Electronics, Clothing, Books,
+Gadgets, Organic Food; Appearance admin). BUBELLE is the first store. The blueprint remains
+the commerce baseline; its §5 homepage builder and admin navigation are expanded by
+`docs/THEME_SYSTEM.md`, and its non-goal "multi-store tenancy" still holds. New open
+decisions D-14 to D-16 are in the roadmap.
+
 ## 1. Executive summary
 
 The repository is a **planning-only repository**. It contains the product blueprint, the
