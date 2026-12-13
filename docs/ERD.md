@@ -1,6 +1,9 @@
 # BUBELLE — Entity Relationship Design
 
-**Status:** Proposed (Phase 0). Columns marked **PENDING D-n** wait for an owner decision
+**Status:** Proposed (Phase 0).
+**Owner decision 2026-12-13:** the website does not track real stock quantities. Each variant has a manual `stock_status` (`in_stock` / `out_of_stock`) set by staff. Staff check real stock when confirming each order. There are no inventory, warehouse or stock-movement tables.
+
+ Columns marked **PENDING D-n** wait for an owner decision
 (`docs/IMPLEMENTATION_ROADMAP.md` §2). No migrations exist yet.
 
 **Conventions**
@@ -8,7 +11,7 @@
 - `id` = `BIGINT UNSIGNED` auto-increment PK. Public-facing order references use a separate non-guessable `reference` (e.g. `BB-7K3Q9M`).
 - Money = `BIGINT UNSIGNED` in **paisa** (`*_amount`, `*_price`). Currency fixed to BDT, stored on orders for future-proofing.
 - Timestamps in UTC (`created_at`, `updated_at`). Display in Asia/Dhaka.
-- Soft deletes only on catalog/content tables. **Never** on orders, order items, payments, stock movements.
+- Soft deletes only on catalog/content tables. **Never** on orders, order items, payments.
 - All FKs explicit. `ON DELETE RESTRICT` unless stated.
 
 ---
@@ -28,12 +31,7 @@ erDiagram
   attributes ||--o{ attribute_values : ""
   product_variants ||--o{ variant_attribute_values : ""
   attribute_values ||--o{ variant_attribute_values : ""
-  product_variants ||--o{ inventory : ""
-  warehouses ||--o{ inventory : ""
-  product_variants ||--o{ stock_movements : ""
-  warehouses ||--o{ stock_movements : ""
-  users ||--o{ stock_movements : "actor"
-  products ||--o{ bundle_items : "bundle (PENDING D-2)"
+  products ||--o{ bundle_items : "bundle contents"
   product_variants ||--o{ bundle_items : "component"
 
   users ||--o{ customer_addresses : ""
@@ -52,11 +50,13 @@ erDiagram
   shipping_zones ||--o{ shipping_rates : ""
   shipping_zones ||--o{ shipping_areas : ""
 
-  slugs }o--|| products : "polymorphic (PENDING D-3)"
+  slugs }o--|| products : "polymorphic"
   slugs }o--|| categories : ""
   slugs }o--|| pages : ""
   redirects
   seo_metadata }o--|| products : "polymorphic"
+  faqs }o--|| products : "polymorphic"
+  faqs }o--|| categories : ""
   activity_log }o--|| users : "causer"
   idempotency_keys
   settings
@@ -71,15 +71,15 @@ homepage_sections, blog_posts, navigation_menus/items) are in §5.
 
 ### Catalog
 
-**categories** — `id`, `parent_id` FK nullable, `name`, `slug` UNIQUE, `description` TEXT, `image_path`, `sort_order` INT, `is_active` BOOL, `deleted_at`, timestamps.
-Depth limited to 3 levels in validation.
+**categories** — `id`, `parent_id` FK nullable, `name`, `slug`, `depth` TINYINT (1–3), `path` VARCHAR UNIQUE (full URL path, e.g. `baby/clothing/rompers`, rebuilt when a parent is renamed or moved), `intro_html` TEXT nullable (top SEO text, sanitised), `bottom_content_html` MEDIUMTEXT nullable (bottom SEO text, sanitised), `show_price_table` BOOL default false, `image_path`, `sort_order` INT, `show_in_menu` BOOL, `is_active` BOOL, `deleted_at`, timestamps.
+UNIQUE(`parent_id`, `slug`). **Maximum 3 levels** (owner decision 2026-12-13): category → sub-category → child category. A 4th level is rejected in validation, and so is moving a category if that would push any descendant past level 3. Level-1 slugs are also registered in `slugs`.
 
 **brands** — `id`, `name`, `slug` UNIQUE, `logo_path`, `is_active`, `deleted_at`, timestamps.
 
-**products** — `id`, `type` ENUM(`simple`,`variable`,`bundle`), `name`, `slug` UNIQUE, `product_code` UNIQUE, `brand_id` FK nullable, `primary_category_id` FK (for breadcrumb/canonical), `short_description`, `description` (sanitised HTML), `key_features` JSON, `care_instructions`, `age_guidance`, `status` ENUM(`draft`,`active`,`scheduled`,`archived`), `publish_at` nullable, `is_featured`, `tax_class` nullable (PENDING D-12), `weight_grams`, `length_mm`,`width_mm`,`height_mm`, `min_price` / `max_price` BIGINT (denormalised from active variants for listing/sort), `deleted_at`, timestamps.
+**products** — `id`, `type` ENUM(`simple`,`variable`,`bundle`), `name`, `slug` UNIQUE, `product_code` UNIQUE, `brand_id` FK nullable, `primary_category_id` FK (for breadcrumb/canonical), `short_description`, `intro_html` TEXT nullable (top SEO text, sanitised), `description` (sanitised HTML, the main product description), `bottom_content_html` MEDIUMTEXT nullable (bottom SEO text, sanitised), `key_features` JSON, `care_instructions`, `age_guidance`, `status` ENUM(`draft`,`active`,`scheduled`,`archived`), `publish_at` nullable, `is_featured`, `tax_class` nullable (PENDING D-12), `weight_grams`, `length_mm`,`width_mm`,`height_mm`, `min_price` / `max_price` BIGINT (denormalised from active variants for listing/sort), `deleted_at`, timestamps.
 
 > A **simple** product still gets exactly one `product_variants` row. This keeps cart,
-> stock and order logic identical for every product type.
+> stock status and order logic identical for every product type.
 
 **category_product** — `category_id`, `product_id`, PK(both).
 
@@ -93,22 +93,20 @@ Depth limited to 3 levels in validation.
 
 **product_attribute_values** — `product_id`, `attribute_value_id`, PK(both). Values of descriptive (non-variation) attributes, e.g. Material: Cotton. Variation values live on the variants instead.
 
-**product_variants** — `id`, `product_id` FK CASCADE, `sku` UNIQUE, `barcode` nullable, `regular_price` BIGINT, `sale_price` BIGINT nullable, `sale_starts_at`/`sale_ends_at` nullable, `cost_price` BIGINT nullable (admin-only, hidden from API), `track_stock` BOOL default true, `allow_backorder` BOOL default false, `low_stock_threshold` INT, `weight_grams` nullable, `image_id` FK nullable, `is_active`, `combination_hash` CHAR(64), timestamps.
+**product_variants** — `id`, `product_id` FK CASCADE, `sku` UNIQUE, `barcode` nullable, `regular_price` BIGINT, `sale_price` BIGINT nullable, `sale_starts_at`/`sale_ends_at` nullable, `cost_price` BIGINT nullable (admin-only, hidden from API), `stock_status` ENUM(`in_stock`,`out_of_stock`) default `in_stock` (manual, set by staff), `weight_grams` nullable, `image_id` FK nullable, `is_active`, `combination_hash` CHAR(64), timestamps.
 UNIQUE(`product_id`,`combination_hash`) prevents duplicate combinations.
 CHECK(`sale_price` IS NULL OR `sale_price` < `regular_price`).
 
 **variant_attribute_values** — `variant_id`, `attribute_value_id`, PK(both).
 
-**bundle_items** — `id`, `bundle_product_id` FK, `component_variant_id` FK, `quantity` INT. **Only created if D-2 = composed stock.**
+**bundle_items** — `id`, `bundle_product_id` FK, `component_variant_id` FK, `quantity` INT. Lists what is inside a gift set (shown on the product page and snapshotted on orders). A bundle's availability is its own manual `stock_status`; it is not computed from components.
 
-### Inventory
+### Stock status
 
-**warehouses** — `id`, `name`, `code` UNIQUE, `is_default`, `address`, timestamps.
-
-**inventory** — `id`, `variant_id` FK, `warehouse_id` FK, `on_hand` INT, `reserved` INT default 0, `updated_at`; UNIQUE(`variant_id`,`warehouse_id`); CHECK(`on_hand` >= 0 AND `reserved` >= 0).
-
-**stock_movements** (append-only) — `id`, `variant_id` FK, `warehouse_id` FK, `type` ENUM(`opening`,`received`,`sale`,`reservation`,`release`,`cancel_restore`,`return_restock`,`damage`,`adjustment`), `quantity_delta` INT (signed), `on_hand_after` INT, `reserved_after` INT, `reason` VARCHAR, `reference_type`/`reference_id` nullable (order, adjustment batch), `actor_id` FK users nullable (null = system), `created_at`.
-Index (`variant_id`,`created_at`).
+No inventory tables. `product_variants.stock_status` is the only stock data. Changes are
+recorded in `activity_log` (who, when, old → new). If quantity tracking is needed later,
+`warehouses`, `inventory` and `stock_movements` tables can be added without changing
+existing tables.
 
 ### Customers and identity
 
@@ -153,11 +151,13 @@ Indexes: (`status`,`placed_at`), (`customer_phone`), (`user_id`).
 
 ### SEO, content, admin
 
-**slugs** — `slug` PK, `sluggable_type`, `sluggable_id`. Single namespace for root-level URLs plus a reserved-word list (`shop`, `blog`, `cart`, `checkout`, `account`, `search`, `api`, `bn`, …). **Only if D-3 = root-level product slugs.**
+**slugs** — `slug` PK, `sluggable_type`, `sluggable_id`. Single namespace for root-level URLs plus a reserved-word list (`shop`, `blog`, `cart`, `checkout`, `account`, `search`, `api`, `bn`, …). Holds products, pages and top-level categories (owner decision 2026-12-13: root-level URLs). Subcategory slugs are unique within their parent. Written in the same transaction as the owning row.
 
 **redirects** — `id`, `from_path` UNIQUE, `to_path`, `status_code` (301/302), `hits`, timestamps. Auto-created on slug change.
 
 **seo_metadata** — polymorphic: `seoable_type`, `seoable_id`, `meta_title`, `meta_description`, `canonical_url`, `robots`, `og_title`, `og_description`, `og_image_path`.
+
+**faqs** — `id`, `faqable_type`, `faqable_id` (polymorphic: category, product; pages later), `question` VARCHAR(255), `answer_html` TEXT (sanitised), `sort_order`, `is_active`, timestamps. Index (`faqable_type`,`faqable_id`,`sort_order`). Used for the FAQ accordion and FAQPage JSON-LD.
 
 **pages** — `id`, `title`, `slug`, `body` (sanitised), `status`, timestamps. Policy pages (shipping, returns, privacy, terms) live here; **text supplied by the owner (D-9).**
 
@@ -186,7 +186,7 @@ be answered before the catalog migration.
 | products | FULLTEXT(`name`, `short_description`) | DB search |
 | product_variants | UNIQUE(`sku`) | SKU search, admin |
 | variant_attribute_values | (`attribute_value_id`) | attribute filter |
-| inventory | UNIQUE(`variant_id`,`warehouse_id`) | stock lock |
+| product_variants | (`product_id`, `is_active`, `stock_status`) | availability filter |
 | orders | UNIQUE(`reference`); (`status`,`placed_at`); (`customer_phone`) | admin, tracking, fraud check |
 
 ---

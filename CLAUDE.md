@@ -67,9 +67,8 @@ For small, low-risk tasks, proceed without unnecessary approval after inspection
 - Each purchasable variant has its own SKU, price, stock status and optional images.
 - A product's display price must be derived consistently from its variants.
 - Store order-item snapshots: product name, SKU, selected variant/attributes, unit price, quantity and discount at purchase time.
-- Revalidate price, coupon, delivery charge and stock on the server at checkout.
-- Reserve/decrement stock using concurrency-safe transactions; prevent overselling.
-- Maintain an auditable stock movement ledger. Do not adjust stock without recording why, who and when.
+- Revalidate price, coupon, delivery charge and stock status on the server at checkout.
+- Stock (owner decision 2026-12-13): the website does **not** track real stock quantities. Each variant has a manual `stock_status` (`in_stock` / `out_of_stock`) set by staff; out-of-stock variants cannot be ordered. Staff verify real stock when confirming orders. Record who changed a stock status and when in the activity log. Do not build quantity tracking, reservations or a stock ledger unless the owner asks for it.
 - Payment success must be confirmed by verified gateway callbacks/webhooks, never by a browser redirect alone.
 - Make payment and order callbacks idempotent.
 - Keep order status, payment status and fulfilment/shipping status distinct.

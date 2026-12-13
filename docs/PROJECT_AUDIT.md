@@ -20,7 +20,7 @@ tests, no CI and no environment examples.
 
 This is a good position to be in: there is nothing to refactor and no legacy schema to
 migrate. The main risks are not in code but in **unanswered business rules** that the
-schema and checkout depend on (stock timing for COD, bundle stock, coupon rules, URL
+schema and checkout depend on (coupon rules, URL
 slug policy, address/courier data). These must be decided before Phase 1 migrations are
 written, otherwise the database structure will need rework.
 
@@ -67,12 +67,12 @@ Items the discovery prompt asked to inspect, and what was found:
 | Roles & permissions | 3 | Missing | 8 staff roles proposed; see finding H-6 for a smaller Phase 1 set |
 | Storefront IA & pages | 4 | Missing | |
 | Homepage section CMS | 5 | Missing | Phase 2 per blueprint |
-| Catalog, attributes, variants | 6 | Missing | Bundle stock rule undecided (C-2) |
+| Catalog, attributes, variants | 6 | Missing | Bundle stock resolved: manual status (C-2) |
 | Cart | 7 | Missing | Guest cart identity and expiry undecided |
-| Checkout & orders | 8 | Missing | COD stock timing undecided (C-1) |
-| Inventory ledger | 9 | Missing | |
+| Checkout & orders | 8 | Missing | Resolved: no stock deduction (C-1) |
+| Inventory ledger | 9 | Not built (owner decision) | Manual in/out-of-stock status instead |
 | Admin (Filament) | 10 | Missing | |
-| SEO | 11–12 | Missing | Root-level slug clash (C-3) |
+| SEO | 11–12 | Missing | Slug clash resolved: shared slug table (C-3) |
 | Search | 13 | Missing | DB search at launch |
 | Accounts | 14 | Missing | |
 | Marketing / coupons | 15 | Missing | Coupon stacking undecided (H-3) |
@@ -93,20 +93,20 @@ Severity: **Critical** = blocks correct schema/checkout or risks money/stock los
 
 ### Critical
 
-**C-1. Stock deduction timing for COD orders is undefined.** [Fact: blueprint §8.6 says
+**C-1. ~~Stock deduction timing for COD orders is undefined.~~ Resolved 2026-12-13:** the owner chose not to track real stock on the website; variants have a manual in/out-of-stock status, so nothing is deducted. This intentionally departs from blueprint §9 and is recorded in `CLAUDE.md` §5. Original finding: [Fact: blueprint §8.6 says
 "define stock reservation/deduction timing" but does not define it.]
 Options: (a) deduct at order placement, restore on cancel; (b) reserve at placement,
 deduct at Confirmed; (c) deduct only at Confirmed (risk of overselling between
 placement and confirmation). Affects `inventory`, `stock_movements`, order state machine
 and every checkout test. **Owner decision required.**
 
-**C-2. Bundle / gift-set stock model is undefined.** [Fact: blueprint §6.1 and
+**C-2. ~~Bundle / gift-set stock model is undefined.~~ Resolved 2026-12-13:** bundles have their own manual status. Original finding: [Fact: blueprint §6.1 and
 `ecommerce-domain` skill both say "must define".] Options: (a) bundle has its own
 independent stock; (b) bundle stock is computed from component variants and a sale
 deducts each component. Affects schema (`bundle_items` table or not) and inventory
 logic. **Owner decision required.**
 
-**C-3. Root-level product slugs clash with category slugs.** [Fact: blueprint §2.3/§11.1
+**C-3. ~~Root-level product slugs clash with category slugs.~~ Resolved 2026-12-13:** owner chose root-level URLs for products and pages; one shared `slugs` table with reserved words prevents clashes. Original finding: [Fact: blueprint §2.3/§11.1
 puts both `/baby/` (category) and `/premium-cotton-baby-romper/` (product) at root.]
 Without a rule, a product and a category can claim the same slug, and reserved paths
 (`/shop`, `/blog`, `/cart`, `/account`…) can be shadowed. Options: (a) keep root-level
@@ -204,7 +204,7 @@ names (`architecture.md`, `api-contract.md`); `START_HERE_PROMPT.md` asks for up
 |---|---|
 | Architecture | Sound. Modular monolith + separate storefront is appropriate for a single-store MVP. |
 | Security | Rules are strong on paper (server-side totals, webhook verification, RBAC, rate limits). Needs implementation and tests. |
-| SEO | Well thought out; slug clash (C-3) and locale strategy (H-2) are the open structural questions. |
+| SEO | Well thought out; locale strategy (H-2) is the open structural question; slug clash (C-3) resolved. |
 | Accessibility | Requirements stated; needs a design-token/component system before pages are built. |
 | Performance | Targets defined (LCP ≤ 2.5s, INP ≤ 200ms, CLS ≤ 0.1). Measurement tooling not chosen. |
 | Developer experience | No local dev setup yet. Recommend Docker Compose (MySQL, Redis, Mailpit) for parity. |
@@ -217,9 +217,9 @@ These are listed with options in `docs/IMPLEMENTATION_ROADMAP.md` §2. None has 
 assumed in the documents; where a schema needs a placeholder, it is marked
 **PENDING DECISION**.
 
-1. D-1 COD stock deduction timing (C-1)
-2. D-2 Bundle / gift-set stock model (C-2)
-3. D-3 Product vs. category URL slug policy (C-3)
+1. ~~D-1 COD stock deduction timing (C-1)~~ resolved
+2. ~~D-2 Bundle / gift-set stock model (C-2)~~ resolved
+3. ~~D-3 Product vs. category URL slug policy (C-3)~~ resolved
 4. D-4 COD fraud controls (C-4)
 5. D-5 Address data source and delivery zones (H-1)
 6. D-6 Bengali language strategy (H-2)
@@ -234,14 +234,13 @@ assumed in the documents; where a schema needs a placeholder, it is marked
 
 ## 7. Top 5 recommended next tasks
 
-1. **Owner answers D-1 to D-6** (critical/high schema decisions). Nothing else blocks.
+1. **Owner answers D-4 to D-6 and D-10** (critical/high schema decisions). Nothing else blocks.
 2. **Scaffold the monorepo** (`backend/` Laravel 13 + Filament 5, `frontend/` Next.js 16,
    `.gitignore`, `.env.example`, Docker Compose, CI running lint/type-check/tests). No
    business code.
 3. **Auth, roles and admin shell** with the Phase 1 role set and an activity log.
 4. **Catalog module**: categories, brands, attributes, products, variants, images, with
    migrations from `docs/ERD.md`, policies and tests.
-5. **Inventory ledger** (`inventory` + `stock_movements`) with the stock-change service
-   that every later module must use.
+5. **Manual stock status** on variants with admin toggle and activity log.
 
 Waiting for approval before starting any of these.

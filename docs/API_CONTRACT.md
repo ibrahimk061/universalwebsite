@@ -52,7 +52,7 @@ Lists add pagination:
 | 403 | `forbidden` | policy denied |
 | 404 | `not_found` | unknown slug/reference |
 | 409 | `idempotency_conflict` | same key, different payload |
-| 409 | `stock_unavailable` | stock changed during checkout (includes `items` detail) |
+| 409 | `item_unavailable` | an item went out of stock or inactive before checkout (includes `items` detail) |
 | 409 | `price_changed` | cart price differs from current price (includes new quote) |
 | 422 | `validation_failed` | Form Request failure |
 | 429 | `rate_limited` | throttled (`Retry-After` header) |
@@ -83,13 +83,24 @@ Lists add pagination:
 ## 2. Public catalog and content
 
 ### `GET /navigation`
-Menu tree for header/footer.
+Header menu: the 3-level category tree (only `show_in_menu` + active categories, in `sort_order`), plus fixed links (New Arrivals, Offers, Blog). Each node: `name, url, children[]`. Fully admin-configurable menus are Phase 2.
 
 ### `GET /categories`
-Tree of active categories: `id, name, slug, image, children[]`.
+Tree of active categories, max 3 levels: `id, name, slug, path, url, image, children[]`.
 
-### `GET /categories/{slug}`
-Category, breadcrumb, SEO, available filters for this category, and first page of products.
+### `GET /categories/{path}`
+`path` is the full category path, e.g. `baby/clothing/rompers`. Returns category, breadcrumb (every level), SEO, available filters for this category, first page of products, and the SEO content blocks:
+
+```json
+"content": {
+  "intro_html": "<p>…</p>",
+  "bottom_html": "<h2>…</h2><p>…</p><table>…</table>",
+  "price_table": [ { "name": "…", "url": "/cotton-romper/", "price": {…money}, "availability": "in_stock" } ],
+  "faqs": [ { "question": "…", "answer_html": "<p>…</p>" } ]
+}
+```
+
+`price_table` is `null` unless `show_price_table` is on; it lists active products in the category (max 50) from live data. All HTML is already sanitised by the API. Empty slots are `null` / `[]`.
 Query: same as `GET /products`.
 
 ### `GET /products`
@@ -118,7 +129,7 @@ Product card shape:
 }
 ```
 
-`availability`: `in_stock` | `low_stock` | `out_of_stock` | `backorder`. Exact stock counts are not exposed publicly.
+`availability`: `in_stock` | `out_of_stock`. It is the manual stock status set by staff; there are no stock counts. A product is `in_stock` if any active variant is.
 
 ### `GET /products/{slug}`
 
@@ -138,17 +149,18 @@ Product card shape:
       { "id": 301, "sku": "BB-RMP-001-PK03",
         "options": { "size": "0-3m", "colour": "pink" },
         "price": {…money}, "regular_price": {…money},
-        "availability": "in_stock", "max_qty": 5, "image_id": 12 }
+        "availability": "in_stock", "max_qty": 10, "image_id": 12 }
     ],
     "bundle_items": null,
     "related": [ …product cards ],
     "seo": { "title": "…", "description": "…", "canonical": "…", "robots": "index,follow", "og_image": "…" },
+    "content": { "intro_html": "…", "bottom_html": "…", "faqs": [ { "question": "…", "answer_html": "…" } ] },
     "rating": null
   }
 }
 ```
 
-`rating` is `null` until genuine reviews exist (Phase 2). `bundle_items` shape **PENDING D-2**.
+`rating` is `null` until genuine reviews exist (Phase 2). `bundle_items` (bundles only): `[{ product_name, variant_label, quantity }]`, contents for display.
 
 ### `GET /search?q=romper&page=1`
 Same card shape. `q` min 2 chars. Matches name, SKU, brand, category.
@@ -156,8 +168,8 @@ Same card shape. `q` min 2 chars. Matches name, SKU, brand, category.
 Max 8 suggestions: `{ type: product|category, label, url }`.
 
 ### `GET /resolve?path=/premium-cotton-baby-romper/`
-Resolves a root-level path to `{ type: product|category|page|redirect, slug, redirect_to?, status? }`.
-**Only needed if D-3 = root-level product slugs.**
+Resolves any storefront path (root-level product/page/category, or a 2–3 segment category path) to `{ type: product|category|page|redirect, slug, redirect_to?, status? }`.
+Root-level URLs are the owner's choice (2026-12-13), so the storefront calls this for every root path that is not a fixed route. Unknown path → `404`.
 
 ### `GET /pages/{slug}`, `GET /homepage` (Phase 2 sections; Phase 1 returns static featured lists), `GET /settings/public` (store name, support phone, WhatsApp link).
 
@@ -177,7 +189,7 @@ Request: `{ "area_id": 812, "cart_token": "…" }` → `{ zone, options: [{ rate
 
 ## 4. Cart
 
-Guest carts are identified by `X-Cart-Token`; created on first add. On login the guest cart merges into the user cart (quantities summed, capped at stock and per-item max).
+Guest carts are identified by `X-Cart-Token`; created on first add. On login the guest cart merges into the user cart (quantities summed, capped at the per-line maximum `max_qty`, a store setting).
 
 | Method | Path | Body |
 |---|---|---|
@@ -233,7 +245,7 @@ Headers: `Idempotency-Key` (required), `X-Cart-Token` or `Authorization`.
 
 - `expected_total` is what the customer saw. If the server total differs, return `409 price_changed` with a new quote instead of placing the order. It is **not** used for pricing.
 - `otp_token`: **PENDING D-4** (only if phone OTP is chosen).
-- Server: validates, locks stock, recomputes totals, creates order + snapshots, applies stock effect per **D-1**, empties cart, queues notifications — all in one transaction.
+- Server: validates, checks every variant is active and `in_stock`, recomputes totals, creates order + snapshots, empties cart, queues notifications — all in one transaction. Placing an order does not change stock status.
 
 `201 Created`:
 
@@ -292,5 +304,5 @@ Allowed only while `status = pending` (proposal; **D-8**).
 ## 9. Contract tests
 
 Every endpoint gets Laravel feature tests for: success shape, validation error shape,
-unauthenticated/forbidden, and (where relevant) idempotent replay, stock conflict and
+unauthenticated/forbidden, and (where relevant) idempotent replay, unavailable item and
 price-change conflict. The OpenAPI spec is validated in CI against responses.
