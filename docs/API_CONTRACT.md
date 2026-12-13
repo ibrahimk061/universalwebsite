@@ -65,7 +65,7 @@ Lists add pagination:
 | `Authorization: Bearer <token>` | customer endpoints (Sanctum). Sent by Next.js server, not the browser. |
 | `X-Cart-Token` | guest cart token |
 | `Idempotency-Key` | required on `POST /orders`, `POST /payments/*/initiate` (UUID v4) |
-| `Accept-Language: en` / `bn` | **PENDING D-6** |
+| `Accept-Language` | Not used yet (D-6 default: single language). Reserved for a later Bengali locale. |
 | `X-Request-Id` | echoed in responses and logs |
 
 ### 1.5 Rate limits (initial)

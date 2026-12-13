@@ -89,7 +89,7 @@ Navigation group **Appearance**, matching the owner's reference screenshots:
 | **Overview** | Site health (missing logo, empty menus, sections with no content, missing SEO on home), active theme, quick actions, "View site". |
 | **Themes** | Grid of installed themes with preview, industry, active badge; Activate (with keep/apply-preset choice); Preview before activating. |
 | **Design** | Colours (primary, secondary, accent, background, surface, text, success/warning/danger) with contrast check against WCAG AA; fonts (curated list incl. Bengali-capable fonts); logo, mobile logo, favicon; corner radius; button style; header style; footer style; product card style. |
-| **Customise** | Custom CSS (Owner only, size-limited). Tracking settings (GTM, GA4, Meta Pixel, Meta Conversions API, verification codes); see `docs/TRACKING.md`. Arbitrary custom JS is **PENDING DECISION (D-14)**. |
+| **Customise** | Custom CSS (Owner only, size-limited). Tracking settings (GTM, GA4, Meta Pixel, Meta Conversions API, verification codes); see `docs/TRACKING.md`. Arbitrary custom JS is **not allowed** (D-14 default, owner may change). |
 | **Menus** | Menu locations: Top bar, Primary navigation, Header CTA buttons, Footer columns, Mobile menu. Each location: active toggle, menu style (dropdown / mega / drawer, from theme). Items: category (optionally auto-include its children), page, product, blog post, custom link. Drag to reorder, drop on an item to nest, max 3 levels. |
 | **Widgets** | Blocks for footer and sidebar areas: text/rich text, link list, contact info, social links, payment/delivery icons, newsletter, app badges. |
 | **Sections** | Homepage builder: "Add a section" library, layout list with reorder (drag + arrows), enable/disable toggle, edit, duplicate, delete (with confirmation), variant badge (e.g. *compact*), search, "View site", schedule (start/end), device visibility. |
@@ -152,7 +152,7 @@ supplier data, as for BUBELLE (`CLAUDE.md` §6).
 - All admin text and rich text is sanitised; section settings are validated against their schema.
 - Custom CSS is Owner-only, size-limited and stripped of `@import` from unknown hosts and `expression()`/`url(javascript:…)`.
 - Analytics IDs are validated by format and rendered by our own snippet templates.
-- If arbitrary custom JS is allowed (D-14) it is Owner-only, audit-logged, and the CSP must allow it, which weakens XSS protection for the whole storefront.
+- Arbitrary custom JS is off (D-14 default). If the owner ever enables it, it must be Owner-only, audit-logged, and the CSP must allow it, which weakens XSS protection for the whole storefront.
 - Video embeds allowed only from allow-listed hosts.
 - Every Appearance change is in the activity log.
 

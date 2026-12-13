@@ -1,0 +1,7 @@
+# Each app has its own .gitignore (backend/, frontend/). Root-level ignores:
+.env
+.env.*
+!.env.example
+.DS_Store
+.idea/
+.vscode/
