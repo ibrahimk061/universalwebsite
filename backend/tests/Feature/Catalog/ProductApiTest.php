@@ -205,4 +205,22 @@ class ProductApiTest extends TestCase
         // Parent category lists products of its sub-categories.
         $this->getJson('/api/v1/categories/baby')->assertOk()->assertJsonCount(2, 'data.products');
     }
+
+    public function test_sitemap_lists_only_indexable_public_urls(): void
+    {
+        $romper = $this->simple('Sitemap Romper', 100000);
+        $this->simple('Draft Thing', 100000, ['status' => 'draft']);
+        $hiddenSeo = $this->simple('Private Gift', 100000);
+        $hiddenSeo->seo()->create(['robots' => 'noindex,follow']);
+        $hidden = app(CategoryService::class)->create(['name' => 'Hidden', 'is_active' => false]);
+
+        $response = $this->getJson('/api/v1/sitemap')->assertOk()->assertHeader('Cache-Control', 'max-age=300, public');
+        $products = collect($response->json('data.products'))->pluck('url');
+        $categories = collect($response->json('data.categories'))->pluck('url');
+
+        $this->assertSame(['/sitemap-romper/'], $products->all());
+        $this->assertSame(['/baby/', '/baby/clothing/'], $categories->all());
+        $this->assertNotContains($hidden->url(), $categories->all());
+        $this->assertNotNull($response->json('data.products.0.updated_at'));
+    }
 }

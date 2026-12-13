@@ -230,7 +230,8 @@ Root-level URLs are the owner's choice (2026-12-13), so the storefront calls thi
 
 ### `GET /pages/{slug}`, `GET /settings/public` (store name, currency, support phone, WhatsApp link). Homepage data comes from `GET /sections?page=home`.
 
-### `GET /sitemap/{type}` (internal, used by Next.js to build sitemaps)
+### `GET /sitemap` (built, P1-9b)
+Used by the storefront's `/sitemap.xml`: `{ "data": { "categories": [{ "url": "/baby/", "updated_at": "…" }], "products": [{ "url": "/cotton-romper/", "updated_at": "…" }] } }`. Visible categories and published products with an active variant only; pages whose SEO robots contains `noindex` are left out; max 45,000 products. `Cache-Control: public, max-age=300`.
 
 ---
 

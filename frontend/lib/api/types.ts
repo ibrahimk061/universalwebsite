@@ -104,3 +104,95 @@ export type Section = SectionBase &
   );
 
 export type SectionType = Section["type"];
+
+// ---- Catalogue (docs/API_CONTRACT.md §2) ----
+
+export type Crumb = { name: string; url: string };
+export type Faq = { question: string; answer_html: string };
+export type Seo = {
+  title: string;
+  description: string | null;
+  canonical: string;
+  robots: string;
+  og_title: string | null;
+  og_description: string | null;
+};
+
+export type ResolvedPath =
+  | { type: "category"; path: string; id: number }
+  | { type: "product"; slug: string; id: number }
+  | { type: "redirect"; redirect_to: string; status: number };
+
+export type ListingFilters = {
+  brands: { slug: string; name: string }[];
+  attributes: { slug: string; name: string; values: { slug: string; label: string }[] }[];
+  price: { min: number | null; max: number | null };
+};
+
+export type PageMeta = { current_page: number; per_page: number; total: number; last_page: number };
+
+export type CategoryDetail = {
+  id: number;
+  name: string;
+  slug: string;
+  path: string;
+  url: string;
+  depth: number;
+  image: { url: string; alt: string } | null;
+  breadcrumb: Crumb[];
+  seo: Seo;
+  content: {
+    intro_html: string | null;
+    bottom_html: string | null;
+    price_table: { name: string; url: string; price: Money; availability: "in_stock" | "out_of_stock" }[] | null;
+    faqs: Faq[];
+  };
+  filters: ListingFilters;
+  products: ProductCard[];
+  products_meta: PageMeta | null;
+};
+
+export type ProductImage = Image & { id: number; variant_id: number | null };
+
+export type ProductVariant = {
+  id: number;
+  sku: string;
+  options: Record<string, string>;
+  label: string | null;
+  price: Money;
+  regular_price: Money;
+  availability: "in_stock" | "out_of_stock";
+  max_qty: number;
+  image_id: number | null;
+};
+
+export type ProductDetail = Omit<ProductCard, "image"> & {
+  image: ProductImage | null;
+  short_description: string | null;
+  description_html: string | null;
+  key_features: string[];
+  care_instructions: string | null;
+  age_guidance: string | null;
+  breadcrumb: Crumb[];
+  images: ProductImage[];
+  attributes: {
+    slug: string;
+    name: string;
+    display: string;
+    values: { slug: string; label: string; swatch?: string }[];
+  }[];
+  specifications: { name: string; value: string }[];
+  variants: ProductVariant[];
+  vat: { rate: string; included_in_price: boolean };
+  bundle_items: { product_name: string; variant_label: string | null; quantity: number }[] | null;
+  seo: Seo;
+  content: { intro_html: string | null; bottom_html: string | null; faqs: Faq[] };
+  rating: null;
+};
+
+export type Paginated<T> = { data: T[]; meta: PageMeta & Record<string, unknown> };
+
+export type SitemapData = {
+  categories: { url: string; updated_at: string | null }[];
+  products: { url: string; updated_at: string | null }[];
+};
