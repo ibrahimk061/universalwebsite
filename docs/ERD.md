@@ -134,9 +134,9 @@ existing tables.
 
 ### Cart
 
-**carts** — `id`, `user_id` FK nullable, `token_hash` CHAR(64) UNIQUE nullable (guest), `coupon_code` nullable (Phase 2), `expires_at`, timestamps.
+**carts** — `id`, `user_id` FK nullable UNIQUE (one cart per customer), `token_hash` CHAR(64) UNIQUE nullable (guest; SHA-256 of X-Cart-Token), `expires_at` (guest: 30 days after last change; pruned daily), timestamps. `coupon_code` comes with coupons (Phase 2).
 
-**cart_items** — `id`, `cart_id` FK CASCADE, `variant_id` FK, `quantity` INT, `added_unit_price` BIGINT (for "price changed" notice only, never trusted), timestamps; UNIQUE(`cart_id`,`variant_id`).
+**cart_items** — `id`, `cart_id` FK CASCADE, `product_variant_id` FK CASCADE, `quantity` SMALLINT (≤ Business settings max), `added_unit_price` BIGINT (for "price changed" notice only, never trusted), timestamps; UNIQUE(`cart_id`,`product_variant_id`).
 
 ### Orders
 

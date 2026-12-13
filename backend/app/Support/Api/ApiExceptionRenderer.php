@@ -44,6 +44,12 @@ final class ApiExceptionRenderer
         if ($e instanceof ValidationException) {
             $error['fields'] = $e->errors();
         }
+        if ($e instanceof ApiProblem) {
+            $error['code'] = $e->errorCode;
+            if ($e->details !== []) {
+                $error['details'] = $e->details;
+            }
+        }
 
         $error['request_id'] = $request->attributes->get(AssignRequestId::ATTRIBUTE);
 

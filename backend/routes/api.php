@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\V1\Auth\CustomerAuthController;
 use App\Http\Controllers\Api\V1\Auth\PasswordResetController;
+use App\Http\Controllers\Api\V1\Cart\CartController;
 use App\Http\Controllers\Api\V1\Catalog\CategoryController;
 use App\Http\Controllers\Api\V1\Catalog\ProductController;
 use App\Http\Controllers\Api\V1\Catalog\ResolvePathController;
@@ -54,4 +55,14 @@ Route::middleware('throttle:120,1')->name('api.v1.')->group(function () {
 Route::prefix('shipping')->name('api.v1.shipping.')->group(function () {
     Route::get('/areas', [ShippingController::class, 'areas'])->middleware('throttle:120,1')->name('areas');
     Route::post('/estimate', [ShippingController::class, 'estimate'])->middleware('throttle:60,1')->name('estimate');
+});
+
+// Cart (docs/API_CONTRACT.md §4). Guests send X-Cart-Token; customers may add a Bearer token.
+Route::prefix('cart')->name('api.v1.cart.')->middleware('throttle:60,1')->group(function () {
+    Route::post('/', [CartController::class, 'store'])->name('store');
+    Route::get('/', [CartController::class, 'show'])->name('show');
+    Route::post('/items', [CartController::class, 'addItem'])->name('items.store');
+    Route::patch('/items/{item}', [CartController::class, 'updateItem'])->whereNumber('item')->name('items.update');
+    Route::delete('/items/{item}', [CartController::class, 'removeItem'])->whereNumber('item')->name('items.destroy');
+    Route::post('/validate', [CartController::class, 'validateCart'])->name('validate');
 });

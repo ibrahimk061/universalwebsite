@@ -238,39 +238,45 @@ Request: `{ "district": "Dhaka", "police_station": "Mirpur Model", "items": [ { 
 
 ## 4. Cart
 
-Guest carts are identified by `X-Cart-Token`; created on first add. On login the guest cart merges into the user cart (quantities summed, capped at the per-line maximum `max_qty` from Settings → Business settings).
+Guest carts are identified by `X-Cart-Token`. The token (48 chars) is returned **once**, in `data.token`, by the request that creates the cart (`POST /cart` or the first `POST /cart/items`); the server stores only its SHA-256. Guest carts expire 30 days after the last change. A signed-in customer may send `Authorization: Bearer …` as well: their cart is keyed by account, and a guest cart sent alongside is merged into it (quantities summed, capped at `max_qty`) and deleted. Staff tokens are refused (`401`).
 
 | Method | Path | Body |
 |---|---|---|
-| `POST` | `/cart` | — → creates cart, returns token |
-| `GET` | `/cart` | — |
-| `POST` | `/cart/items` | `{ variant_id, quantity }` |
+| `POST` | `/cart` | — → creates cart (`201` with token) or returns the existing one |
+| `GET` | `/cart` | — (no cart → empty cart, `token: null`) |
+| `POST` | `/cart/items` | `{ variant_id, quantity }` → adds to the line if it exists |
 | `PATCH` | `/cart/items/{id}` | `{ quantity }` |
 | `DELETE` | `/cart/items/{id}` | — |
 | `POST` | `/cart/coupon` | `{ code }` (Phase 2, **rules PENDING D-7**) |
 | `DELETE` | `/cart/coupon` | — |
-| `POST` | `/cart/validate` | `{ district?, police_station?, shipping_method_id? }` → full quote |
+| `POST` | `/cart/validate` | `{ district?, police_station?, shipping_method_id? }` → full quote with delivery options |
 
 Cart response:
 
 ```json
 {
   "data": {
-    "token": "…",
+    "token": null,
     "items": [
-      { "id": 9, "variant_id": 301, "product_name": "…", "variant_label": "0–3M / Pink",
+      { "id": 9, "variant_id": 301, "product_name": "…", "product_url": "/cotton-romper/", "variant_label": "0–3M / Pink",
         "sku": "…", "image": {…}, "quantity": 2, "unit_price": {…money},
-        "line_total": {…money}, "availability": "in_stock", "max_qty": 5,
+        "line_total": {…money}, "vat_rate": "15", "availability": "in_stock", "max_qty": 5,
         "notices": ["price_changed"] }
     ],
     "coupon": null,
-    "totals": { "subtotal": {…}, "discount": {…}, "shipping": null, "total": {…} },
+    "totals": { "subtotal": {…}, "vat": {…}, "discount": {…}, "shipping": null, "total": {…} },
+    "shipping_options": null,
     "valid_for_checkout": true
   }
 }
 ```
 
-All totals are recalculated by the server on every response; the client never sends prices.
+- Totals are recalculated by the server on every response from current prices; the client never sends prices (extra fields are ignored).
+- Prices are VAT-exclusive (D-12). VAT per line = round-half-up(line total × rate); `total = subtotal + vat + shipping`.
+- `notices`: `price_changed` (price differs from when it was added), `unavailable` (inactive, out of stock or unpublished; left out of totals), `quantity_over_limit` (the max was lowered after adding). Any of the last two → `valid_for_checkout: false`.
+- Errors: variant not purchasable → `409 item_unavailable`; quantity outside 1…`max_qty` → `422 fields.quantity`; more than 50 lines → `422 fields.variant_id`; item of another cart → `404`.
+- `/cart/validate`: with `district` (and optional `police_station`) returns `shipping_options` (`[{id, type, title, cost, selected}]`) for that address; `shipping_method_id` must be one of them (`422 fields.shipping_method_id`), and then `totals.shipping` is set.
+- Rate limit 60/min per IP.
 
 ---
 
