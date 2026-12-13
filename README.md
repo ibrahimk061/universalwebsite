@@ -37,7 +37,7 @@ cp .env.example .env          # set DB_PASSWORD=store_local_password
 composer install
 php artisan key:generate
 php artisan migrate
-php artisan make:filament-user   # first admin login
+php artisan store:create-owner   # seeds roles, creates the first Owner
 php artisan serve                # http://localhost:8000  (admin: /admin)
 
 # 3. Frontend (new terminal)
@@ -46,6 +46,11 @@ cp .env.example .env.local
 npm install
 npm run dev                      # http://localhost:3000
 ```
+
+Admin roles: Owner, Manager, Order & Support, Content Editor. Owner and Manager must set up
+two-factor login (authenticator app) on first sign-in. Add staff in **Staff & Security → Staff**.
+On every deploy run `php artisan db:seed --class=RolesAndPermissionsSeeder --force` (idempotent)
+so roles match the code.
 
 Health check: `GET http://localhost:8000/api/v1/health`. Mail preview: http://localhost:8025.
 

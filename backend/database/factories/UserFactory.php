@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Domain\Identity\Enums\StaffRole;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Facades\Hash;
@@ -41,5 +42,21 @@ class UserFactory extends Factory
         return $this->state(fn (array $attributes) => [
             'email_verified_at' => null,
         ]);
+    }
+
+    /**
+     * A staff member holding the given roles (roles must be seeded first).
+     */
+    public function staff(StaffRole ...$roles): static
+    {
+        return $this->state(fn () => ['is_staff' => true, 'is_active' => true])
+            ->afterCreating(function (User $user) use ($roles) {
+                $user->syncRoles(array_map(fn (StaffRole $r) => $r->value, $roles));
+            });
+    }
+
+    public function inactive(): static
+    {
+        return $this->state(fn () => ['is_active' => false]);
     }
 }
