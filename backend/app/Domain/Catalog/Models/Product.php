@@ -1,0 +1,133 @@
+<?php
+
+namespace App\Domain\Catalog\Models;
+
+use App\Domain\Catalog\Enums\ProductStatus;
+use App\Domain\Catalog\Enums\ProductType;
+use App\Domain\Content\Models\Faq;
+use App\Domain\Content\Models\SeoMetadata;
+use App\Support\Html\RichText;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
+use Illuminate\Database\Eloquent\Relations\MorphOne;
+
+/**
+ * Every product has at least one variant (a simple product or bundle has
+ * exactly one). Structural changes go through ProductService.
+ *
+ * @property int $id
+ * @property ProductType $type
+ * @property string $name
+ * @property string $slug
+ * @property string $product_code
+ * @property int|null $brand_id
+ * @property int|null $primary_category_id
+ * @property int|null $attribute_set_id
+ * @property string|null $short_description
+ * @property string|null $intro_html
+ * @property string|null $description_html
+ * @property string|null $bottom_content_html
+ * @property list<string>|null $key_features
+ * @property ProductStatus $status
+ * @property bool $is_featured
+ * @property int|null $min_price
+ * @property int|null $max_price
+ */
+class Product extends Model
+{
+    /** Set only by ProductService. */
+    protected $guarded = ['id', 'type', 'slug', 'min_price', 'max_price'];
+
+    protected $attributes = ['status' => 'draft', 'is_featured' => false];
+
+    protected function casts(): array
+    {
+        return [
+            'type' => ProductType::class,
+            'status' => ProductStatus::class,
+            'is_featured' => 'boolean',
+            'key_features' => 'array',
+            'min_price' => 'integer',
+            'max_price' => 'integer',
+        ];
+    }
+
+    protected static function booted(): void
+    {
+        static::saving(function (Product $product) {
+            $product->intro_html = RichText::clean($product->intro_html);
+            $product->description_html = RichText::clean($product->description_html);
+            $product->bottom_content_html = RichText::clean($product->bottom_content_html);
+            $product->short_description = $product->short_description === null ? null : trim(strip_tags($product->short_description));
+        });
+    }
+
+    public function variants(): HasMany
+    {
+        return $this->hasMany(ProductVariant::class)->orderBy('sort_order')->orderBy('id');
+    }
+
+    public function brand(): BelongsTo
+    {
+        return $this->belongsTo(Brand::class);
+    }
+
+    public function primaryCategory(): BelongsTo
+    {
+        return $this->belongsTo(Category::class, 'primary_category_id');
+    }
+
+    public function categories(): BelongsToMany
+    {
+        return $this->belongsToMany(Category::class);
+    }
+
+    public function attributeSet(): BelongsTo
+    {
+        return $this->belongsTo(AttributeSet::class);
+    }
+
+    /** Attributes this product uses; pivot `is_variation` says which ones make variants. */
+    public function productAttributes(): BelongsToMany
+    {
+        return $this->belongsToMany(Attribute::class, 'product_attributes')
+            ->withPivot(['is_variation', 'sort_order'])
+            ->orderByPivot('sort_order');
+    }
+
+    /** Values of descriptive (non-variation) attributes, e.g. Material: Cotton. */
+    public function attributeValues(): BelongsToMany
+    {
+        return $this->belongsToMany(AttributeValue::class, 'product_attribute_values');
+    }
+
+    public function bundleItems(): HasMany
+    {
+        return $this->hasMany(BundleItem::class, 'bundle_product_id')->orderBy('sort_order')->orderBy('id');
+    }
+
+    public function faqs(): MorphMany
+    {
+        return $this->morphMany(Faq::class, 'faqable')->orderBy('sort_order')->orderBy('id');
+    }
+
+    public function seo(): MorphOne
+    {
+        return $this->morphOne(SeoMetadata::class, 'seoable');
+    }
+
+    /** @param Builder<Product> $query */
+    public function scopePublished(Builder $query): void
+    {
+        $query->where('status', ProductStatus::Active->value);
+    }
+
+    public function url(): string
+    {
+        return '/'.$this->slug.'/';
+    }
+}

@@ -87,7 +87,7 @@ UNIQUE(`parent_id`, `slug`). **Maximum 3 levels** (owner decision 2026-12-13): c
 
 **brands** — `id`, `name`, `slug` UNIQUE (filter links, not a root URL), `logo_path`, `is_active`, `sort_order`, timestamps.
 
-**products** — `id`, `type` ENUM(`simple`,`variable`,`bundle`), `name`, `slug` UNIQUE, `product_code` UNIQUE, `brand_id` FK nullable, `primary_category_id` FK (for breadcrumb/canonical), `short_description`, `intro_html` TEXT nullable (top SEO text, sanitised), `description` (sanitised HTML, the main product description), `bottom_content_html` MEDIUMTEXT nullable (bottom SEO text, sanitised), `key_features` JSON, `care_instructions`, `age_guidance`, `status` ENUM(`draft`,`active`,`scheduled`,`archived`), `publish_at` nullable, `is_featured`, `tax_class` nullable (PENDING D-12), `weight_grams`, `length_mm`,`width_mm`,`height_mm`, `min_price` / `max_price` BIGINT (denormalised from active variants for listing/sort), `deleted_at`, timestamps.
+**products** — `id`, `type` (`simple`,`variable`,`bundle`; fixed after creation), `name`, `slug` UNIQUE (also claimed in `slugs`), `product_code` UNIQUE (upper-case; base for generated SKUs), `brand_id` FK NULL ON DELETE, `primary_category_id` FK RESTRICT (breadcrumb/canonical; always one of the product's categories), `attribute_set_id` FK nullable, `short_description`, `intro_html`, `description_html`, `bottom_content_html` (all sanitised), `key_features` JSON, `care_instructions`, `age_guidance`, `status` (`draft`,`active`,`archived`; scheduled publishing later), `is_featured`, `tax_class` nullable (PENDING D-12), `weight_grams`, `length_mm`,`width_mm`,`height_mm`, `min_price` / `max_price` BIGINT paisa (current price of active variants, recomputed on every variant change), timestamps. No hard delete from admin: products are archived (orders will reference them). Publishing requires a category and at least one active variant.
 
 > A **simple** product still gets exactly one `product_variants` row. This keeps cart,
 > stock status and order logic identical for every product type.
@@ -104,13 +104,13 @@ UNIQUE(`parent_id`, `slug`). **Maximum 3 levels** (owner decision 2026-12-13): c
 
 **product_attribute_values** — `product_id`, `attribute_value_id`, PK(both). Values of descriptive (non-variation) attributes, e.g. Material: Cotton. Variation values live on the variants instead.
 
-**product_variants** — `id`, `product_id` FK CASCADE, `sku` UNIQUE, `barcode` nullable, `regular_price` BIGINT, `sale_price` BIGINT nullable, `sale_starts_at`/`sale_ends_at` nullable, `cost_price` BIGINT nullable (admin-only, hidden from API), `stock_status` ENUM(`in_stock`,`out_of_stock`) default `in_stock` (manual, set by staff), `weight_grams` nullable, `image_id` FK nullable, `is_active`, `combination_hash` CHAR(64), timestamps.
+**product_variants** — `id`, `product_id` FK CASCADE, `sku` UNIQUE (upper-case), `barcode` nullable, `regular_price` BIGINT paisa (> 0), `sale_price` nullable (0 < sale < regular; CHECK constraint on MySQL), `cost_price` nullable (hidden; needs `prices.view_cost`), `stock_status` (`in_stock`/`out_of_stock`, manual), `weight_grams` nullable, `is_active`, `combination_hash` CHAR(64) (sha256 of sorted value ids), `sort_order`, timestamps. `image_id` arrives with product images (P1-3d). Sale start/end dates are deferred until the owner wants scheduled sales. SKU, price, cost and stock-status changes are written to the activity log (`catalog`).
 UNIQUE(`product_id`,`combination_hash`) prevents duplicate combinations.
 CHECK(`sale_price` IS NULL OR `sale_price` < `regular_price`).
 
-**variant_attribute_values** — `variant_id`, `attribute_value_id`, PK(both).
+**variant_attribute_values** — `variant_id` FK CASCADE, `attribute_value_id` FK RESTRICT, PK(both).
 
-**bundle_items** — `id`, `bundle_product_id` FK, `component_variant_id` FK, `quantity` INT. Lists what is inside a gift set (shown on the product page and snapshotted on orders). A bundle's availability is its own manual `stock_status`; it is not computed from components.
+**bundle_items** — `id`, `bundle_product_id` FK CASCADE, `component_variant_id` FK RESTRICT, `quantity` 1–99, `sort_order`; a bundle cannot contain itself or another bundle. Lists what is inside a gift set (shown on the product page and snapshotted on orders). A bundle's availability is its own manual `stock_status`; it is not computed from components.
 
 ### Stock status
 

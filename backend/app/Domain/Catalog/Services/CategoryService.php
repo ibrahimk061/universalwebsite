@@ -108,6 +108,10 @@ final class CategoryService
             if ($category->children()->exists()) {
                 throw new CategoryRuleViolation('Move or delete the sub-categories first.', 'parent_id');
             }
+            if (DB::table('category_product')->where('category_id', $category->id)->exists()
+                || DB::table('products')->where('primary_category_id', $category->id)->exists()) {
+                throw new CategoryRuleViolation('Move the products in this category to another category first.', 'parent_id');
+            }
 
             $this->slugs->release($category);
             $this->redirects->targetRemoved($category->path);
