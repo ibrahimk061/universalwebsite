@@ -15,6 +15,7 @@ use App\Domain\Identity\Enums\Permission;
 use App\Domain\Routing\Exceptions\SlugUnavailable;
 use App\Domain\Routing\Services\RedirectManager;
 use App\Domain\Routing\Services\SlugRegistry;
+use App\Domain\Shipping\Models\ShippingClass;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
@@ -33,7 +34,7 @@ final class ProductService
     private const PRODUCT_FIELDS = [
         'name', 'brand_id', 'attribute_set_id', 'short_description', 'intro_html', 'description_html',
         'bottom_content_html', 'key_features', 'care_instructions', 'age_guidance', 'is_featured',
-        'tax_class', 'weight_grams', 'length_mm', 'width_mm', 'height_mm',
+        'tax_class', 'weight_grams', 'length_mm', 'width_mm', 'height_mm', 'shipping_class_id',
     ];
 
     private const VARIANT_FIELDS = ['sku', 'barcode', 'regular_price', 'sale_price', 'cost_price', 'stock_status', 'weight_grams', 'is_active', 'sort_order'];
@@ -58,6 +59,7 @@ final class ProductService
             $product = new Product;
             $product->type = $type;
             $product->fill(array_intersect_key($data, array_flip(self::PRODUCT_FIELDS)));
+            $this->checkShippingClass($product);
             $product->name = trim((string) ($data['name'] ?? '')) ?: throw new ProductRuleViolation('Enter a name.', 'name');
             $product->product_code = $this->productCode($data['product_code'] ?? null);
             $product->slug = $this->slug($data, null);
@@ -99,6 +101,7 @@ final class ProductService
             $oldSlug = $product->slug;
 
             $product->fill(array_intersect_key($data, array_flip(self::PRODUCT_FIELDS)));
+            $this->checkShippingClass($product);
             if (array_key_exists('product_code', $data)) {
                 $product->product_code = $this->productCode($data['product_code'], $product);
             }
@@ -501,6 +504,13 @@ final class ProductService
             $this->slugs->claim($product->slug, $product);
         } catch (SlugUnavailable $e) {
             throw new ProductRuleViolation($e->getMessage(), 'slug');
+        }
+    }
+
+    private function checkShippingClass(Product $product): void
+    {
+        if ($product->shipping_class_id !== null && ! ShippingClass::query()->whereKey($product->shipping_class_id)->exists()) {
+            throw new ProductRuleViolation('Choose an existing shipping class.', 'shipping_class_id');
         }
     }
 

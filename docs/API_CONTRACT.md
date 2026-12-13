@@ -210,11 +210,29 @@ Root-level URLs are the owner's choice (2026-12-13), so the storefront calls thi
 
 ## 3. Shipping
 
+Owner decision D-5: same model as the owner's FlowTech store. Staff define delivery **zones** (a list of districts and/or police stations, or one "everywhere else" zone) and, per zone, delivery **options**: flat rate (per order, or per shipping class), free delivery (optional minimum order) and store pickup. Zone match is most specific first: police station → whole district → "everywhere else". Charges are always computed on the server.
+
 ### `GET /shipping/areas`
-Division → district → area list for the address form. **Data source PENDING D-5.**
+The 64 districts with their police stations, for the District → Police station address fields. Cacheable 5 min.
+
+```json
+{ "data": [ { "district": "Dhaka", "police_stations": ["Adabor", "Badda", "…"], "served": true } ] }
+```
+`served` = an active zone with at least one active option covers the district.
 
 ### `POST /shipping/estimate`
-Request: `{ "area_id": 812, "cart_token": "…" }` → `{ zone, options: [{ rate_id, name, amount, min_days, max_days }] }`.
+Request: `{ "district": "Dhaka", "police_station": "Mirpur Model", "items": [ { "variant_id": 301, "quantity": 2 } ] }` (1–50 lines, quantity 1–99). Names are matched case-insensitively and returned in canonical spelling.
+
+```json
+{ "data": { "district": "Dhaka", "police_station": "Mirpur Model", "served": true, "zone": "Inside Dhaka",
+  "subtotal": {…money},
+  "options": [ { "id": 4, "type": "flat_rate", "title": "Home delivery", "cost": {…money} },
+               { "id": 5, "type": "free_shipping", "title": "Free delivery", "cost": {…money} } ] } }
+```
+- Free delivery appears only when the server-computed subtotal reaches its minimum.
+- Per-class flat rate: base cost + one charge per shipping class in the cart; products with no class (or a class without a cost on that option) share one "no class" charge.
+- Unknown district/police station → `422` (`fields.district` / `fields.police_station`); unknown, inactive or unpublished variant → `422` (`fields.items`). No zone → `200` with `served: false, options: []`.
+- Rate limit 60/min per IP.
 
 ---
 
@@ -231,7 +249,7 @@ Guest carts are identified by `X-Cart-Token`; created on first add. On login the
 | `DELETE` | `/cart/items/{id}` | — |
 | `POST` | `/cart/coupon` | `{ code }` (Phase 2, **rules PENDING D-7**) |
 | `DELETE` | `/cart/coupon` | — |
-| `POST` | `/cart/validate` | `{ area_id?, shipping_rate_id? }` → full quote |
+| `POST` | `/cart/validate` | `{ district?, police_station?, shipping_method_id? }` → full quote |
 
 Cart response:
 
@@ -264,9 +282,9 @@ Headers: `Idempotency-Key` (required), `X-Cart-Token` or `Authorization`.
 ```json
 {
   "customer": { "name": "…", "phone": "01XXXXXXXXX", "email": null },
-  "address": { "area_id": 812, "division": "Dhaka", "district": "Dhaka", "area": "Mirpur",
+  "address": { "district": "Dhaka", "police_station": "Mirpur Model",
                "address_line": "…", "landmark": "…" },
-  "shipping_rate_id": 2,
+  "shipping_method_id": 2,
   "payment_method": "cod",
   "customer_note": "…",
   "expected_total": 152000,

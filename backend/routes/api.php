@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\V1\Catalog\ProductController;
 use App\Http\Controllers\Api\V1\Catalog\ResolvePathController;
 use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\MeController;
+use App\Http\Controllers\Api\V1\Shipping\ShippingController;
 use App\Http\Middleware\EnsureActiveCustomer;
 use Illuminate\Support\Facades\Route;
 
@@ -47,4 +48,10 @@ Route::middleware('throttle:120,1')->name('api.v1.')->group(function () {
         ->where('slug', '[a-z0-9\-]+')
         ->name('products.show');
     Route::get('/resolve', ResolvePathController::class)->name('resolve');
+});
+
+// Delivery areas and charge estimates (docs/API_CONTRACT.md §3).
+Route::prefix('shipping')->name('api.v1.shipping.')->group(function () {
+    Route::get('/areas', [ShippingController::class, 'areas'])->middleware('throttle:120,1')->name('areas');
+    Route::post('/estimate', [ShippingController::class, 'estimate'])->middleware('throttle:60,1')->name('estimate');
 });

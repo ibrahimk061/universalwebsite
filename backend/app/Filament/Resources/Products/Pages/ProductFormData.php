@@ -17,7 +17,7 @@ final class ProductFormData
         'type', 'status', 'name', 'slug', 'product_code', 'brand_id', 'category_ids', 'primary_category_id',
         'is_featured', 'short_description', 'description_html', 'key_features', 'care_instructions',
         'age_guidance', 'descriptive_value_ids', 'intro_html', 'bottom_content_html',
-        'weight_grams', 'length_mm', 'width_mm', 'height_mm',
+        'weight_grams', 'length_mm', 'width_mm', 'height_mm', 'shipping_class_id',
     ];
 
     /**
@@ -27,7 +27,7 @@ final class ProductFormData
     public static function toService(array $form, bool $creating): array
     {
         $data = array_intersect_key($form, array_flip(self::PASS_THROUGH));
-        foreach (['brand_id', 'primary_category_id', 'weight_grams', 'length_mm', 'width_mm', 'height_mm'] as $key) {
+        foreach (['brand_id', 'primary_category_id', 'shipping_class_id', 'weight_grams', 'length_mm', 'width_mm', 'height_mm'] as $key) {
             if (array_key_exists($key, $data)) {
                 $data[$key] = $data[$key] === null || $data[$key] === '' ? null : (int) $data[$key];
             }

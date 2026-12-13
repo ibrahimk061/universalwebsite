@@ -14,6 +14,7 @@ use App\Domain\Content\Models\SeoMetadata;
 use App\Domain\Identity\Enums\Permission;
 use App\Domain\Media\Models\Media;
 use App\Domain\Routing\Services\SlugRegistry;
+use App\Domain\Shipping\Models\ShippingClass;
 use App\Filament\Resources\Categories\Schemas\CategoryForm;
 use App\Filament\Support\MediaOptions;
 use App\Filament\Support\MoneyInput;
@@ -159,6 +160,10 @@ class ProductForm
                 ]),
 
                 Tab::make('Shipping')->columns(4)->schema([
+                    Select::make('shipping_class_id')->label('Shipping class')->columnSpanFull()
+                        ->options(fn () => ShippingClass::query()->orderBy('name')->pluck('name', 'id')->all())
+                        ->placeholder('No class')
+                        ->helperText('Delivery options charged "per shipping class" use this class\'s rate.'),
                     TextInput::make('weight_grams')->label('Weight (g)')->numeric()->integer()->minValue(0),
                     TextInput::make('length_mm')->label('Length (mm)')->numeric()->integer()->minValue(0),
                     TextInput::make('width_mm')->label('Width (mm)')->numeric()->integer()->minValue(0),
