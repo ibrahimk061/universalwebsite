@@ -1,6 +1,10 @@
 <?php
 
+use App\Http\Controllers\Api\V1\Auth\CustomerAuthController;
+use App\Http\Controllers\Api\V1\Auth\PasswordResetController;
 use App\Http\Controllers\Api\V1\HealthController;
+use App\Http\Controllers\Api\V1\MeController;
+use App\Http\Middleware\EnsureActiveCustomer;
 use Illuminate\Support\Facades\Route;
 
 // All routes here are prefixed with /api/v1 (bootstrap/app.php).
@@ -8,3 +12,23 @@ use Illuminate\Support\Facades\Route;
 Route::get('/health', HealthController::class)
     ->middleware('throttle:60,1')
     ->name('api.v1.health');
+
+// Customer auth (docs/API_CONTRACT.md §7). Limiter "auth" is defined in AppServiceProvider.
+Route::prefix('auth')->name('api.v1.auth.')->group(function () {
+    Route::middleware('throttle:auth')->group(function () {
+        Route::post('/register', [CustomerAuthController::class, 'register'])->name('register');
+        Route::post('/login', [CustomerAuthController::class, 'login'])->name('login');
+        Route::post('/password/forgot', [PasswordResetController::class, 'forgot'])->name('password.forgot');
+        Route::post('/password/reset', [PasswordResetController::class, 'reset'])->name('password.reset');
+    });
+
+    Route::post('/logout', [CustomerAuthController::class, 'logout'])
+        ->middleware(['auth:sanctum', EnsureActiveCustomer::class])
+        ->name('logout');
+});
+
+Route::middleware(['auth:sanctum', EnsureActiveCustomer::class, 'throttle:60,1'])
+    ->prefix('me')->name('api.v1.me.')->group(function () {
+        Route::get('/', [MeController::class, 'show'])->name('show');
+        Route::patch('/', [MeController::class, 'update'])->name('update');
+    });

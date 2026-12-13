@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Laravel\Sanctum\HasApiTokens;
 use SensitiveParameter;
 use Spatie\Activitylog\LogOptions;
 use Spatie\Activitylog\Traits\LogsActivity;
@@ -23,6 +24,7 @@ use Spatie\Permission\Traits\HasRoles;
  * assignable; they change only through StaffService.
  *
  * @property bool $is_staff
+ * @property string|null $phone
  * @property bool $is_active
  */
 #[Fillable(['name', 'email', 'password'])]
@@ -30,7 +32,11 @@ use Spatie\Permission\Traits\HasRoles;
 class User extends Authenticatable implements FilamentUser, HasAppAuthentication, HasAppAuthenticationRecovery
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, HasRoles, LogsActivity, Notifiable;
+    use HasApiTokens, HasFactory, HasRoles, Notifiable;
+
+    use LogsActivity {
+        shouldLogEvent as traitShouldLogEvent;
+    }
 
     protected $attributes = [
         'is_staff' => false,
@@ -44,6 +50,7 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
     {
         return [
             'email_verified_at' => 'datetime',
+            'phone_verified_at' => 'datetime',
             'password' => 'hashed',
             'is_staff' => 'boolean',
             'is_active' => 'boolean',
@@ -70,6 +77,15 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
             ->logOnly(['name', 'email', 'is_active'])
             ->logOnlyDirty()
             ->dontSubmitEmptyLogs();
+    }
+
+    /**
+     * Only staff account changes go to the audit log. Customer profile
+     * edits are not audit events and would only copy personal data there.
+     */
+    protected function shouldLogEvent(string $eventName): bool
+    {
+        return $this->is_staff && $this->traitShouldLogEvent($eventName);
     }
 
     public function getAppAuthenticationSecret(): ?string

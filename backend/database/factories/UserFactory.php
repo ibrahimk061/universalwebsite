@@ -55,6 +55,17 @@ class UserFactory extends Factory
             });
     }
 
+    /**
+     * A storefront customer with a unique Bangladeshi mobile number.
+     */
+    public function customer(): static
+    {
+        return $this->state(fn () => [
+            'phone' => '+8801'.fake()->unique()->numerify('7########'),
+            'is_staff' => false,
+        ]);
+    }
+
     public function inactive(): static
     {
         return $this->state(fn () => ['is_active' => false]);
