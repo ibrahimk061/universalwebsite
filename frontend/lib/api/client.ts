@@ -52,7 +52,9 @@ export async function apiFetch<T>(
   const headers = new Headers(init.headers);
   headers.set("Accept", "application/json");
 
-  const response = await fetchImpl(`${apiBaseUrl}${path}`, { ...init, headers });
+  // A slow API must not hang a render: give up after 8 seconds unless the caller set its own signal.
+  const signal = init.signal ?? AbortSignal.timeout(8000);
+  const response = await fetchImpl(`${apiBaseUrl}${path}`, { ...init, headers, signal });
   const body: unknown = await response.json().catch(() => null);
 
   if (!response.ok) {

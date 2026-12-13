@@ -13,8 +13,11 @@ return [
     'order_prefix' => substr((string) preg_replace('/[^A-Z0-9]/', '', strtoupper((string) env('STORE_ORDER_PREFIX', 'ORD'))), 0, 8) ?: 'ORD',
     // Theme for a fresh install (docs/THEME_SYSTEM.md). Changed later in Appearance → Themes.
     'default_theme' => env('STORE_DEFAULT_THEME', 'baby'),
-    // Shared secret the storefront uses for on-demand revalidation after Appearance → Publish.
+    // Storefront endpoint called for on-demand revalidation after Appearance → Publish.
     'revalidate_url' => env('STOREFRONT_REVALIDATE_URL'),
-    'revalidate_secret' => env('STOREFRONT_REVALIDATE_SECRET'),
+    // Server-to-server secret shared with the Next.js storefront (never sent to browsers).
+    // Used both ways: Laravel → storefront revalidation, and storefront → Laravel draft reads
+    // while an editor is previewing. Must be at least 32 characters; empty disables both.
+    'storefront_secret' => env('STOREFRONT_SECRET', env('STOREFRONT_REVALIDATE_SECRET')),
     'storefront_url' => rtrim((string) env('STOREFRONT_URL', 'http://localhost:3000'), '/'),
 ];

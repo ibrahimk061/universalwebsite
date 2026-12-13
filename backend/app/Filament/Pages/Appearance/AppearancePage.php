@@ -53,7 +53,7 @@ abstract class AppearancePage extends Page
     {
         return [
             Action::make('preview')->label('Preview draft')->icon(Heroicon::OutlinedEye)->color('gray')
-                ->url(fn () => config('store.storefront_url').'/api/preview?token='.$this->service()->previewToken($this->actor()), shouldOpenInNewTab: true),
+                ->url(fn () => config('store.storefront_url').'/api/preview/?token='.$this->service()->previewToken($this->actor()), shouldOpenInNewTab: true),
             Action::make('discard')->label('Discard changes')->icon(Heroicon::OutlinedArrowUturnLeft)->color('gray')
                 ->visible(fn () => $this->service()->hasUnpublishedChanges())
                 ->requiresConfirmation()->modalDescription('All unpublished Appearance changes will be lost.')

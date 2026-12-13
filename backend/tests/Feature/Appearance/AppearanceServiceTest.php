@@ -13,6 +13,8 @@ use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request as HttpRequest;
+use Illuminate\Support\Facades\Http;
 use Spatie\Activitylog\Models\Activity;
 use Tests\TestCase;
 
@@ -99,6 +101,37 @@ class AppearanceServiceTest extends TestCase
         $expired = $this->service->previewToken($editor, time() - AppearanceService::PREVIEW_TTL_SECONDS - 10);
         $this->assertFalse($this->service->verifyPreviewToken($expired));
         $this->assertFalse($this->service->verifyPreviewToken(substr($token, 0, -1).'0'));
+    }
+
+    public function test_publish_asks_the_storefront_to_revalidate_with_the_secret(): void
+    {
+        Http::fake();
+        config(['store.revalidate_url' => 'https://shop.test/api/revalidate', 'store.storefront_secret' => str_repeat('k', 32)]);
+        $this->service->publish($this->staff(StaffRole::Manager));
+
+        Http::assertSent(fn (HttpRequest $r) => $r->url() === 'https://shop.test/api/revalidate'
+            && $r->header('X-Revalidate-Secret') === [str_repeat('k', 32)] && $r['tags'] === ['appearance']);
+    }
+
+    public function test_storefront_server_reads_the_draft_only_with_the_shared_secret(): void
+    {
+        $secret = str_repeat('s', 40);
+        config(['store.storefront_secret' => $secret]);
+        $this->service->saveDesign($this->designInput(['accent' => '#FFE08A']), $this->staff(StaffRole::ContentEditor));
+
+        $this->getJson('/api/v1/sections', ['X-Storefront-Preview' => '1', 'X-Storefront-Secret' => $secret])->assertOk()
+            ->assertHeader('Cache-Control', 'no-store, private');
+        $this->getJson('/api/v1/appearance', ['X-Storefront-Preview' => '1', 'X-Storefront-Secret' => $secret])->assertOk()
+            ->assertJsonPath('data.preview', true)
+            ->assertJsonPath('data.design.colors.accent', '#FFE08A');
+        // Wrong secret, missing preview flag: the published look.
+        $this->getJson('/api/v1/appearance', ['X-Storefront-Preview' => '1', 'X-Storefront-Secret' => 'nope'])
+            ->assertJsonPath('data.preview', false);
+        $this->getJson('/api/v1/appearance', ['X-Storefront-Secret' => $secret])->assertJsonPath('data.preview', false);
+        // A short secret is treated as unset, so it never unlocks the draft.
+        config(['store.storefront_secret' => 'short']);
+        $this->getJson('/api/v1/appearance', ['X-Storefront-Preview' => '1', 'X-Storefront-Secret' => 'short'])
+            ->assertJsonPath('data.preview', false);
     }
 
     public function test_invalid_design_values_are_refused(): void

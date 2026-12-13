@@ -83,7 +83,7 @@ Lists add pagination:
 ## 2. Public catalog and content
 
 ### `GET /appearance` (built, P1-8a)
-The store's **published** appearance (`Cache-Control: public, max-age=60`; Next.js caches it under tag `appearance`). Before anything is published it returns the default theme's defaults with `version: null`. With `?preview=<signed token>` (from Appearance → Preview draft, valid 1 hour) it returns the draft with `Cache-Control: no-store`; a bad or expired token is `403`.
+The store's **published** appearance (`Cache-Control: public, max-age=60`; Next.js caches it under tag `appearance`). Before anything is published it returns the default theme's defaults with `version: null`. With `?preview=<signed token>` (from Appearance → Preview draft, valid 1 hour) it returns the draft with `Cache-Control: no-store`; a bad or expired token is `403`. The storefront server can also read the draft (while an editor is in preview) with headers `X-Storefront-Preview: 1` and `X-Storefront-Secret: <STOREFRONT_SECRET>`; a wrong secret silently returns the published version. Same for `GET /sections`.
 
 ```json
 {

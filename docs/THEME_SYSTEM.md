@@ -144,9 +144,27 @@ live, cached); Restore re-publishes an older version and resets the draft to it;
 theme preset first saves a `backup` row (last 5 kept). Permissions: `appearance.manage` edits
 the draft (Content Editor, Manager, Owner), `appearance.publish` publishes and restores
 (Manager, Owner), `appearance.code` edits Customise (Owner). The preview link is
-`{STOREFRONT_URL}/api/preview?token=…` (the storefront route arrives in P1-9). If
-`STOREFRONT_REVALIDATE_URL` and `STOREFRONT_REVALIDATE_SECRET` are set, Publish calls it
+`{STOREFRONT_URL}/api/preview/?token=…`. If
+`STOREFRONT_REVALIDATE_URL` and `STOREFRONT_SECRET` are set, Publish calls it
 (best effort, 3 s timeout).
+
+Storefront side (built in P1-9a):
+- `GET /api/preview/?token=…` asks Laravel to verify the token (`/appearance?preview=`), then
+  turns on Next.js draft mode for that browser and redirects to `/` (fixed target, no open
+  redirect). In draft mode every cached read re-runs and sends `X-Storefront-Preview: 1` +
+  `X-Storefront-Secret`, so Laravel returns the draft; other visitors keep the cached live
+  version. A yellow bar with "Exit preview" (`POST /api/preview/exit/`) is shown.
+- `POST /api/revalidate/` (header `X-Revalidate-Secret`, body `{"tags":["appearance"]}`)
+  drops the cached appearance/sections at once; unknown tags are ignored. Set
+  `STOREFRONT_REVALIDATE_URL` to `https://<shop>/api/revalidate/` (with the trailing slash:
+  store URLs end in `/`, and other paths are redirected).
+- `STOREFRONT_SECRET` must be the same value on both sides and at least 32 characters; when it
+  is missing, preview and revalidation are off and published changes appear within a minute
+  (the storefront re-reads `/appearance` and `/sections` every minute).
+- Design tokens become CSS variables in a server-rendered `<style>` in `<head>` (`lib/theme.ts`;
+  no flash of the wrong theme). Only `#RRGGBB` colours and known options are used. The seven
+  admin fonts are self-hosted with `next/font`; each only declares a CSS variable and the
+  browser downloads font files only for the fonts the theme uses.
 
 ---
 

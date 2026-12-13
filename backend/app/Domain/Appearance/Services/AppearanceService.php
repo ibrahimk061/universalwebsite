@@ -349,6 +349,26 @@ final class AppearanceService
         return $expires.'.'.hash_hmac('sha256', 'appearance-preview|'.$expires, (string) config('app.key'));
     }
 
+    /** The shared storefront secret, or null when it is unset or too short to be safe. */
+    public static function storefrontSecret(): ?string
+    {
+        $secret = config('store.storefront_secret');
+
+        return is_string($secret) && strlen($secret) >= 32 ? $secret : null;
+    }
+
+    /**
+     * True when the request comes from the storefront server itself, in draft
+     * mode (header X-Storefront-Preview: 1 plus the shared secret). The
+     * storefront only enters draft mode after checking a signed preview token.
+     */
+    public static function isStorefrontDraftRequest(?string $previewHeader, ?string $secretHeader): bool
+    {
+        $secret = self::storefrontSecret();
+
+        return $previewHeader === '1' && $secret !== null && is_string($secretHeader) && hash_equals($secret, $secretHeader);
+    }
+
     public function verifyPreviewToken(?string $token, ?int $now = null): bool
     {
         if (! is_string($token) || preg_match('/^(\d{10})\.([0-9a-f]{64})$/', $token, $m) !== 1) {
@@ -451,8 +471,8 @@ final class AppearanceService
     private function revalidateStorefront(): void
     {
         $url = config('store.revalidate_url');
-        $secret = config('store.revalidate_secret');
-        if (! is_string($url) || $url === '' || ! is_string($secret) || $secret === '') {
+        $secret = self::storefrontSecret();
+        if (! is_string($url) || $url === '' || $secret === null) {
             return;
         }
         try {
