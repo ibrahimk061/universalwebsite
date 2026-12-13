@@ -1,0 +1,195 @@
+<?php
+
+namespace Tests\Feature\Appearance;
+
+use App\Domain\Appearance\Exceptions\AppearanceRuleViolation;
+use App\Domain\Appearance\Services\AppearanceService;
+use App\Domain\Catalog\Models\Category;
+use App\Domain\Catalog\Services\CategoryService;
+use App\Domain\Catalog\Services\ProductService;
+use App\Domain\Identity\Enums\StaffRole;
+use App\Domain\Media\Models\Media;
+use App\Filament\Pages\Appearance\BannersPage;
+use App\Filament\Pages\Appearance\SectionsPage;
+use App\Models\User;
+use Database\Seeders\RolesAndPermissionsSeeder;
+use Filament\Facades\Filament;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Str;
+use Livewire\Livewire;
+use Tests\TestCase;
+
+class SectionsBannersTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private AppearanceService $service;
+
+    private User $owner;
+
+    private Category $baby;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(RolesAndPermissionsSeeder::class);
+        $this->service = app(AppearanceService::class);
+        $this->owner = User::factory()->staff(StaffRole::Owner)->create();
+        $this->baby = app(CategoryService::class)->create(['name' => 'Baby']);
+        Filament::setCurrentPanel('admin');
+    }
+
+    private function image(): Media
+    {
+        $media = new Media;
+        $media->forceFill([
+            'disk' => 'public', 'path' => 'media/hero.jpg', 'original_name' => 'hero.jpg',
+            'mime_type' => 'image/jpeg', 'size_bytes' => 1000, 'width' => 1600, 'height' => 600, 'alt_text' => 'Hero',
+        ])->save();
+
+        return $media;
+    }
+
+    private function product(string $code, array $overrides = []): int
+    {
+        return app(ProductService::class)->create(array_merge([
+            'type' => 'simple', 'status' => 'active', 'name' => 'Item '.$code, 'product_code' => $code,
+            'category_ids' => [$this->baby->id], 'variant' => ['regular_price' => 50000],
+        ], $overrides), $this->owner)->id;
+    }
+
+    private function section(string $type, array $data): array
+    {
+        return ['type' => $type, 'data' => $data];
+    }
+
+    public function test_sections_publish_and_resolve_with_live_data(): void
+    {
+        $img = $this->image();
+        $a = $this->product('A1');
+        $b = $this->product('B1');
+        $draftProduct = $this->product('D1', ['status' => 'draft']);
+        $hidden = app(CategoryService::class)->create(['name' => 'Hidden', 'is_active' => false]);
+
+        $this->service->saveSections([
+            $this->section('hero_slider', ['slides' => [['image_media_id' => $img->id, 'heading' => 'Welcome', 'cta_label' => 'Shop', 'link' => '/baby/']]]),
+            $this->section('product_grid', ['title' => 'Picked', 'source' => 'manual', 'product_ids' => [$b, $draftProduct, $a], 'limit' => 8]),
+            $this->section('product_grid', ['source' => 'category', 'category_id' => $hidden->id, 'limit' => 8]),
+            $this->section('category_showcase', ['category_ids' => [$this->baby->id, $hidden->id]]),
+            $this->section('marquee', ['enabled' => false, 'messages' => ['Free gift']]),
+            $this->section('faq', ['items' => [['question' => 'COD?', 'answer' => '<p>Yes<script>x</script></p>']]]),
+        ], $this->owner);
+
+        // Not live until published.
+        $this->getJson('/api/v1/sections?page=home')->assertOk()->assertJsonCount(0, 'data');
+        $this->service->publish($this->owner);
+
+        $response = $this->getJson('/api/v1/sections?page=home')->assertOk()
+            ->assertJsonCount(4, 'data') // hidden-category grid and disabled marquee are left out
+            ->assertJsonPath('data.0.type', 'hero_slider')
+            ->assertJsonPath('data.0.slides.0.image.width', 1600)
+            ->assertJsonPath('data.0.slides.0.image.alt', 'Welcome')
+            ->assertJsonPath('data.1.title', 'Picked')
+            ->assertJsonCount(2, 'data.1.products')          // draft product dropped
+            ->assertJsonPath('data.1.products.0.name', 'Item B1') // hand-picked order kept
+            ->assertJsonCount(1, 'data.2.categories')
+            ->assertJsonPath('data.2.categories.0.url', '/baby/');
+        $this->assertStringNotContainsString('script', (string) $response->json('data.3.items.0.answer'));
+        $this->assertTrue(Str::isUuid($response->json('data.0.id')));
+        $this->getJson('/api/v1/sections?page=about')->assertNotFound();
+    }
+
+    public function test_schedule_controls_visibility(): void
+    {
+        Carbon::setTestNow('2026-12-20 10:00:00');
+        $this->service->saveSections([
+            $this->section('rich_text', ['html' => '<p>Now</p>', 'starts_at' => '2026-12-20 09:00:00', 'ends_at' => '2026-12-20 11:00:00']),
+            $this->section('rich_text', ['html' => '<p>Later</p>', 'starts_at' => '2026-12-21 00:00:00']),
+            $this->section('rich_text', ['html' => '<p>Over</p>', 'ends_at' => '2026-12-19 00:00:00']),
+        ], $this->owner);
+        $this->service->publish($this->owner);
+
+        $this->getJson('/api/v1/sections')->assertJsonCount(1, 'data')->assertJsonPath('data.0.html', '<p>Now</p>');
+
+        Carbon::setTestNow('2026-12-21 01:00:00');
+        $this->getJson('/api/v1/sections')->assertJsonCount(1, 'data')->assertJsonPath('data.0.html', '<p>Later</p>');
+        Carbon::setTestNow();
+    }
+
+    public function test_section_validation(): void
+    {
+        foreach ([
+            [$this->section('hero_slider', ['slides' => []])],
+            [$this->section('hero_slider', ['slides' => [['image_media_id' => 999]]])],
+            [$this->section('video', ['url' => 'https://evil.test/v'])],
+            [$this->section('video', ['url' => 'http://youtube.com/watch?v=1'])],
+            [$this->section('product_grid', ['source' => 'manual', 'product_ids' => [], 'limit' => 8])],
+            [$this->section('product_grid', ['source' => 'latest', 'limit' => 100])],
+            [$this->section('marquee', ['messages' => ['x'], 'link' => 'javascript:alert(1)'])],
+            [$this->section('rich_text', ['html' => '<p>x</p>', 'starts_at' => '2026-12-20 10:00', 'ends_at' => '2026-12-20 09:00'])],
+            [$this->section('testimonials', ['items' => [['name' => 'A']]])],
+            [$this->section('nope', [])],
+        ] as $bad) {
+            try {
+                $this->service->saveSections($bad, $this->owner);
+                $this->fail('Should refuse '.json_encode($bad));
+            } catch (AppearanceRuleViolation) {
+            }
+        }
+        $this->service->saveSections([$this->section('video', ['url' => 'https://www.youtube.com/watch?v=abc'])], $this->owner);
+        $this->assertCount(1, $this->service->draftData()['sections']);
+    }
+
+    public function test_banners_are_validated_scheduled_and_resolved(): void
+    {
+        $img = $this->image();
+        Carbon::setTestNow('2026-12-20 10:00:00');
+        $this->service->saveBanners([
+            ['name' => 'Winter sale', 'kind' => 'popup', 'image_media_id' => $img->id, 'link' => '/sale/', 'frequency' => 'once_per_day'],
+            ['name' => 'Free delivery', 'kind' => 'top_bar', 'text' => 'Free delivery over ৳2000', 'ends_at' => '2026-12-19 00:00:00'],
+            ['name' => 'Off', 'kind' => 'top_bar', 'text' => 'Hidden', 'enabled' => false],
+        ], $this->owner);
+        $this->service->publish($this->owner);
+
+        $this->getJson('/api/v1/appearance')->assertOk()
+            ->assertJsonCount(1, 'data.banners')
+            ->assertJsonPath('data.banners.0.kind', 'popup')
+            ->assertJsonPath('data.banners.0.image.url', $img->url())
+            ->assertJsonPath('data.banners.0.frequency', 'once_per_day');
+        Carbon::setTestNow();
+
+        foreach ([
+            [['name' => 'x', 'kind' => 'popup']], // popup needs an image
+            [['name' => 'x', 'kind' => 'top_bar']], // top bar needs text
+            [['name' => 'x', 'kind' => 'top_bar', 'text' => 'y', 'link' => 'javascript:1']],
+            [['name' => 'x', 'kind' => 'banner', 'text' => 'y']],
+        ] as $bad) {
+            try {
+                $this->service->saveBanners($bad, $this->owner);
+                $this->fail('Should refuse '.json_encode($bad));
+            } catch (AppearanceRuleViolation) {
+            }
+        }
+    }
+
+    public function test_admin_pages_render_and_save(): void
+    {
+        $editor = User::factory()->staff(StaffRole::ContentEditor)->create();
+        $editor->forceFill(['app_authentication_secret' => 'JBSWY3DPEHPK3PXP'])->save();
+        $this->actingAs($editor);
+
+        $this->get(SectionsPage::getUrl())->assertOk()->assertSee('Add a section');
+        $this->get(BannersPage::getUrl())->assertOk()->assertSee('Add banner');
+
+        Livewire::test(SectionsPage::class)
+            ->set('data.sections', ['x' => ['type' => 'service_cards', 'data' => [
+                'enabled' => true, 'visible_on' => 'all', 'variant' => 'default',
+                'cards' => ['c' => ['icon' => 'truck', 'title' => 'Fast delivery', 'text' => 'Across Bangladesh']],
+            ]]])
+            ->call('save')->assertHasNoErrors();
+        $sections = $this->service->draftData()['sections'];
+        $this->assertSame('Fast delivery', $sections[0]['data']['cards'][0]['title']);
+        $this->assertTrue(Str::isUuid($sections[0]['data']['id']));
+    }
+}

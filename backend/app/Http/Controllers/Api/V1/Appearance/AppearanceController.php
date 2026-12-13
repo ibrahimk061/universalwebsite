@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1\Appearance;
 
 use App\Domain\Appearance\Services\AppearanceService;
+use App\Domain\Appearance\Services\SectionResolver;
 use App\Domain\Appearance\Support\Menus;
 use App\Domain\Media\Models\Media;
 use App\Http\Controllers\Controller;
@@ -16,17 +17,14 @@ use Illuminate\Http\Request;
  */
 class AppearanceController extends Controller
 {
-    public function __construct(private readonly AppearanceService $appearance) {}
+    public function __construct(
+        private readonly AppearanceService $appearance,
+        private readonly SectionResolver $resolver,
+    ) {}
 
-    public function __invoke(Request $request): JsonResponse
+    public function show(Request $request): JsonResponse
     {
-        $token = $request->query('preview');
-        $preview = $token !== null;
-        if ($preview && ! $this->appearance->verifyPreviewToken(is_string($token) ? $token : null)) {
-            abort(403, 'This preview link has expired. Open a new preview from the admin.');
-        }
-
-        $data = $preview ? $this->appearance->draftData() : $this->appearance->live();
+        [$data, $preview] = $this->document($request);
         $published = $preview ? null : $this->appearance->latestPublished();
         $design = $data['design'];
         $media = Media::query()->whereIn('id', array_filter([
@@ -61,7 +59,34 @@ class AppearanceController extends Controller
             'menus' => (object) Menus::resolve($data['menus']),
             'widgets' => (object) array_filter($data['widgets'], fn ($widgets) => $widgets !== []),
             'sections' => $data['sections'],
-            'banners' => $data['banners'],
+            'banners' => $this->resolver->banners($data['banners']),
         ]])->header('Cache-Control', $preview ? 'no-store, private' : 'public, max-age=60');
+    }
+
+    /** GET /sections?page=home: live homepage sections with resolved products, categories and images. */
+    public function sections(Request $request): JsonResponse
+    {
+        $page = $request->query('page', 'home');
+        if ($page !== 'home') {
+            abort(404, 'Only the home page has sections for now.');
+        }
+        [$data, $preview] = $this->document($request);
+
+        return response()->json(['data' => $this->resolver->sections($data['sections'])])
+            ->header('Cache-Control', $preview ? 'no-store, private' : 'public, max-age=60');
+    }
+
+    /**
+     * @return array{0: array<string, mixed>, 1: bool}
+     */
+    private function document(Request $request): array
+    {
+        $token = $request->query('preview');
+        $preview = $token !== null;
+        if ($preview && ! $this->appearance->verifyPreviewToken(is_string($token) ? $token : null)) {
+            abort(403, 'This preview link has expired. Open a new preview from the admin.');
+        }
+
+        return [$preview ? $this->appearance->draftData() : $this->appearance->live(), $preview];
     }
 }

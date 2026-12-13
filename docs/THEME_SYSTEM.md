@@ -104,7 +104,7 @@ Navigation group **Appearance**, matching the owner's reference screenshots:
 | **Sections** | Homepage builder: "Add a section" library, layout list with reorder (drag + arrows), enable/disable toggle, edit, duplicate, delete (with confirmation), variant badge (e.g. *compact*), search, "View site", schedule (start/end), device visibility. |
 | **Banners** | Popup and promo banners: image (desktop/mobile), link, schedule, pages to show on, frequency cap (e.g. once per visitor per day), close button. |
 
-### 2.1 Section library (initial)
+### 2.1 Section library (initial; built in P1-8c, see API_CONTRACT §2 `GET /sections` for what shipped)
 
 From the reference screenshot plus the blueprint §5.1:
 
