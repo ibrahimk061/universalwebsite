@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Products\Tables;
 
 use App\Domain\Catalog\Enums\ProductStatus;
 use App\Domain\Catalog\Enums\ProductType;
+use App\Domain\Catalog\Enums\StockStatus;
 use App\Domain\Catalog\Models\Category;
 use App\Domain\Catalog\Models\Product;
 use App\Filament\Resources\Products\Schemas\ProductForm;
@@ -11,6 +12,7 @@ use App\Support\Money\Money;
 use Filament\Actions\EditAction;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
@@ -45,6 +47,9 @@ class ProductsTable
                     ->options(fn () => Category::query()->orderBy('path')->pluck('path', 'id')->all())
                     ->query(fn (Builder $query, array $data) => $query->when($data['value'] ?? null,
                         fn (Builder $q, $id) => $q->whereHas('categories', fn ($c) => $c->whereKey($id)))),
+                Filter::make('out_of_stock')->label('Has out-of-stock variants')
+                    ->query(fn (Builder $query) => $query->whereHas('variants',
+                        fn (Builder $query) => $query->where('stock_status', StockStatus::OutOfStock->value))),
             ])
             ->recordActions([EditAction::make()])
             ->paginated([25, 50, 100]);
