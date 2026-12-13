@@ -26,9 +26,9 @@ Per `CLAUDE.md` §3 and §12, each backlog item follows the same loop:
 
 | # | Question | Options | Recommendation | Blocks |
 |---|---|---|---|---|
-| **D-1** | When is stock deducted for a COD order? | (a) Deduct at placement; restore on cancel/refusal. (b) Reserve at placement, deduct at Confirmed, release on cancel or after N hours unconfirmed. (c) Deduct only at Confirmed. | (b) — prevents overselling and keeps stock honest while staff confirm by phone. | P1-6 Checkout |
-| **D-2** | How does bundle / gift-set stock work? | (a) Bundle has its own stock (packed in advance). (b) Bundle stock = min of component stock; sale deducts each component. | Depends on how gift sets are packed in the warehouse. | P1-3 Catalog (bundle part) |
-| **D-3** | Product URL shape, given categories also live at root? | (a) Root-level for both (`/baby/`, `/cotton-romper/`) with one shared slug table + reserved words. (b) Prefix products: `/p/cotton-romper/` or `/product/cotton-romper/`. | (a) if short URLs matter for marketing; (b) is simpler. Either is SEO-safe if applied from day one. | P1-3 Catalog migrations |
+| ~~D-1~~ | When is stock deducted for a COD order? | **Resolved 2026-12-13:** no stock quantities on the website; manual in/out-of-stock status only. Nothing is deducted. | — | — |
+| ~~D-2~~ | How does bundle / gift-set stock work? | **Resolved 2026-12-13:** a bundle has its own manual in/out-of-stock status, like any variant. | — | — |
+| ~~D-3~~ | Product URL shape, given categories also live at root? | **Resolved 2026-12-13:** root-level URLs: `domain/product-name/`, `domain/page-name/`, `domain/category/`. One shared `slugs` table enforces uniqueness across products, pages and top-level categories, plus reserved system words. | — | — |
 | **D-4** | What COD fraud controls do we need? | Any combination: phone OTP before order; staff call-confirmation (Pending → Confirmed); max open COD orders per phone; block phones with N refusals; advance payment above a value. | Start with staff call-confirmation + per-phone open-order limit + manual block list. Add OTP when an SMS provider is chosen. | P1-6 Checkout |
 | **D-5** | Where does address data come from, and how do delivery zones map? | (a) Our own BD division/district/upazila dataset, zones map to districts. (b) The first courier's area list (Pathao/Steadfast/RedX…). | Pick the first courier now; if their area API is usable, use (b) so Phase 2 integration needs no data migration. | P1-5 Shipping |
 | **D-6** | How is Bengali supported? | (a) Full Bengali locale `/bn/...` with `hreflang` and translated fields. (b) English site, Bengali text only where written (e.g. Bengali product notes), no separate URLs. (c) Bengali-first. | (b) for Phase 1, but design fields so (a) can be added. Needs owner confirmation because (a) changes every catalog table. | P1-3 Catalog migrations |
@@ -39,7 +39,7 @@ Per `CLAUDE.md` §3 and §12, each backlog item follows the same loop:
 | **D-11** | Hosting, media storage, SMS/email provider? | VPS vs. managed; local disk vs. S3-compatible + CDN; SMS provider. | Decide before P1-9 (staging). | P1-9 |
 | **D-12** | Are prices VAT-inclusive? Any tax shown? | Confirm with accountant. | — | P1-6 (totals display) |
 
-Non-blocking preferences (sensible defaults will be proposed in the related PR): guest cart expiry (30 days), max quantity per line (10), low-stock default threshold (5), order reference format.
+Non-blocking preferences (sensible defaults will be proposed in the related PR): guest cart expiry (30 days), max quantity per line (10), order reference format.
 
 ---
 
@@ -47,8 +47,8 @@ Non-blocking preferences (sensible defaults will be proposed in the related PR):
 
 | Phase | Goal | Exit criteria |
 |---|---|---|
-| **0 Discovery** | Docs in this folder approved; D-1…D-6, D-8, D-10 answered | Owner approves PR |
-| **1 Core commerce MVP** | A customer can find a product, add variants to cart, place a COD order; staff can manage catalog, stock and orders | Release checklist §5 passes on staging |
+| **0 Discovery** | Docs in this folder approved; D-4…D-6, D-8, D-10 answered | Owner approves PR |
+| **1 Core commerce MVP** | A customer can find a product, add variants to cart, place a COD order; staff can manage catalog, stock status and orders | Release checklist §5 passes on staging |
 | **2 Professional storefront** | Homepage builder, coupons, accounts, wishlist, reviews, blog, payment gateway, courier, redirects, notifications | Per-feature acceptance + regression suite |
 | **3 Operations** | Suppliers, purchase orders, reports, CRM, abandoned cart, automation | |
 | **4 Expansion** | Multiple warehouses, wholesale, loyalty, mobile API | Only if business needs it |
@@ -71,12 +71,12 @@ Order is the dependency order. Each item is one or a few PRs.
 
 ### P1-3 Catalog
 - **Do:** categories (tree), brands, attributes + values, products (simple/variable/bundle), variants with generator, images with alt text, SEO fields, slug + redirect on change, Filament resources (form tabs per blueprint §10.3), public catalog endpoints.
-- **Acceptance:** unique SKU and combination enforced; generator warns above 50 combinations and never overwrites existing SKU/stock; simple product has one variant; public API hides cost price and draft products; slug change creates 301.
-- **Depends on:** P1-2, **D-2, D-3, D-6**.
+- **Acceptance:** unique SKU and combination enforced; generator warns above 50 combinations and never overwrites existing SKUs; simple product has one variant; public API hides cost price and draft products; slug change creates 301; a slug already used by any product, page, top-level category or reserved word is rejected.
+- **Depends on:** P1-2, **D-6**.
 
-### P1-4 Inventory ledger
-- **Do:** warehouse (one), inventory levels, `StockService` (adjust, receive, reserve, release, deduct, restore) writing `stock_movements`, Filament stock adjustment with reason, low-stock list, opening stock import.
-- **Acceptance:** every change creates exactly one movement with actor and reason; concurrent deductions never go negative (parallel test); adjustments require permission; ledger cannot be edited or deleted.
+### P1-4 Stock status (manual)
+- **Do:** `stock_status` on variants, quick in/out-of-stock toggle and bulk action in Filament, out-of-stock filter in admin, activity-log entry on every change. No quantities, warehouses or ledger (owner decision 2026-12-13).
+- **Acceptance:** only permitted roles can change status (tested per role); every change logged with actor and old/new value; out-of-stock variant hidden from add-to-cart and rejected by the API; bulk action reports partial failures.
 - **Depends on:** P1-3.
 
 ### P1-5 Shipping zones & rates
@@ -85,13 +85,13 @@ Order is the dependency order. Each item is one or a few PRs.
 - **Depends on:** P1-1, **D-5**.
 
 ### P1-6 Cart & COD checkout
-- **Do:** guest + user cart, merge on login, quote calculation, `POST /orders` with idempotency, stock locking, snapshots, COD payment record, fraud controls per D-4, order confirmation SMS/email queued.
-- **Acceptance:** client-sent prices ignored (tamper test); duplicate submit creates one order; two buyers racing for the last item → one succeeds, one gets `409 stock_unavailable`; price change → `409 price_changed`; snapshot unchanged after product edit; stock effect matches D-1.
-- **Depends on:** P1-3, P1-4, P1-5, **D-1, D-4, D-12**.
+- **Do:** guest + user cart, merge on login, quote calculation, `POST /orders` with idempotency, stock-status check, snapshots, COD payment record, fraud controls per D-4, order confirmation SMS/email queued.
+- **Acceptance:** client-sent prices ignored (tamper test); duplicate submit creates one order; item set out of stock after it was added to cart → `409 item_unavailable`; price change → `409 price_changed`; snapshot unchanged after product edit; placing an order does not change stock status.
+- **Depends on:** P1-3, P1-4, P1-5, **D-4, D-12**.
 
 ### P1-7 Order admin workflow
-- **Do:** order list/detail in Filament, state machine (D-8) with history, staff notes vs. customer notes, cancel with stock restore, mark COD collected, shipment + tracking number, printable invoice/packing slip.
-- **Acceptance:** illegal transitions rejected; every transition logged with actor; cancel restores stock exactly once; permissions enforced per role.
+- **Do:** order list/detail in Filament, state machine (D-8) with history, staff notes vs. customer notes, cancel (no stock effect), mark COD collected, shipment + tracking number, printable invoice/packing slip.
+- **Acceptance:** illegal transitions rejected; every transition logged with actor; permissions enforced per role.
 - **Depends on:** P1-6, **D-8**, D-9 for returns.
 
 ### P1-8 Storefront
@@ -110,9 +110,9 @@ Order is the dependency order. Each item is one or a few PRs.
 
 | Layer | Tool (proposed) | Must cover |
 |---|---|---|
-| Backend unit | Pest | Money, price calculation, state machine, stock service |
-| Backend feature | Pest + MySQL in CI | every endpoint: success, 422, 401/403, idempotency, stock race, price tamper |
-| Concurrency | Parallel process test | last-item race, double submit |
+| Backend unit | Pest | Money, price calculation, state machine |
+| Backend feature | Pest + MySQL in CI | every endpoint: success, 422, 401/403, idempotency, out-of-stock item, price tamper |
+| Concurrency | Parallel process test | double submit |
 | Admin | Pest + Filament testing helpers | role access per resource, destructive confirmations |
 | Frontend unit/component | Vitest + Testing Library | variant selector, cart quantity, checkout form validation |
 | E2E | Playwright | browse → cart → COD order on mobile viewport; keyboard path |
@@ -123,8 +123,8 @@ Order is the dependency order. Each item is one or a few PRs.
 
 ## 6. Top 5 next tasks (await approval)
 
-1. Owner answers **D-1, D-2, D-3, D-6, D-10** (schema-blocking).
+1. Owner answers **D-6, D-10** (schema-blocking).
 2. **P1-1** scaffolding & CI.
 3. **P1-2** auth, roles, admin shell.
 4. **P1-3** catalog.
-5. **P1-4** inventory ledger.
+5. **P1-4** manual stock status.

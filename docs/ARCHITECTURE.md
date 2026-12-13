@@ -3,6 +3,8 @@
 **Status:** Proposed (Phase 0). Requires owner approval before Phase 1.
 **Baseline:** `BUBELLE_ECOMMERCE_MASTER_BLUEPRINT.md` §2, `CLAUDE.md` §2.
 
+**Owner decision 2026-12-13:** the website does not track real stock quantities. Each variant has a manual `stock_status` (`in_stock` / `out_of_stock`) set by staff. Staff check real stock when confirming each order.
+
 Items marked **PENDING DECISION (D-n)** depend on an owner answer listed in
 `docs/IMPLEMENTATION_ROADMAP.md` §2.
 
@@ -79,10 +81,9 @@ Follow Laravel conventions where they fit better (blueprint §20 allows this).
 |---|---|---|
 | `Identity` | users, staff, roles/permissions, auth, 2FA | — |
 | `Catalog` | categories, brands, attributes, products, variants, media, SEO meta | Identity |
-| `Inventory` | warehouses, inventory levels, stock movements ledger | Catalog |
-| `Cart` | carts, cart items, price/stock validation | Catalog, Inventory, Promotions |
-| `Checkout` | quote calculation, order placement, idempotency | Cart, Inventory, Shipping, Promotions, Orders |
-| `Orders` | orders, items, address snapshot, status history, cancellations | Inventory, Payments |
+| `Cart` | carts, cart items, price/stock-status validation | Catalog, Promotions |
+| `Checkout` | quote calculation, order placement, idempotency | Cart, Shipping, Promotions, Orders |
+| `Orders` | orders, items, address snapshot, status history, cancellations | Payments |
 | `Payments` | payments, transactions; COD now, gateway adapters later | Orders |
 | `Shipping` | zones, rates, areas, shipments, courier adapters | — |
 | `Promotions` | coupons, usages (Phase 2) | Catalog |
@@ -92,7 +93,7 @@ Follow Laravel conventions where they fit better (blueprint §20 allows this).
 
 **Rules**
 
-1. Stock changes go only through `Inventory\StockService` (writes ledger + level in one transaction). Filament must call it; no direct `update(['stock' => …])`.
+1. Stock is a manual `stock_status` per variant. Changes are made in Filament by permitted staff and recorded in the activity log. Orders do not change it.
 2. Order status changes go only through `Orders\OrderStateMachine`.
 3. Money is stored as **integer paisa** (`BIGINT UNSIGNED`, 1 BDT = 100 paisa) and handled with a `Money` value object. No floats. (Blueprint §6.2 allows integer minor units or DECIMAL; integers avoid rounding drift and are simplest across PHP/JS.)
 4. Modules talk via service classes and domain events, not by reaching into each other's tables.
@@ -131,10 +132,9 @@ sequenceDiagram
   B->>N: POST checkout (Idempotency-Key)
   N->>L: POST /api/v1/orders (cart token, address, method, key)
   L->>DB: BEGIN
-  L->>DB: SELECT inventory … FOR UPDATE (each variant)
+  L->>DB: check each variant is active and in_stock
   L->>L: recompute prices, discount, delivery, total
   L->>DB: INSERT order, items (snapshots), address snapshot, payment(COD, pending)
-  L->>DB: stock movement per PENDING DECISION D-1
   L->>DB: COMMIT
   L-->>N: 201 {reference, totals}
   L-)Queue: OrderPlaced → SMS/email
@@ -155,9 +155,11 @@ Same `Idempotency-Key` + same payload returns the original order (no second orde
 | Cart, checkout, account, order confirmation | Dynamic, no public cache | `noindex` |
 
 Language routing (`/bn/…` or not) is **PENDING DECISION (D-6)**.
-Product URL shape (`/{slug}` vs `/p/{slug}`) is **PENDING DECISION (D-3)**.
-If root-level slugs are chosen, a single `slugs` routing table resolves any root path
-to product, category or page, and reserves system paths (see `docs/ERD.md` §3).
+URL shape (owner decision 2026-12-13): products, pages and top-level categories all live
+at the root (`/cotton-romper/`, `/about-us/`, `/baby/`); subcategories nest under their
+parent (`/baby/clothing/`). One `slugs` table holds every root-level slug so no two can
+clash, and system paths (`shop`, `blog`, `cart`, `checkout`, `account`, `search`, `api`,
+`bn`, …) are reserved. Next.js resolves a root path with `GET /resolve` (see `docs/ERD.md`).
 
 ---
 
@@ -186,9 +188,9 @@ stateDiagram-v2
 ```
 
 - Every transition writes `order_status_histories` (from, to, actor, note, timestamp).
-- Stock effect of each transition depends on **D-1** (deduction timing) and **D-9**
-  (restock vs. write-off on return). The state machine will call `StockService` with the
-  configured behaviour; no rule is hard-coded until the owner decides.
+- Transitions have no automatic stock effect (stock is a manual status). If staff find an
+  item sold out while confirming, they cancel or edit the order and set the variant to
+  `out_of_stock`.
 
 `payment_status`: `unpaid → paid → partially_refunded / refunded`; `failed`.
 For COD, `paid` is set when the courier/staff records cash collected.
@@ -197,13 +199,14 @@ For COD, `paid` is set when the courier/staff records cash collected.
 
 ---
 
-## 7. Inventory model
+## 7. Stock model
 
-- One `warehouses` row at launch; schema supports more (Phase 4).
-- `inventory` holds `on_hand` and `reserved` per variant per warehouse; `available = on_hand − reserved`.
-- `stock_movements` is append-only: `delta`, `type` (opening, received, sale, cancel_restore, return_restock, damage, adjustment, reservation, release), `reason`, `actor`, polymorphic `reference` (order, adjustment).
-- Overselling prevented by `SELECT … FOR UPDATE` on inventory rows inside the order transaction and a `CHECK (on_hand >= 0)` guard (MySQL 8.0.16+ enforces CHECK). Backorders are off unless the owner enables them per product.
-- Bundle stock behaviour is **PENDING DECISION (D-2)**.
+- Each variant has a manual `stock_status`: `in_stock` or `out_of_stock`. No quantities, warehouses, reservations or ledger.
+- Storefront shows the status; out-of-stock variants cannot be added to cart or ordered (checked again at checkout).
+- Orders, cancellations and returns do not change stock status. Staff confirm real stock by phone before dispatch.
+- Bundles / gift sets have their own manual status; `bundle_items` only lists their contents.
+- Every status change is in the activity log (who, when, old → new).
+- Known trade-off: two customers can order the last physical item; staff resolve this at confirmation.
 
 ---
 
@@ -218,7 +221,7 @@ roles are just bundles of permissions and can be split later without code change
 |---|---|---|---|---|
 | Catalog (products, categories, attributes, media) | ✔ | ✔ | view | view |
 | Prices & cost price | ✔ | ✔ (no cost) | — | — |
-| Inventory adjustments | ✔ | ✔ | — | — |
+| Stock status (in/out of stock) | ✔ | ✔ | ✔ | — |
 | Orders: view, confirm, status updates | ✔ | ✔ | ✔ | — |
 | Orders: cancel after confirm, refunds | ✔ | ✔ | — | — |
 | Customers | ✔ | ✔ | ✔ | — |
@@ -272,7 +275,7 @@ refund, settings and permission changes; confirmation dialogs on destructive/fin
 | ADR-2 | Monorepo with `backend/` and `frontend/` | Proposed |
 | ADR-3 | Money as integer paisa (BIGINT) with Money value object | Proposed |
 | ADR-4 | Separate order / payment / fulfilment statuses with a state machine | Accepted (CLAUDE.md), transitions proposed |
-| ADR-5 | Append-only stock movement ledger; all stock changes via one service | Accepted (CLAUDE.md) |
+| ADR-5 | Manual in/out-of-stock status per variant; no quantity tracking or ledger | Accepted (owner, 2026-12-13) |
 | ADR-6 | Granular permissions, 4 Phase 1 roles | Proposed (D-10) |
 | ADR-7 | Storefront talks to Laravel server-to-server; browser never holds API secrets | Proposed |
 | ADR-8 | OpenAPI spec is the contract; TS types generated from it | Proposed |
