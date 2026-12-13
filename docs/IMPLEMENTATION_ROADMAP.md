@@ -99,6 +99,10 @@ Delivered in parts: **P1-3a** slugs, redirects, categories (admin + public API),
 - **Acceptance:** no rate hard-coded; inactive zone not offered; free-delivery threshold works when set.
 - **Depends on:** P1-1, **D-5**.
 
+### P1-5b Integrations menu (owner request 2026-12-13)
+- **Built:** Filament **Integrations** group like the owner's FlowTech admin: Courier providers (Steadfast, Pathao, Carrybee API; RedX, Paperfly, Sundarban, SA Paribahan, other as manual), SMS gateways (BulkSMSBD, Mimsms, Twilio), Email (SMTP, Resend, SendGrid, Amazon SES, Mailchimp), Messaging (WhatsApp, Messenger, Instagram, Telegram), Marketing & tracking (GTM, GA4, Facebook Pixel + CAPI) and Sync logs. Owner only; secrets encrypted with APP_KEY, write-only in the UI, changes logged without values.
+- **Next:** provider adapters (courier booking/labels/webhooks after P1-7, SMS for order notifications in P1-6/P1-7, tracking in P1-11), each with a "Test connection" action and Sync log entries.
+
 ### P1-6 Cart & COD checkout
 - **Do:** guest + user cart, merge on login, quote calculation, `POST /orders` with idempotency, stock-status check, snapshots, COD payment record, fraud controls per D-4, order confirmation SMS/email queued.
 - **Acceptance:** client-sent prices ignored (tamper test); duplicate submit creates one order; item set out of stock after it was added to cart → `409 item_unavailable`; price change → `409 price_changed`; snapshot unchanged after product edit; placing an order does not change stock status.
