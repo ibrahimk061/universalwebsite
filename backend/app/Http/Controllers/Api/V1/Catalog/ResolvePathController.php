@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers\Api\V1\Catalog;
 
+use App\Domain\Catalog\Models\Product;
 use App\Domain\Catalog\Queries\CategoryTree;
+use App\Domain\Routing\Models\Slug;
 use App\Domain\Routing\Services\RedirectManager;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
@@ -11,7 +13,7 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * GET /resolve?path=/baby/clothing/ — tells the storefront what a
- * root-level path is. Products and pages join when those modules land.
+ * root-level path is: category, product or redirect. Pages join with P1-9.
  */
 class ResolvePathController extends Controller
 {
@@ -32,6 +34,15 @@ class ResolvePathController extends Controller
         $category = $this->categories->findVisibleByPath($path);
         if ($category !== null) {
             return response()->json(['data' => ['type' => 'category', 'path' => $category->path, 'id' => $category->id]]);
+        }
+
+        if (! str_contains($path, '/')) {
+            $owner = Slug::query()->find($path);
+            if ($owner?->sluggable_type === 'product'
+                && Product::query()->published()->whereKey($owner->sluggable_id)
+                    ->whereHas('variants', fn ($q) => $q->where('is_active', true))->exists()) {
+                return response()->json(['data' => ['type' => 'product', 'slug' => $path, 'id' => $owner->sluggable_id]]);
+            }
         }
 
         $redirect = $this->redirects->find($path);

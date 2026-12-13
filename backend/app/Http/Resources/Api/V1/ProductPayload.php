@@ -1,0 +1,90 @@
+<?php
+
+namespace App\Http\Resources\Api\V1;
+
+use App\Domain\Catalog\Enums\StockStatus;
+use App\Domain\Catalog\Models\Product;
+use App\Domain\Catalog\Models\ProductImage;
+use App\Domain\Catalog\Models\ProductVariant;
+use App\Support\Money\Money;
+use Illuminate\Support\Collection;
+
+/**
+ * Shared pieces of the product card and product page (API_CONTRACT §2).
+ * Expects `variants` loaded with active variants only and `images.media`.
+ */
+final class ProductPayload
+{
+    /**
+     * @return array{id: int, url: string, alt: string, width: int|null, height: int|null, variant_id: int|null}|null
+     */
+    public static function image(?ProductImage $image, string $fallbackAlt): ?array
+    {
+        if ($image === null || $image->media === null) {
+            return null;
+        }
+
+        return [
+            'id' => $image->id,
+            'url' => $image->media->url(),
+            'alt' => $image->altText($fallbackAlt),
+            'width' => $image->media->width,
+            'height' => $image->media->height,
+            'variant_id' => $image->variant_id,
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public static function card(Product $product): array
+    {
+        /** @var Collection<int, ProductVariant> $variants */
+        $variants = $product->variants;
+        $main = $product->images->firstWhere('variant_id', null) ?? $product->images->first();
+
+        return [
+            'id' => $product->id,
+            'slug' => $product->slug,
+            'url' => $product->url(),
+            'name' => $product->name,
+            'type' => $product->type->value,
+            'image' => self::image($main, $product->name),
+            'price' => self::priceRange($variants),
+            'availability' => self::availability($variants),
+            'brand' => $product->brand !== null && $product->brand->is_active
+                ? ['name' => $product->brand->name, 'slug' => $product->brand->slug]
+                : null,
+        ];
+    }
+
+    /**
+     * @param  Collection<int, ProductVariant>  $variants
+     * @return array{min: array<string, mixed>, max: array<string, mixed>, regular_min: array<string, mixed>, on_sale: bool}|null
+     */
+    public static function priceRange(Collection $variants): ?array
+    {
+        if ($variants->isEmpty()) {
+            return null;
+        }
+
+        $current = $variants->map(fn (ProductVariant $v) => $v->currentPrice());
+
+        return [
+            'min' => Money::toArray((int) $current->min()),
+            'max' => Money::toArray((int) $current->max()),
+            'regular_min' => Money::toArray((int) $variants->min('regular_price')),
+            'on_sale' => $variants->contains(fn (ProductVariant $v) => $v->sale_price !== null),
+        ];
+    }
+
+    /**
+     * @param  Collection<int, ProductVariant>  $variants
+     */
+    public static function availability(Collection $variants): string
+    {
+        return $variants->contains(fn (ProductVariant $v) => $v->stock_status === StockStatus::InStock)
+            ? StockStatus::InStock->value
+            : StockStatus::OutOfStock->value;
+    }
+}

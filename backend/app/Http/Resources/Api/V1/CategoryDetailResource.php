@@ -9,15 +9,18 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
- * GET /categories/{path}. Products, filters and the price table rows arrive
- * with the product module (P1-3b); until then they are empty.
+ * GET /categories/{path}: category, breadcrumb, SEO, content blocks, filter
+ * options, the first page of products and (if enabled) the live price table.
  *
  * @property Category $resource
  */
 class CategoryDetailResource extends JsonResource
 {
-    /** @param list<Category> $breadcrumb */
-    public function __construct(Category $category, private readonly array $breadcrumb)
+    /**
+     * @param  list<Category>  $breadcrumb
+     * @param  array<string, mixed>  $listing  products page, filters and price table rows
+     */
+    public function __construct(Category $category, private readonly array $breadcrumb, private readonly array $listing = [])
     {
         parent::__construct($category);
     }
@@ -51,15 +54,16 @@ class CategoryDetailResource extends JsonResource
             'content' => [
                 'intro_html' => RichText::clean($category->intro_html),
                 'bottom_html' => RichText::clean($category->bottom_content_html),
-                'price_table' => $category->show_price_table ? [] : null,
+                'price_table' => $category->show_price_table ? ($this->listing['price_table'] ?? []) : null,
                 'faqs' => $category->faqs
                     ->where('is_active', true)
                     ->map(fn (Faq $faq) => ['question' => $faq->question, 'answer_html' => RichText::clean($faq->answer_html) ?? ''])
                     ->values()
                     ->all(),
             ],
-            'filters' => [],
-            'products' => [],
+            'filters' => $this->listing['filters'] ?? [],
+            'products' => $this->listing['products'] ?? [],
+            'products_meta' => $this->listing['products_meta'] ?? null,
         ];
     }
 }

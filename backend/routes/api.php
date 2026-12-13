@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\V1\Auth\CustomerAuthController;
 use App\Http\Controllers\Api\V1\Auth\PasswordResetController;
 use App\Http\Controllers\Api\V1\Catalog\CategoryController;
+use App\Http\Controllers\Api\V1\Catalog\ProductController;
 use App\Http\Controllers\Api\V1\Catalog\ResolvePathController;
 use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\MeController;
@@ -41,5 +42,9 @@ Route::middleware('throttle:120,1')->name('api.v1.')->group(function () {
     Route::get('/categories/{path}', [CategoryController::class, 'show'])
         ->where('path', '[a-z0-9\-]+(?:/[a-z0-9\-]+){0,2}')
         ->name('categories.show');
+    Route::get('/products', [ProductController::class, 'index'])->name('products.index');
+    Route::get('/products/{slug}', [ProductController::class, 'show'])
+        ->where('slug', '[a-z0-9\-]+')
+        ->name('products.show');
     Route::get('/resolve', ResolvePathController::class)->name('resolve');
 });
