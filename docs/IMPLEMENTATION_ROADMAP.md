@@ -1,7 +1,7 @@
 # Universal Store Platform — Implementation Roadmap
 
-**Status:** Proposed (Phase 0). Development starts only after the owner approves this
-roadmap and answers the blocking decisions in §2.
+**Status:** Proposed (Phase 0). The owner approved starting development on 2026-12-13. Where a decision in §2 was not
+answered, the recommended option is applied as a **default the owner may change**.
 
 Related: `docs/PROJECT_AUDIT.md`, `docs/ARCHITECTURE.md`, `docs/ERD.md`, `docs/API_CONTRACT.md`, `docs/THEME_SYSTEM.md`.
 
@@ -37,16 +37,16 @@ Per `CLAUDE.md` §3 and §12, each backlog item follows the same loop:
 | ~~D-3~~ | Product URL shape, given categories also live at root? | **Resolved 2026-12-13:** root-level URLs: `domain/product-name/`, `domain/page-name/`, `domain/category/`. One shared `slugs` table enforces uniqueness across products, pages and top-level categories, plus reserved system words. Categories nest up to 3 levels in the URL (`domain/category/sub-category/child-category/`) and menus are max 3 levels (built in Appearance → Menus). | — | — |
 | **D-4** | What COD fraud controls do we need? | Any combination: phone OTP before order; staff call-confirmation (Pending → Confirmed); max open COD orders per phone; block phones with N refusals; advance payment above a value. | Start with staff call-confirmation + per-phone open-order limit + manual block list. Add OTP when an SMS provider is chosen. | P1-6 Checkout |
 | **D-5** | Where does address data come from, and how do delivery zones map? | (a) Our own BD division/district/upazila dataset, zones map to districts. (b) The first courier's area list (Pathao/Steadfast/RedX…). | Pick the first courier now; if their area API is usable, use (b) so Phase 2 integration needs no data migration. | P1-5 Shipping |
-| **D-6** | How is Bengali supported? | (a) Full Bengali locale `/bn/...` with `hreflang` and translated fields. (b) English site, Bengali text only where written (e.g. Bengali product notes), no separate URLs. (c) Bengali-first. | (b) for Phase 1, but design fields so (a) can be added. Needs owner confirmation because (a) changes every catalog table. | P1-3 Catalog migrations |
+| D-6 | How is Bengali supported? | **Default applied 2026-12-13 (owner may change):** (b) English site; Bengali text only where staff write it; no `/bn/` URLs yet. Base text columns hold the default language. A full Bengali locale can be added later with a separate `translations` table and `/bn/` routes, without changing existing tables. | — | — |
 | **D-7** | Coupon rules? | One coupon per order vs. stacking; works on sale items or not; per-customer limit (by account or phone); global limit; min order; free-delivery coupons. | One coupon per order, not on sale items unless coupon says so, per-phone limit. | P2 Coupons |
 | **D-8** | Who can cancel an order, and when? | Proposed state machine in `ARCHITECTURE.md` §6. | Customer: only while Pending. Staff: until Shipped; after Confirmed needs Manager. | P1-7 Order admin |
 | **D-9** | Return and refund policy? | Return window, which items are returnable (hygiene items?), refund method for COD, who pays return delivery, restock vs. write-off. | Owner to supply policy text. | P1-7 (returns), policy pages |
-| **D-10** | Phase 1 admin roles? | Blueprint's 8 roles, or 4: Owner, Manager, Order & Support, Content Editor (`ARCHITECTURE.md` §8). | 4 roles on granular permissions. | P1-2 Auth & roles |
+| D-10 | Phase 1 admin roles? | **Default applied 2026-12-13 (owner may change):** 4 roles (Owner, Manager, Order & Support, Content Editor) built on granular permissions (`ARCHITECTURE.md` §8). | — | — |
 | **D-11** | Hosting, media storage, SMS/email provider? | VPS vs. managed; local disk vs. S3-compatible + CDN; SMS provider. | Decide before P1-9 (staging). | P1-9 |
 | **D-12** | Are prices VAT-inclusive? Any tax shown? | Confirm with accountant. | — | P1-6 (totals display) |
 | ~~D-13~~ | One store per install, or many stores in one install? | **Resolved 2026-12-13:** one codebase, one store per deployment. | — | — |
-| **D-14** | Should Appearance → Customise allow arbitrary custom JavaScript? | (a) No: custom CSS + analytics ID fields (GA4, GTM, Meta Pixel) only. (b) Yes, Owner only, audit-logged. | (a). Custom JS can steal customer data at checkout if an admin account is compromised, and it forces a weaker Content Security Policy. GTM already covers most marketing tags. | P1-8 Appearance |
-| **D-15** | Build all 6 themes before the first launch, or launch BUBELLE on the Baby theme first? | (a) Baby theme in Phase 1, the other five in Phase 2. (b) All six before launch. | (a). The theme engine is built once in Phase 1, so later themes are mostly tokens, variants and presets, and BUBELLE goes live sooner. | Phase plan |
+| D-14 | Should Appearance → Customise allow arbitrary custom JavaScript? | **Default applied 2026-12-13 (owner may change):** no. Custom CSS (Owner only) and analytics ID fields (GA4, GTM, Meta Pixel) only. | — | — |
+| D-15 | Build all 6 themes before the first launch, or launch BUBELLE on the Baby theme first? | **Default applied 2026-12-13 (owner may change):** Baby theme in Phase 1; the other five themes in Phase 2A. | — | — |
 | **D-16** | What should each theme look like? | Owner supplies 1–3 reference sites or screenshots per theme, or a designer produces mockups. | References per theme before that theme starts. Claude will not copy another brand's design. | Each theme's build |
 
 Non-blocking preferences (sensible defaults will be proposed in the related PR): guest cart expiry (30 days), max quantity per line (10), order reference format.

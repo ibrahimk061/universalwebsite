@@ -182,7 +182,7 @@ Indexes: (`status`,`placed_at`), (`customer_phone`), (`user_id`).
 
 Themes themselves are code (`frontend/themes/*`); the database stores only the store's choices.
 
-**appearance_versions** — `id`, `status` ENUM(`draft`,`published`,`archived`), `theme_id` VARCHAR (e.g. `baby`), `design` JSON (colour tokens, fonts, radius, button/header/footer/card styles; validated against the theme manifest), `custom_css` TEXT nullable, `analytics` JSON (GA4/GTM/Pixel IDs), `custom_js` TEXT nullable (**only if D-14 allows**), `published_by` FK users, `published_at`, timestamps. Exactly one `published` and at most one `draft`; last 10 archived kept for rollback.
+**appearance_versions** — `id`, `status` ENUM(`draft`,`published`,`archived`), `theme_id` VARCHAR (e.g. `baby`), `design` JSON (colour tokens, fonts, radius, button/header/footer/card styles; validated against the theme manifest), `custom_css` TEXT nullable, `analytics` JSON (GA4/GTM/Pixel IDs), `published_by` FK users, `published_at`, timestamps. Exactly one `published` and at most one `draft`; last 10 archived kept for rollback.
 
 **menus** — `id`, `appearance_version_id` FK CASCADE, `location` ENUM(`top_bar`,`primary`,`header_cta`,`footer_1`,`footer_2`,`footer_3`,`mobile`), `name`, `style` (from theme: `dropdown`/`mega`/`drawer`…), `is_active`.
 
@@ -199,12 +199,13 @@ live site never reads half-edited data.
 
 ---
 
-## 3. Bengali / translation impact (PENDING D-6)
+## 3. Bengali / translation (D-6 default: English site, Bengali later)
 
-If D-6 = separate Bengali locale, translatable columns (`name`, `slug`, descriptions,
-SEO fields) move to JSON columns per locale (`spatie/laravel-translatable`) or
-`*_translations` tables. This changes nearly every catalog/content table, so D-6 must
-be answered before the catalog migration.
+Base text columns (`name`, `slug`, descriptions, SEO fields) hold the store's default
+language. If a full Bengali locale is wanted later, add one polymorphic table
+`translations` (`translatable_type`, `translatable_id`, `locale`, `field`, `value`;
+UNIQUE on all but `value`) plus `/bn/` routes and `hreflang`. Existing tables do not
+change. All text columns are `utf8mb4` so Bengali text already works in any field.
 
 ---
 

@@ -169,7 +169,7 @@ so there is no flash of the wrong theme. Preview uses a signed token and bypasse
 | Search | SSR | `noindex` |
 | Cart, checkout, account, order confirmation | Dynamic, no public cache | `noindex` |
 
-Language routing (`/bn/…` or not) is **PENDING DECISION (D-6)**.
+Language: single-language URLs for now (D-6 default). A `/bn/` locale can be added later without changing existing URLs.
 URL shape (owner decision 2026-12-13): products, pages and top-level categories all live
 at the root (`/cotton-romper/`, `/about-us/`, `/baby/`). Categories form a tree of at most
 **3 levels**, and the category URL is the full path: `/baby/`, `/baby/clothing/`,
@@ -257,7 +257,7 @@ For COD, `paid` is set when the courier/staff records cash collected.
 Permissions are granular (`spatie/laravel-permission`, to be confirmed at scaffold), so
 roles are just bundles of permissions and can be split later without code changes.
 
-**Recommended Phase 1 roles (D-10):**
+**Phase 1 roles (D-10 default, owner may change):**
 
 | Permission group | Owner | Manager | Order & Support | Content Editor |
 |---|---|---|---|---|
@@ -321,7 +321,7 @@ refund, settings and permission changes; confirmation dialogs on destructive/fin
 | ADR-3 | Money as integer paisa (BIGINT) with Money value object | Proposed |
 | ADR-4 | Separate order / payment / fulfilment statuses with a state machine | Accepted (CLAUDE.md), transitions proposed |
 | ADR-5 | Manual in/out-of-stock status per variant; no quantity tracking or ledger | Accepted (owner, 2026-12-13) |
-| ADR-6 | Granular permissions, 4 Phase 1 roles | Proposed (D-10) |
+| ADR-6 | Granular permissions, 4 Phase 1 roles | Default (D-10, 2026-12-13) |
 | ADR-7 | Storefront talks to Laravel server-to-server; browser never holds API secrets | Proposed |
 | ADR-8 | OpenAPI spec is the contract; TS types generated from it | Proposed |
 | ADR-9 | MySQL database search at launch; external search only after measurement | Accepted (blueprint §13) |
