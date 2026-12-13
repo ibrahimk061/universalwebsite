@@ -2,6 +2,8 @@
 
 use App\Http\Controllers\Api\V1\Auth\CustomerAuthController;
 use App\Http\Controllers\Api\V1\Auth\PasswordResetController;
+use App\Http\Controllers\Api\V1\Catalog\CategoryController;
+use App\Http\Controllers\Api\V1\Catalog\ResolvePathController;
 use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\MeController;
 use App\Http\Middleware\EnsureActiveCustomer;
@@ -32,3 +34,12 @@ Route::middleware(['auth:sanctum', EnsureActiveCustomer::class, 'throttle:60,1']
         Route::get('/', [MeController::class, 'show'])->name('show');
         Route::patch('/', [MeController::class, 'update'])->name('update');
     });
+
+// Public catalog (docs/API_CONTRACT.md §2). 120/min per IP.
+Route::middleware('throttle:120,1')->name('api.v1.')->group(function () {
+    Route::get('/categories', [CategoryController::class, 'index'])->name('categories.index');
+    Route::get('/categories/{path}', [CategoryController::class, 'show'])
+        ->where('path', '[a-z0-9\-]+(?:/[a-z0-9\-]+){0,2}')
+        ->name('categories.show');
+    Route::get('/resolve', ResolvePathController::class)->name('resolve');
+});

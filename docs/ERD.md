@@ -82,7 +82,7 @@ blog_posts, newsletter_subscribers) are in §5. Appearance tables (menus, sectio
 
 ### Catalog
 
-**categories** — `id`, `parent_id` FK nullable, `name`, `slug`, `depth` TINYINT (1–3), `path` VARCHAR UNIQUE (full URL path, e.g. `baby/clothing/rompers`, rebuilt when a parent is renamed or moved), `intro_html` TEXT nullable (top SEO text, sanitised), `bottom_content_html` MEDIUMTEXT nullable (bottom SEO text, sanitised), `show_price_table` BOOL default false, `image_path`, `sort_order` INT, `attribute_set_id` FK nullable, `is_active` BOOL, `deleted_at`, timestamps.
+**categories** — `id`, `parent_id` FK nullable, `name`, `slug`, `depth` TINYINT (1–3), `path` VARCHAR UNIQUE (full URL path, e.g. `baby/clothing/rompers`, rebuilt when a parent is renamed or moved), `intro_html` TEXT nullable (top SEO text, sanitised), `bottom_content_html` MEDIUMTEXT nullable (bottom SEO text, sanitised), `show_price_table` BOOL default false, `image_path`, `image_alt`, `sort_order` INT, `attribute_set_id` FK nullable (added with attribute sets in P1-3b), `is_active` BOOL, timestamps. No soft delete: a category can be deleted only when it has no sub-categories (and, later, no products); its root slug is freed and redirects pointing to it are removed so old URLs 404 instead of redirecting to a 404.
 UNIQUE(`parent_id`, `slug`). **Maximum 3 levels** (owner decision 2026-12-13): category → sub-category → child category. A 4th level is rejected in validation, and so is moving a category if that would push any descendant past level 3. Level-1 slugs are also registered in `slugs`.
 
 **brands** — `id`, `name`, `slug` UNIQUE, `logo_path`, `is_active`, `deleted_at`, timestamps.
@@ -164,9 +164,9 @@ Indexes: (`status`,`placed_at`), (`customer_phone`), (`user_id`).
 
 **slugs** — `slug` PK, `sluggable_type`, `sluggable_id`. Single namespace for root-level URLs plus a reserved-word list (`shop`, `blog`, `cart`, `checkout`, `account`, `search`, `api`, `bn`, …). Holds products, pages and top-level categories (owner decision 2026-12-13: root-level URLs). Subcategory slugs are unique within their parent. Written in the same transaction as the owning row.
 
-**redirects** — `id`, `from_path` UNIQUE, `to_path`, `status_code` (301/302), `hits`, timestamps. Auto-created on slug change.
+**redirects** — `id`, `from_path` UNIQUE, `to_path`, `status_code` (301/302), `hits`, timestamps. Auto-created on slug change, for the item and every descendant. Chains are collapsed (A→B then B→C stores A→C and B→C), and a redirect is removed when its `from_path` becomes a live URL again.
 
-**seo_metadata** — polymorphic: `seoable_type`, `seoable_id`, `meta_title`, `meta_description`, `canonical_url`, `robots`, `og_title`, `og_description`, `og_image_path`.
+**seo_metadata** — polymorphic, one row per owner: `seoable_type`, `seoable_id`, `meta_title`, `meta_description`, `robots`, `og_title`, `og_description`, `og_image_path`. Canonical URLs are computed from the live path, not stored, so they cannot go stale. Morph types use short names (`category`, later `product`, `page`).
 
 **faqs** — `id`, `faqable_type`, `faqable_id` (polymorphic: category, product; pages later), `question` VARCHAR(255), `answer_html` TEXT (sanitised), `sort_order`, `is_active`, timestamps. Index (`faqable_type`,`faqable_id`,`sort_order`). Used for the FAQ accordion and FAQPage JSON-LD.
 
