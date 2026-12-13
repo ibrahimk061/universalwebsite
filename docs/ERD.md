@@ -140,16 +140,18 @@ existing tables.
 
 ### Orders
 
-**orders** — `id`, `reference` UNIQUE, `user_id` FK nullable, `customer_name`, `customer_phone`, `customer_email` nullable, `status` ENUM (see ARCHITECTURE §6), `payment_status` ENUM, `fulfilment_status` ENUM, `currency` CHAR(3) default 'BDT', `subtotal_amount`, `discount_amount`, `shipping_amount`, `tax_amount`, `grand_total_amount`, `coupon_code` nullable, `payment_method` ENUM(`cod`, …), `shipping_zone_id` FK, `customer_note`, `staff_note`, `ip_address`, `user_agent`, `placed_at`, `confirmed_at`, `cancelled_at`, `cancel_reason`, timestamps.
-Indexes: (`status`,`placed_at`), (`customer_phone`), (`user_id`).
+**orders** (built in P1-6b) — `id`, `reference` UNIQUE (`{STORE_ORDER_PREFIX}-XXXXXX`, unambiguous letters/digits), `access_token_hash` (sha256 of the guest lookup token), `user_id` FK nullable SET NULL, `customer_name`, `customer_phone` (E.164), `customer_email` nullable, `status`, `payment_status`, `fulfilment_status` (strings backed by enums, see ARCHITECTURE §6), `payment_method` (`cod` for now), `currency` CHAR(3), `subtotal_amount`, `discount_amount`, `vat_amount`, `shipping_amount`, `grand_total_amount` (BIGINT paisa), `shipping_method_id` FK nullable SET NULL + `shipping_method_title` / `shipping_zone_name` snapshots, `customer_note`, `staff_note`, `ip_address`, `user_agent`, `placed_at`, `confirmed_at`, `cancelled_at`, `cancel_reason`, `purchase_tracked_at` (browser purchase event sent), timestamps. `coupon_code` arrives with coupons (D-7).
+Indexes: UNIQUE(`reference`), (`status`,`placed_at`), (`customer_phone`), (`user_id`).
 
-**order_items** (immutable after insert) — `id`, `order_id` FK, `product_id` nullable FK SET NULL, `variant_id` nullable FK SET NULL, `product_name`, `variant_label` (e.g. "0–3M / Pink"), `sku`, `attributes` JSON, `unit_price_amount`, `quantity`, `discount_amount`, `line_total_amount`, `bundle_components` JSON nullable.
+**order_items** (immutable after insert) — `id`, `order_id` FK CASCADE, `product_id` / `product_variant_id` nullable FK SET NULL, `product_name`, `variant_label` (e.g. "0–3M / Pink"), `sku`, `attributes` JSON (attribute name → value), `unit_price_amount`, `quantity`, `discount_amount`, `vat_rate_bp` (rate snapshot, D-12), `vat_amount`, `line_total_amount` (before VAT), `bundle_components` JSON nullable (`[{sku,name,quantity}]`).
 
-**order_addresses** — `order_id` PK/FK, `recipient_name`, `phone`, `division`, `district`, `area`, `area_id`, `address_line`, `landmark`.
+**order_addresses** — `order_id` PK/FK, `recipient_name`, `phone`, `district`, `police_station`, `address_line`, `landmark` (district/police station from the D-5 list).
 
-**order_status_histories** — `id`, `order_id` FK, `field` ENUM(`status`,`payment_status`,`fulfilment_status`), `from`, `to`, `actor_id` nullable, `note`, `created_at`.
+**order_status_histories** — `id`, `order_id` FK, `field` (`status`,`payment_status`,`fulfilment_status`), `from`, `to`, `actor_id` nullable, `note`, `created_at`. Append-only.
 
-**idempotency_keys** — `key` CHAR(64) PK, `scope`, `request_hash`, `response_code`, `response_body` JSON, `resource_id`, `expires_at`.
+**idempotency_keys** — `key_hash` CHAR(64) PK (sha256 of scope + key), `scope`, `request_hash`, `response_code`, `response_body` (encrypted; may hold the order access token), `resource_id`, `expires_at` (24 h, pruned daily).
+
+**blocked_phones** (D-4) — `id`, `phone` UNIQUE (E.164), `reason`, `blocked_by` FK users SET NULL, timestamps. Changes logged in the `orders` activity log.
 
 ### Payments and delivery
 

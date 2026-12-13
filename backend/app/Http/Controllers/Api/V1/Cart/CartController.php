@@ -7,14 +7,13 @@ use App\Domain\Cart\Services\CartLine;
 use App\Domain\Cart\Services\CartQuote;
 use App\Domain\Cart\Services\CartQuoter;
 use App\Domain\Cart\Services\CartService;
-use App\Domain\Customers\Services\CustomerAuthService;
 use App\Domain\Shipping\Services\BangladeshGeo;
 use App\Domain\Shipping\Services\ShippingOption;
+use App\Http\Controllers\Concerns\ResolvesOptionalCustomer;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Api\V1\ProductPayload;
 use App\Models\User;
 use App\Support\Money\Money;
-use Illuminate\Auth\AuthenticationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -26,6 +25,8 @@ use Illuminate\Validation\ValidationException;
  */
 class CartController extends Controller
 {
+    use ResolvesOptionalCustomer;
+
     public const TOKEN_HEADER = 'X-Cart-Token';
 
     public function __construct(
@@ -112,22 +113,19 @@ class CartController extends Controller
 
     private function customer(Request $request): ?User
     {
-        if ($request->bearerToken() === null) {
-            return null;
-        }
-        $user = $request->user('sanctum');
-        if (! $user instanceof User || $user->is_staff || ! $user->is_active || ! $user->tokenCan(CustomerAuthService::TOKEN_ABILITY)) {
-            throw new AuthenticationException;
-        }
-
-        return $user;
+        return $this->optionalCustomer($request);
     }
 
-    private function token(Request $request): ?string
+    public static function cartToken(Request $request): ?string
     {
         $token = $request->header(self::TOKEN_HEADER);
 
         return is_string($token) && $token !== '' ? $token : null;
+    }
+
+    private function token(Request $request): ?string
+    {
+        return self::cartToken($request);
     }
 
     private function empty(): JsonResponse

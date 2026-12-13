@@ -1,0 +1,154 @@
+<?php
+
+namespace App\Http\Controllers\Api\V1\Orders;
+
+use App\Domain\Cart\Services\CartService;
+use App\Domain\Orders\Models\Order;
+use App\Domain\Orders\Models\OrderItem;
+use App\Domain\Orders\Models\OrderStatusHistory;
+use App\Domain\Orders\Services\IdempotencyGuard;
+use App\Domain\Orders\Services\OrderPlacementService;
+use App\Http\Controllers\Api\V1\Cart\CartController;
+use App\Http\Controllers\Concerns\ResolvesOptionalCustomer;
+use App\Http\Controllers\Controller;
+use App\Http\Requests\Api\V1\Orders\PlaceOrderRequest;
+use App\Models\User;
+use App\Support\Api\ApiProblem;
+use App\Support\Money\Money;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+
+/**
+ * Checkout and guest order lookup (docs/API_CONTRACT.md §5).
+ * A guest can only read an order with the access token issued at
+ * placement; a signed-in customer can read their own orders. Any other
+ * request gets 404, so references cannot be probed.
+ */
+class OrderController extends Controller
+{
+    use ResolvesOptionalCustomer;
+
+    public function __construct(
+        private readonly CartService $carts,
+        private readonly OrderPlacementService $placement,
+        private readonly IdempotencyGuard $idempotency,
+    ) {}
+
+    public function store(PlaceOrderRequest $request): JsonResponse
+    {
+        $customer = $this->optionalCustomer($request);
+        $cartToken = CartController::cartToken($request);
+        $data = $request->toData();
+
+        // The same key may only ever mean the same checkout by the same caller.
+        $requestHash = hash('sha256', json_encode([
+            $request->safe()->all(),
+            $customer?->id,
+            $cartToken !== null ? CartService::hashToken($cartToken) : null,
+        ], JSON_THROW_ON_ERROR));
+
+        [$status, $body] = $this->idempotency->run('orders', (string) $request->header('Idempotency-Key', ''), $requestHash, function () use ($customer, $cartToken, $data) {
+            $cart = $this->carts->find($customer, $cartToken)
+                ?? throw new ApiProblem(409, 'cart_empty', 'Your cart is empty.');
+            $placed = $this->placement->place($cart, $customer, $data);
+            $body = ['data' => $this->payload($placed->order, full: true) + [
+                'tracking_url' => '/order/'.$placed->order->reference.'?t='.$placed->accessToken,
+                'access_token' => $placed->accessToken,
+            ]];
+
+            return [201, $body, $placed->order->id];
+        });
+
+        return response()->json($body, $status);
+    }
+
+    public function show(Request $request, string $reference): JsonResponse
+    {
+        return response()->json(['data' => $this->payload($this->authorisedOrder($request, $reference), full: false)]);
+    }
+
+    /** Marks the browser purchase event as sent, so it is never fired twice (docs/TRACKING.md §3). */
+    public function purchaseSent(Request $request, string $reference): JsonResponse
+    {
+        $order = $this->authorisedOrder($request, $reference);
+        Order::query()->whereKey($order->id)->whereNull('purchase_tracked_at')->update(['purchase_tracked_at' => now()]);
+
+        return response()->json(['data' => ['purchase_sent' => true]]);
+    }
+
+    private function authorisedOrder(Request $request, string $reference): Order
+    {
+        $order = Order::query()->where('reference', strtoupper($reference))->first();
+        $customer = $this->optionalCustomer($request);
+        $token = $request->query('t');
+
+        $allowed = $order !== null && (
+            ($customer instanceof User && $order->user_id === $customer->id)
+            || $order->tokenMatches(is_string($token) ? $token : null)
+        );
+        if (! $allowed) {
+            abort(404, 'Order not found.');
+        }
+
+        return $order;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function payload(Order $order, bool $full): array
+    {
+        $order->loadMissing(['items', 'address', 'statusHistory']);
+        $address = $order->address;
+
+        return [
+            'reference' => $order->reference,
+            'status' => $order->status->value,
+            'payment_status' => $order->payment_status->value,
+            'fulfilment_status' => $order->fulfilment_status->value,
+            'payment_method' => $order->payment_method,
+            'placed_at' => $order->placed_at->toIso8601String(),
+            'tracking' => ['purchase_sent' => $order->purchase_tracked_at !== null, 'event_id' => $order->reference],
+            'customer' => [
+                'name' => $order->customer_name,
+                'phone' => $full ? $order->customer_phone : self::maskPhone($order->customer_phone),
+            ],
+            'address' => $address === null ? null : [
+                'district' => $address->district,
+                'police_station' => $address->police_station,
+                // Guest lookup links can be forwarded, so the street address is only returned at placement.
+                'address_line' => $full ? $address->address_line : null,
+                'landmark' => $full ? $address->landmark : null,
+            ],
+            'shipping' => ['title' => $order->shipping_method_title, 'cost' => Money::toArray($order->shipping_amount)],
+            'items' => $order->items->map(fn (OrderItem $item) => [
+                'product_name' => $item->product_name,
+                'variant_label' => $item->variant_label,
+                'sku' => $item->sku,
+                'quantity' => $item->quantity,
+                'unit_price' => Money::toArray($item->unit_price_amount),
+                'line_total' => Money::toArray($item->line_total_amount),
+                'vat_rate' => rtrim(rtrim(number_format($item->vat_rate_bp / 100, 2, '.', ''), '0'), '.'),
+                'vat' => Money::toArray($item->vat_amount),
+                'bundle_components' => $item->bundle_components,
+            ])->all(),
+            'totals' => [
+                'subtotal' => Money::toArray($order->subtotal_amount),
+                'vat' => Money::toArray($order->vat_amount),
+                'discount' => Money::toArray($order->discount_amount),
+                'shipping' => Money::toArray($order->shipping_amount),
+                'total' => Money::toArray($order->grand_total_amount),
+            ],
+            'timeline' => $order->statusHistory->where('field', 'status')->map(fn (OrderStatusHistory $h) => [
+                'status' => $h->to, 'at' => $h->created_at?->toIso8601String(),
+            ])->values()->all(),
+        ];
+    }
+
+    private static function maskPhone(string $e164): string
+    {
+        $local = str_starts_with($e164, '+88') ? substr($e164, 3) : $e164;
+
+        return substr($local, 0, 3).str_repeat('*', max(0, strlen($local) - 5)).substr($local, -2);
+    }
+}

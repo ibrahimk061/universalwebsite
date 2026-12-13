@@ -108,6 +108,7 @@ Delivered in parts: **P1-3a** slugs, redirects, categories (admin + public API),
 - **Do:** guest + user cart, merge on login, quote calculation, `POST /orders` with idempotency, stock-status check, snapshots, COD payment record, fraud controls per D-4, order confirmation SMS/email queued.
 - **Acceptance:** client-sent prices ignored (tamper test); duplicate submit creates one order; item set out of stock after it was added to cart → `409 item_unavailable`; price change → `409 price_changed`; snapshot unchanged after product edit; placing an order does not change stock status.
 - **Depends on:** P1-3, P1-4, P1-5, **D-4, D-12**.
+- **Built:** cart (P1-6a) and order placement (P1-6b): `POST /orders` with encrypted idempotent replay, server re-quote, item/address/delivery snapshots with VAT rate per line, per-phone open-COD-order limit, **Orders → Blocked phones** admin page, guest lookup by access token, purchase-event flag. COD payment rows arrive with the `payments` table (Phase 2 gateways); until then `payment_method = cod` + `payment_status = unpaid` on the order. **Not yet:** confirmation SMS/email (needs a live SMS/email provider adapter).
 
 ### P1-7 Order admin workflow
 - **Do:** order list/detail in Filament, state machine (D-8) with history, staff notes vs. customer notes, cancel (no stock effect), mark COD collected, shipment + tracking number, printable invoice/packing slip.
