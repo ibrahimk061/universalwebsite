@@ -12,6 +12,8 @@ use App\Domain\Integrations\Models\Integration;
 use App\Domain\Integrations\Models\IntegrationLog;
 use App\Domain\Media\Models\Media;
 use App\Domain\Media\Models\MediaFolder;
+use App\Domain\Orders\Models\BlockedPhone;
+use App\Domain\Orders\Models\Order;
 use App\Domain\Shipping\Models\ShippingClass;
 use App\Domain\Shipping\Models\ShippingMethod;
 use App\Domain\Shipping\Models\ShippingZone;
@@ -21,6 +23,7 @@ use App\Policies\CatalogReferencePolicy;
 use App\Policies\CategoryPolicy;
 use App\Policies\IntegrationPolicy;
 use App\Policies\MediaPolicy;
+use App\Policies\OrderPolicy;
 use App\Policies\ProductPolicy;
 use App\Policies\SettingsPolicy;
 use App\Policies\ShippingPolicy;
@@ -51,6 +54,8 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(MediaFolder::class, MediaPolicy::class);
         Gate::policy(ProductVariant::class, ProductPolicy::class);
         Gate::policy(VatRate::class, SettingsPolicy::class);
+        Gate::policy(BlockedPhone::class, OrderPolicy::class);
+        Gate::policy(Order::class, OrderPolicy::class);
         Gate::policy(Integration::class, IntegrationPolicy::class);
         Gate::policy(IntegrationLog::class, IntegrationPolicy::class);
         foreach ([ShippingZone::class, ShippingMethod::class, ShippingClass::class] as $model) {
@@ -93,6 +98,17 @@ class AppServiceProvider extends ServiceProvider
             return [
                 Limit::perMinute(20)->by('auth-ip:'.$request->ip()),
                 Limit::perMinute(5)->by('auth-id:'.$request->path().'|'.sha1($identifier)),
+            ];
+        });
+
+        // Checkout: 10/min per IP and 20/hour per phone number (COD abuse, D-4).
+        RateLimiter::for('orders', function (Request $request) {
+            $phone = $request->input('customer.phone');
+            $phone = BangladeshPhone::normalize(is_string($phone) ? $phone : null) ?? '';
+
+            return [
+                Limit::perMinute(10)->by('orders-ip:'.$request->ip()),
+                Limit::perHour(20)->by('orders-phone:'.sha1($phone)),
             ];
         });
     }

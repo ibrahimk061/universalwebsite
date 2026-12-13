@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\V1\Catalog\ProductController;
 use App\Http\Controllers\Api\V1\Catalog\ResolvePathController;
 use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\MeController;
+use App\Http\Controllers\Api\V1\Orders\OrderController;
 use App\Http\Controllers\Api\V1\Shipping\ShippingController;
 use App\Http\Middleware\EnsureActiveCustomer;
 use Illuminate\Support\Facades\Route;
@@ -65,4 +66,14 @@ Route::prefix('cart')->name('api.v1.cart.')->middleware('throttle:60,1')->group(
     Route::patch('/items/{item}', [CartController::class, 'updateItem'])->whereNumber('item')->name('items.update');
     Route::delete('/items/{item}', [CartController::class, 'removeItem'])->whereNumber('item')->name('items.destroy');
     Route::post('/validate', [CartController::class, 'validateCart'])->name('validate');
+});
+
+// Checkout and order lookup (docs/API_CONTRACT.md §5). Limiter "orders" is defined in AppServiceProvider.
+Route::prefix('orders')->name('api.v1.orders.')->group(function () {
+    Route::post('/', [OrderController::class, 'store'])->middleware('throttle:orders')->name('store');
+    Route::middleware('throttle:30,1')->group(function () {
+        Route::get('/{reference}', [OrderController::class, 'show'])->where('reference', '[A-Za-z0-9\-]{3,20}')->name('show');
+        Route::post('/{reference}/tracking/purchase-sent', [OrderController::class, 'purchaseSent'])
+            ->where('reference', '[A-Za-z0-9\-]{3,20}')->name('tracking.purchase-sent');
+    });
 });

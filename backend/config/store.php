@@ -9,5 +9,7 @@ return [
     // Stored timestamps are UTC (config/app.php). This is for display only.
     'display_timezone' => env('STORE_DISPLAY_TIMEZONE', 'Asia/Dhaka'),
     // Public storefront origin, used for links in emails (e.g. password reset).
+    // Order references look like ORD-7K3Q9M. Letters/digits only, up to 8 characters.
+    'order_prefix' => substr((string) preg_replace('/[^A-Z0-9]/', '', strtoupper((string) env('STORE_ORDER_PREFIX', 'ORD'))), 0, 8) ?: 'ORD',
     'storefront_url' => rtrim((string) env('STOREFRONT_URL', 'http://localhost:3000'), '/'),
 ];

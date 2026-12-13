@@ -282,38 +282,56 @@ Cart response:
 
 ## 5. Checkout and orders
 
-### `POST /orders`
-Headers: `Idempotency-Key` (required), `X-Cart-Token` or `Authorization`.
+### `POST /orders` (built, P1-6b)
+Headers: `Idempotency-Key` (required, ≤255 chars), `X-Cart-Token` or `Authorization: Bearer` (customer token). Rate limit: 10/min per IP and 20/hour per phone.
 
 ```json
 {
   "customer": { "name": "…", "phone": "01XXXXXXXXX", "email": null },
-  "address": { "district": "Dhaka", "police_station": "Mirpur Model",
-               "address_line": "…", "landmark": "…" },
+  "address": { "district": "Dhaka", "police_station": "Gulshan",
+               "address_line": "…", "landmark": null },
   "shipping_method_id": 2,
   "payment_method": "cod",
   "customer_note": "…",
-  "expected_total": 152000,
-  "otp_token": null
+  "expected_total": 152000
 }
 ```
 
-- `expected_total` is what the customer saw. If the server total differs, return `409 price_changed` with a new quote instead of placing the order. It is **not** used for pricing.
-- `otp_token`: **PENDING D-4** (only if phone OTP is chosen).
-- Server: validates, checks every variant is active and `in_stock`, recomputes totals, creates order + snapshots, empties cart, queues notifications — all in one transaction. Placing an order does not change stock status.
+- No price, discount or total field is accepted. `expected_total` (paisa) is what the customer saw; it is only compared with the server total.
+- District and police station must come from `GET /shipping/areas`. All four address fields except `landmark` are required.
+- Server, in one transaction: re-quotes the cart (current prices, VAT per product, delivery charge for the address), checks every line is active, in stock and within the quantity limit, creates the order with item/address snapshots and the first status entry, then empties the cart. Placing an order never changes stock status (D-1/D-2). Notifications are added with the SMS/email adapters.
 
 `201 Created`:
 
 ```json
 { "data": { "reference": "BB-7K3Q9M", "status": "pending", "payment_status": "unpaid",
+  "fulfilment_status": "unfulfilled", "payment_method": "cod", "placed_at": "…",
   "tracking": { "purchase_sent": false, "event_id": "BB-7K3Q9M" },
-  "totals": {…}, "items": [ … ], "tracking_url": "/order/BB-7K3Q9M?t=…" } }
+  "customer": {…}, "address": {…}, "shipping": { "title": "…", "cost": {…} },
+  "items": [ … ], "totals": { "subtotal", "vat", "discount", "shipping", "total" },
+  "timeline": [ { "status": "pending", "at": "…" } ],
+  "access_token": "…", "tracking_url": "/order/BB-7K3Q9M?t=…" } }
 ```
 
-Replaying the same key + payload returns the same `201` body. Same key + different payload → `409 idempotency_conflict`.
+The access token is shown only here; the server stores its hash.
+
+| Error | When |
+|---|---|
+| `400 idempotency_key_required` | header missing or too long |
+| `409 idempotency_conflict` | same key, different payload or caller |
+| `409 idempotency_in_progress` | same key while the first request is still running |
+| `409 cart_empty` | no cart or no items |
+| `409 item_unavailable` | a line is unavailable or over the limit; `details.variant_ids` |
+| `409 price_changed` | server total ≠ `expected_total`; `details.totals` has the new totals; nothing is created |
+| `409 too_many_open_orders` | the phone already has the Business-settings maximum of open COD orders (D-4); `details.open_orders`, `details.limit` |
+| `403 phone_blocked` | phone is on the staff block list (D-4) |
+| `422` | validation, including a delivery option that does not cover the address (`shipping_method_id`) |
+
+Replaying the same key + payload returns the same `201` body (stored encrypted for 24 hours). A failed attempt releases the key so the client can retry with it.
 
 ### `GET /orders/{reference}?t={access_token}`
-Guest order lookup. Requires the signed access token issued at placement (prevents reference enumeration / IDOR). Returns status timeline, items, totals, masked phone and address.
+Guest order lookup (30/min). Needs the access token from placement, or a customer Bearer token for the customer's own order; anything else is `404` (no reference probing). Returns status, timeline, items, totals, masked phone (`017******78`) and district/police station only (no street address, since links get forwarded).
+
 `POST /orders/{reference}/tracking/purchase-sent?t=…` marks the browser `purchase` event as sent (idempotent), so the confirmation page never fires it twice (`docs/TRACKING.md` §3).
 
 ### `POST /orders/{reference}/cancel` (customer)
