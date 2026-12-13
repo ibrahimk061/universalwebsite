@@ -52,8 +52,11 @@ erDiagram
   orders ||--o{ payments : ""
   payments ||--o{ payment_transactions : ""
   orders ||--o{ shipments : ""
-  shipping_zones ||--o{ shipping_rates : ""
-  shipping_zones ||--o{ shipping_areas : ""
+  shipping_zones ||--o{ shipping_zone_regions : ""
+  shipping_zones ||--o{ shipping_methods : ""
+  shipping_methods ||--o{ shipping_method_class_costs : ""
+  shipping_classes ||--o{ shipping_method_class_costs : ""
+  shipping_classes ||--o{ products : ""
 
   slugs }o--|| products : "polymorphic"
   slugs }o--|| categories : ""
@@ -154,11 +157,17 @@ Indexes: (`status`,`placed_at`), (`customer_phone`), (`user_id`).
 
 **payment_transactions** — `id`, `payment_id` FK, `provider`, `provider_txn_id` UNIQUE nullable, `type` (`charge`,`refund`,`callback`), `amount`, `status`, `payload` JSON (secrets stripped), `signature_valid` BOOL, `created_at`. (Used from Phase 2 gateways; table created in Phase 1.)
 
-**shipping_zones** — `id`, `name` (e.g. Inside Dhaka, Outside Dhaka), `is_active`, timestamps.
+Delivery follows the owner's FlowTech store (D-5, 2026-12-13). Amounts are paisa.
 
-**shipping_areas** — `id`, `zone_id` FK, `division`, `district`, `area`, `courier_area_ref` nullable. **Data source PENDING D-5.**
+**shipping_zones** — `id`, `name` (e.g. Inside Dhaka), `is_catch_all` BOOL ("everywhere else", at most one), `is_active`, `sort_order`, timestamps.
 
-**shipping_rates** — `id`, `zone_id` FK, `name`, `base_amount`, `per_kg_amount` nullable, `free_over_amount` nullable, `min_days`, `max_days`, `is_active`.
+**shipping_zone_regions** — `id`, `shipping_zone_id` FK cascade, `district`, `police_station` ('' = whole district), timestamps. UNIQUE(`district`,`police_station`): an area belongs to one zone. District / police station names come from `backend/resources/data/bd_geo.php` (64 districts).
+
+**shipping_methods** — `id`, `shipping_zone_id` FK cascade, `type` (`flat_rate`,`free_shipping`,`local_pickup`), `title`, `calculation` (`order`,`class`), `cost`, `no_class_cost`, `min_order_amount` nullable (free delivery threshold), `is_active`, `sort_order`, timestamps. Changes logged (`shipping` log).
+
+**shipping_classes** — `id`, `name`, `slug` UNIQUE, `description`. `products.shipping_class_id` FK nullable (null on delete).
+
+**shipping_method_class_costs** — `id`, `shipping_method_id` FK cascade, `shipping_class_id` FK cascade, `cost`. UNIQUE(method, class).
 
 **shipments** — `id`, `order_id` FK, `courier` nullable, `tracking_number`, `status`, `shipped_at`, `delivered_at`, `cod_collected_amount` nullable, timestamps.
 

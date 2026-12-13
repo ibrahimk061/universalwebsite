@@ -12,12 +12,16 @@ use App\Domain\Integrations\Models\Integration;
 use App\Domain\Integrations\Models\IntegrationLog;
 use App\Domain\Media\Models\Media;
 use App\Domain\Media\Models\MediaFolder;
+use App\Domain\Shipping\Models\ShippingClass;
+use App\Domain\Shipping\Models\ShippingMethod;
+use App\Domain\Shipping\Models\ShippingZone;
 use App\Policies\ActivityPolicy;
 use App\Policies\CatalogReferencePolicy;
 use App\Policies\CategoryPolicy;
 use App\Policies\IntegrationPolicy;
 use App\Policies\MediaPolicy;
 use App\Policies\ProductPolicy;
+use App\Policies\ShippingPolicy;
 use App\Support\Phone\BangladeshPhone;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -46,6 +50,9 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(ProductVariant::class, ProductPolicy::class);
         Gate::policy(Integration::class, IntegrationPolicy::class);
         Gate::policy(IntegrationLog::class, IntegrationPolicy::class);
+        foreach ([ShippingZone::class, ShippingMethod::class, ShippingClass::class] as $model) {
+            Gate::policy($model, ShippingPolicy::class);
+        }
         foreach ([Brand::class, Attribute::class, AttributeSet::class] as $model) {
             Gate::policy($model, CatalogReferencePolicy::class);
         }
