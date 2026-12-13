@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\AssignRequestId;
+use App\Http\Middleware\TrustStorefrontClientIp;
 use App\Support\Api\ApiExceptionRenderer;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -17,6 +18,8 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->prepend(AssignRequestId::class);
+        // Before any throttle: rate limits count the shopper, not the storefront server.
+        $middleware->prepend(TrustStorefrontClientIp::class);
 
         // API guests get a 401 JSON error, never a redirect to a login page.
         $middleware->redirectGuestsTo(
