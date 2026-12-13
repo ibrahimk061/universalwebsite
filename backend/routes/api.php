@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\V1\Appearance\AppearanceController;
 use App\Http\Controllers\Api\V1\Auth\CustomerAuthController;
 use App\Http\Controllers\Api\V1\Auth\PasswordResetController;
 use App\Http\Controllers\Api\V1\Cart\CartController;
@@ -50,6 +51,7 @@ Route::middleware('throttle:120,1')->name('api.v1.')->group(function () {
         ->where('slug', '[a-z0-9\-]+')
         ->name('products.show');
     Route::get('/resolve', ResolvePathController::class)->name('resolve');
+    Route::get('/appearance', AppearanceController::class)->name('appearance');
 });
 
 // Delivery areas and charge estimates (docs/API_CONTRACT.md §3).

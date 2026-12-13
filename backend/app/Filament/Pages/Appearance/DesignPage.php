@@ -1,0 +1,112 @@
+<?php
+
+namespace App\Filament\Pages\Appearance;
+
+use App\Domain\Appearance\Services\AppearanceService;
+use App\Domain\Appearance\Services\ThemeRegistry;
+use App\Domain\Media\Models\Media;
+use App\Filament\Support\MediaOptions;
+use BackedEnum;
+use Filament\Actions\Action;
+use Filament\Forms\Components\ColorPicker;
+use Filament\Forms\Components\Select;
+use Filament\Notifications\Notification;
+use Filament\Schemas\Components\Actions;
+use Filament\Schemas\Components\EmbeddedSchema;
+use Filament\Schemas\Components\Form;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Schema;
+use Filament\Support\Icons\Heroicon;
+
+/** Appearance → Design: colours (with WCAG check), fonts, logo, styles. Saved to the draft. */
+class DesignPage extends AppearancePage
+{
+    protected static ?string $slug = 'appearance/design';
+
+    protected static ?string $title = 'Design';
+
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedSwatch;
+
+    protected static ?int $navigationSort = 3;
+
+    /** @var array<string, mixed>|null */
+    public ?array $data = [];
+
+    public function mount(): void
+    {
+        $this->afterDraftChanged();
+    }
+
+    protected function afterDraftChanged(): void
+    {
+        $this->form->fill($this->service()->draftData()['design']);
+    }
+
+    public function form(Schema $schema): Schema
+    {
+        $draft = $this->service()->draftData();
+        $theme = $draft['theme'];
+        $registry = app(ThemeRegistry::class);
+        $labels = [
+            'primary' => 'Primary (buttons, links, prices)', 'secondary' => 'Secondary', 'accent' => 'Accent (badges)',
+            'background' => 'Page background', 'surface' => 'Cards and panels', 'text' => 'Text', 'muted' => 'Secondary text',
+            'success' => 'Success', 'warning' => 'Warning', 'danger' => 'Error',
+        ];
+        $colors = [];
+        foreach (AppearanceService::COLOR_KEYS as $key) {
+            $colors[] = ColorPicker::make('colors.'.$key)->label($labels[$key])->hex()->required()
+                ->regex('/^#[0-9a-fA-F]{6}$/');
+        }
+        $image = fn (string $name, string $label) => Select::make($name)->label($label)->searchable()->allowHtml()
+            ->options(fn () => MediaOptions::images(null))
+            ->getOptionLabelUsing(fn ($value) => ($m = Media::query()->find($value)) ? MediaOptions::label($m) : null)
+            ->helperText('Upload under Media → Media library first.');
+
+        return $schema->components([
+            Section::make('Colours')
+                ->description('Text and buttons must stay readable. Combinations below the WCAG AA contrast level are flagged when you save.')
+                ->schema($colors)->columns(2),
+            Section::make('Fonts and shape')->schema([
+                Select::make('fonts.heading')->label('Heading font')->options(ThemeRegistry::FONTS)->required(),
+                Select::make('fonts.body')->label('Body font')->options(ThemeRegistry::FONTS)->required(),
+                Select::make('radius')->label('Corners')->options(ThemeRegistry::RADII)->required(),
+                Select::make('button_style')->label('Buttons')->options(ThemeRegistry::BUTTON_STYLES)->required(),
+            ])->columns(2),
+            Section::make('Layout styles')->description('Styles offered by the active theme.')->schema([
+                Select::make('header_style')->label('Header')->options($registry->options($theme, 'header_styles'))->required(),
+                Select::make('menu_style')->label('Main menu')->options($registry->options($theme, 'menu_styles'))->required(),
+                Select::make('product_card_style')->label('Product cards')->options($registry->options($theme, 'product_card_styles'))->required(),
+                Select::make('footer_style')->label('Footer')->options($registry->options($theme, 'footer_styles'))->required(),
+            ])->columns(2),
+            Section::make('Logo and icon')->schema([
+                $image('logo_media_id', 'Logo'),
+                $image('mobile_logo_media_id', 'Mobile logo (optional)'),
+                $image('favicon_media_id', 'Favicon (square, at least 48×48)'),
+            ])->columns(3),
+        ])->statePath('data');
+    }
+
+    public function content(Schema $schema): Schema
+    {
+        return $schema->components([
+            Form::make([EmbeddedSchema::make('form')])
+                ->id('form')
+                ->livewireSubmitHandler('save')
+                ->footer([Actions::make([Action::make('save')->label('Save draft')->submit('save')])]),
+        ]);
+    }
+
+    public function save(): void
+    {
+        $data = $this->form->getState();
+        $issues = $this->guard(fn () => $this->service()->saveDesign($data, $this->actor()), asFieldErrors: true);
+
+        if ($issues !== []) {
+            Notification::make()->warning()->title('Saved, but some colours are hard to read')
+                ->body(implode("\n", $issues))->persistent()->send();
+
+            return;
+        }
+        Notification::make()->success()->title('Design saved to draft')->body('Publish to make it live.')->send();
+    }
+}

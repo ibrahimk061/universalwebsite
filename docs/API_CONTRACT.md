@@ -82,25 +82,29 @@ Lists add pagination:
 
 ## 2. Public catalog and content
 
-### `GET /appearance`
-The store's **published** appearance, fetched once per revalidation by Next.js (cache tag `appearance`). With `?preview=<signed token>` returns the draft (never cached).
+### `GET /appearance` (built, P1-8a)
+The store's **published** appearance (`Cache-Control: public, max-age=60`; Next.js caches it under tag `appearance`). Before anything is published it returns the default theme's defaults with `version: null`. With `?preview=<signed token>` (from Appearance → Preview draft, valid 1 hour) it returns the draft with `Cache-Control: no-store`; a bad or expired token is `403`.
 
 ```json
 {
   "data": {
-    "theme": { "id": "baby", "version": "1.0.0" },
-    "design": { "colors": { "primary": "#E88FA6", "…": "…" }, "fonts": { "heading": "Nunito", "body": "Nunito", "bengali": "Hind Siliguri" },
-                "radius": "lg", "header_style": "centered-logo", "footer_style": "columns", "card_style": "soft" },
-    "store": { "name": "BUBELLE", "logo": {…image}, "favicon": "…", "support_phone": "…", "whatsapp": "…" },
-    "menus": { "primary": { "style": "mega", "items": [ { "label": "Baby", "url": "/baby/", "children": [ … ] } ] },
-               "top_bar": {…}, "header_cta": {…}, "footer_1": {…}, "mobile": {…} },
-    "widgets": { "footer_1": [ { "type": "contact", "title": "…", "settings": {…} } ] },
-    "banners": [ { "kind": "popup", "image": {…}, "link": "…", "frequency": "daily" } ],
-    "tracking": { "gtm": "GTM-XXXX", "ga4": null, "meta_pixel": null, "consent_mode": "granted", "verification": { "google": "…", "meta": "…" } },
-    "custom_css": "…"
+    "preview": false,
+    "version": { "id": 12, "published_at": "…" },
+    "store": { "name": "BUBELLE", "currency": "BDT", "currency_symbol": "৳" },
+    "theme": "baby",
+    "design": { "colors": { "primary": "#B83E70", "secondary": "…", "accent": "…", "background": "…", "surface": "…",
+                            "text": "…", "muted": "…", "success": "…", "warning": "…", "danger": "…" },
+                "fonts": { "heading": "Nunito", "body": "Nunito" }, "radius": "rounded", "button_style": "solid",
+                "header_style": "classic", "menu_style": "mega", "footer_style": "columns", "product_card_style": "soft",
+                "logo": { "url": "…", "alt": "…", "width": 240, "height": 80 }, "mobile_logo": null, "favicon": null },
+    "custom_css": null,
+    "verification": { "google": "…" },
+    "menus": {}, "widgets": {}, "sections": [], "banners": []
   }
 }
 ```
+
+Menus, widgets, sections and banners are filled by P1-8b. Planned menu shape: `"menus": { "primary": { "style": "mega", "items": [ { "label": "Baby", "url": "/baby/", "children": [ … ] } ] } }`. Tracking IDs come from Integrations → Marketing (P1-11).
 
 Menu item URLs are resolved by the API (categories → full category path, products → root slug). Inactive/unpublished targets are dropped. Menus are max 3 levels.
 

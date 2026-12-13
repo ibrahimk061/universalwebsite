@@ -1,0 +1,33 @@
+{
+    "id": "baby",
+    "name": "Baby & Kids",
+    "version": "1.0.0",
+    "description": "Soft, friendly and clean: warm rose and denim blue on a blush background, rounded cards and a gentle sans-serif.",
+    "industries": ["baby", "kids", "mother"],
+    "header_styles": ["classic", "centered-logo"],
+    "menu_styles": ["dropdown", "mega", "drawer"],
+    "product_card_styles": ["soft", "compact"],
+    "footer_styles": ["columns", "minimal"],
+    "fonts": ["Nunito", "Hind Siliguri"],
+    "default_design": {
+        "colors": {
+            "primary": "#B83E70",
+            "secondary": "#3E6F98",
+            "accent": "#F6C453",
+            "background": "#FFF8FA",
+            "surface": "#FFFFFF",
+            "text": "#3D2F45",
+            "muted": "#6B5B73",
+            "success": "#2E7D5B",
+            "warning": "#8A5A00",
+            "danger": "#B3261E"
+        },
+        "fonts": { "heading": "Nunito", "body": "Nunito" },
+        "radius": "rounded",
+        "button_style": "solid",
+        "header_style": "classic",
+        "menu_style": "mega",
+        "footer_style": "columns",
+        "product_card_style": "soft"
+    }
+}
