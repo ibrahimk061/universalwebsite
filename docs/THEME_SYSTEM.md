@@ -1,0 +1,167 @@
+# Theme System and Appearance Admin
+
+**Status:** Proposed (owner requirement 2026-12-13). Requires approval.
+**Why:** the platform is no longer BUBELLE-only. It is a **universal e-commerce platform**
+that can run stores in different industries. The store owner picks a theme, and the
+storefront's colours, fonts, header, menus and homepage sections follow that theme.
+BUBELLE is the first store and uses the **Baby** theme.
+
+**Tenancy (owner decision D-13, 2026-12-13): one codebase, one store per deployment.**
+Each website (BUBELLE, an electronics shop, …) is its own deployment with its own
+database, admin, domain and active theme. Multi-store tenancy in one install stays a non-goal.
+
+---
+
+## 1. Themes
+
+| Theme | Industry | Example defaults (proposal; final look comes from design work) |
+|---|---|---|
+| `baby` | Baby, mother & kids (BUBELLE) | soft pastels, rounded corners, friendly sans font |
+| `electronics` | Electronics | dark/neutral with strong accent, dense product grid, spec-focused cards |
+| `clothing` | Fashion & clothing | large imagery, minimal chrome, size/colour swatches prominent |
+| `books` | Books | serif headings, author/publisher on cards, list views |
+| `gadgets` | Gadgets & accessories | bright accent, deal/countdown sections, comparison-friendly cards |
+| `organic-food` | Organic food & grocery | natural greens, weight/pack size on cards, quick add-to-cart |
+
+### 1.1 What a theme is
+
+A theme is a **code package in the storefront**, not something uploaded through admin
+(uploaded code would be a security risk). Each theme lives in
+`frontend/themes/<theme-id>/` and contains:
+
+```text
+theme.json            manifest (see below)
+tokens.ts             default design tokens (colours, fonts, radius, shadows, spacing)
+preset.json           default homepage sections, menus and widgets for a fresh store
+overrides/            optional theme-specific component variants
+preview.png           thumbnail for the Themes page
+```
+
+`theme.json`:
+
+```json
+{
+  "id": "baby",
+  "name": "Baby & Kids",
+  "version": "1.0.0",
+  "industries": ["baby", "kids", "mother"],
+  "header_styles": ["classic", "centered-logo", "topbar-mega"],
+  "menu_styles": ["dropdown", "mega", "drawer"],
+  "product_card_styles": ["soft", "compact"],
+  "footer_styles": ["columns", "minimal"],
+  "section_variants": { "hero-slider-promo": ["default", "compact"], "category-showcase": ["circles", "tiles"] },
+  "fonts": ["Nunito", "Hind Siliguri"],
+  "default_tokens": "tokens.ts",
+  "preset": "preset.json"
+}
+```
+
+### 1.2 How themes share code
+
+All themes use **one shared component library** (`frontend/components/`) built on design
+tokens (CSS variables + Tailwind). A theme changes:
+
+1. **Tokens** — colours, fonts, radius, shadows (the Design page edits these).
+2. **Variants** — which header, menu, card, footer and section variant is used.
+3. **Preset** — default sections, menus and widgets when the theme is first applied.
+4. **Overrides** — only where a theme genuinely needs a different component.
+
+This keeps six themes maintainable: a bug fix in the shared cart or product page fixes it
+in every theme. Checkout, cart, account and product-page logic are **never** theme-specific;
+only their styling is.
+
+### 1.3 Switching themes
+
+- Switching never deletes products, orders, pages or menus.
+- The owner chooses: **keep my current sections/menus** (only look changes) or **apply the
+  theme's preset** (replaces homepage sections, menu locations' styles and widgets; the old
+  layout is saved as a backup that can be restored).
+- Section types a theme does not support are kept but hidden, with a warning on the Sections page.
+
+---
+
+## 2. Appearance admin (Filament)
+
+Navigation group **Appearance**, matching the owner's reference screenshots:
+
+| Page | Purpose |
+|---|---|
+| **Overview** | Site health (missing logo, empty menus, sections with no content, missing SEO on home), active theme, quick actions, "View site". |
+| **Themes** | Grid of installed themes with preview, industry, active badge; Activate (with keep/apply-preset choice); Preview before activating. |
+| **Design** | Colours (primary, secondary, accent, background, surface, text, success/warning/danger) with contrast check against WCAG AA; fonts (curated list incl. Bengali-capable fonts); logo, mobile logo, favicon; corner radius; button style; header style; footer style; product card style. |
+| **Customise** | Custom CSS (Owner only, size-limited). Analytics/tracking IDs as fields (GA4, GTM, Meta Pixel, Search Console verification). Arbitrary custom JS is **PENDING DECISION (D-14)**. |
+| **Menus** | Menu locations: Top bar, Primary navigation, Header CTA buttons, Footer columns, Mobile menu. Each location: active toggle, menu style (dropdown / mega / drawer, from theme). Items: category (optionally auto-include its children), page, product, blog post, custom link. Drag to reorder, drop on an item to nest, max 3 levels. |
+| **Widgets** | Blocks for footer and sidebar areas: text/rich text, link list, contact info, social links, payment/delivery icons, newsletter, app badges. |
+| **Sections** | Homepage builder: "Add a section" library, layout list with reorder (drag + arrows), enable/disable toggle, edit, duplicate, delete (with confirmation), variant badge (e.g. *compact*), search, "View site", schedule (start/end), device visibility. |
+| **Banners** | Popup and promo banners: image (desktop/mobile), link, schedule, pages to show on, frequency cap (e.g. once per visitor per day), close button. |
+
+### 2.1 Section library (initial)
+
+From the reference screenshot plus the blueprint §5.1:
+
+| Section type | Content source |
+|---|---|
+| Hero banner | image(s), heading, text, CTA |
+| Hero + promo (split) | hero image + 1–2 promo tiles |
+| Hero slider + promo | slides + promo tiles |
+| Full-width banner / Image banner | image, link |
+| Dual promo banners | two images + links |
+| Marquee text | short scrolling messages (respects reduced-motion) |
+| Featured products | manual / category / featured / latest / best-selling, limit |
+| New arrival | latest products, limit |
+| Today's best deal | selected sale products; countdown only if a real sale end time exists |
+| Category showcase | selected categories with images |
+| Category + products | one category with tabs or grid of its products |
+| Offer section | offer cards linking to sale/offer pages |
+| Service cards | icon + title + text (e.g. delivery, returns, support) |
+| Testimonials | **genuine** customer quotes entered by staff; never generated |
+| Newsletter signup | form (rate-limited) |
+| Video / embed | YouTube/Vimeo URL only (allow-listed hosts), lazy-loaded |
+| SEO rich text | sanitised rich text (same allow-list as category content) |
+| Accordion / FAQ | question/answer list; FAQ type also emits FAQPage JSON-LD |
+
+Each type has a **settings schema** (validated in Laravel), one or more **variants** per
+theme, and a fallback that renders nothing if content is empty.
+
+### 2.2 Draft, preview, publish
+
+Appearance changes (Design, Menus, Widgets, Sections, Banners) are saved as **draft**.
+"Preview" opens the storefront with a signed preview token showing the draft. "Publish"
+copies draft → live, records who published, and triggers storefront cache revalidation.
+The last 10 published versions are kept for rollback.
+
+---
+
+## 3. Industry-specific product data
+
+Different industries need different product fields (books: author, publisher, ISBN,
+language; organic food: weight, origin, expiry/best-before; electronics: warranty, specs).
+These use the existing **reusable attributes** (`docs/ERD.md`) grouped into
+**attribute sets** per category, e.g. a "Book" set with Author, Publisher, ISBN, Pages.
+A theme's product card and product page show the attributes the set marks as
+"show on card" / "show in specs". No theme-specific product tables.
+
+Claims shown from these fields (organic, certified, warranty) must come from real
+supplier data, as for BUBELLE (`CLAUDE.md` §6).
+
+---
+
+## 4. Security rules for appearance
+
+- Themes are code reviewed in Git; no theme or plugin upload through admin.
+- All admin text and rich text is sanitised; section settings are validated against their schema.
+- Custom CSS is Owner-only, size-limited and stripped of `@import` from unknown hosts and `expression()`/`url(javascript:…)`.
+- Analytics IDs are validated by format and rendered by our own snippet templates.
+- If arbitrary custom JS is allowed (D-14) it is Owner-only, audit-logged, and the CSP must allow it, which weakens XSS protection for the whole storefront.
+- Video embeds allowed only from allow-listed hosts.
+- Every Appearance change is in the activity log.
+
+---
+
+## 5. Performance rules
+
+- Only the active theme's code and fonts ship to the browser (themes are separate chunks).
+- Fonts self-hosted via `next/font`, max 2 families per theme.
+- Published appearance JSON is cached and served with the page; no extra client round trips.
+- Sections below the fold lazy-load images; the hero image is the LCP priority image.
+- Core Web Vitals targets apply to **every** theme and are tested per theme before release.

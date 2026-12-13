@@ -1,15 +1,20 @@
-# BUBELLE — Entity Relationship Design
+# Universal Store Platform — Entity Relationship Design
 
 **Status:** Proposed (Phase 0).
 **Owner decision 2026-12-13:** the website does not track real stock quantities. Each variant has a manual `stock_status` (`in_stock` / `out_of_stock`) set by staff. Staff check real stock when confirming each order. There are no inventory, warehouse or stock-movement tables.
 
- Columns marked **PENDING D-n** wait for an owner decision
+**Scope (owner decision 2026-12-13):** this is a **universal, theme-based e-commerce platform**.
+One codebase; each store (BUBELLE, an electronics shop, …) is its own deployment with its own
+database, admin and chosen theme. BUBELLE is the first store, on the Baby theme. See `docs/THEME_SYSTEM.md`.
+Each deployment has one database, so no table carries a `store_id`.
+
+Columns marked **PENDING D-n** wait for an owner decision
 (`docs/IMPLEMENTATION_ROADMAP.md` §2). No migrations exist yet.
 
 **Conventions**
 
 - `id` = `BIGINT UNSIGNED` auto-increment PK. Public-facing order references use a separate non-guessable `reference` (e.g. `BB-7K3Q9M`).
-- Money = `BIGINT UNSIGNED` in **paisa** (`*_amount`, `*_price`). Currency fixed to BDT, stored on orders for future-proofing.
+- Money = `BIGINT UNSIGNED` in **paisa** (`*_amount`, `*_price`). Store currency comes from settings (BDT for BUBELLE) and is stored on each order.
 - Timestamps in UTC (`created_at`, `updated_at`). Display in Asia/Dhaka.
 - Soft deletes only on catalog/content tables. **Never** on orders, order items, payments.
 - All FKs explicit. `ON DELETE RESTRICT` unless stated.
@@ -58,12 +63,18 @@ erDiagram
   faqs }o--|| products : "polymorphic"
   faqs }o--|| categories : ""
   activity_log }o--|| users : "causer"
+  appearance_versions ||--o{ menus : ""
+  menus ||--o{ menu_items : ""
+  menu_items ||--o{ menu_items : "parent"
+  appearance_versions ||--o{ sections : ""
+  appearance_versions ||--o{ widgets : ""
+  appearance_versions ||--o{ banners : ""
   idempotency_keys
   settings
 ```
 
 Phase 2 tables (coupons, coupon_usages, product_reviews, wishlists, wishlist_items,
-homepage_sections, blog_posts, navigation_menus/items) are in §5.
+blog_posts, newsletter_subscribers) are in §5. Appearance tables (menus, sections, widgets, banners) are Phase 1, in §2.
 
 ---
 
@@ -71,7 +82,7 @@ homepage_sections, blog_posts, navigation_menus/items) are in §5.
 
 ### Catalog
 
-**categories** — `id`, `parent_id` FK nullable, `name`, `slug`, `depth` TINYINT (1–3), `path` VARCHAR UNIQUE (full URL path, e.g. `baby/clothing/rompers`, rebuilt when a parent is renamed or moved), `intro_html` TEXT nullable (top SEO text, sanitised), `bottom_content_html` MEDIUMTEXT nullable (bottom SEO text, sanitised), `show_price_table` BOOL default false, `image_path`, `sort_order` INT, `show_in_menu` BOOL, `is_active` BOOL, `deleted_at`, timestamps.
+**categories** — `id`, `parent_id` FK nullable, `name`, `slug`, `depth` TINYINT (1–3), `path` VARCHAR UNIQUE (full URL path, e.g. `baby/clothing/rompers`, rebuilt when a parent is renamed or moved), `intro_html` TEXT nullable (top SEO text, sanitised), `bottom_content_html` MEDIUMTEXT nullable (bottom SEO text, sanitised), `show_price_table` BOOL default false, `image_path`, `sort_order` INT, `attribute_set_id` FK nullable, `is_active` BOOL, `deleted_at`, timestamps.
 UNIQUE(`parent_id`, `slug`). **Maximum 3 levels** (owner decision 2026-12-13): category → sub-category → child category. A 4th level is rejected in validation, and so is moving a category if that would push any descendant past level 3. Level-1 slugs are also registered in `slugs`.
 
 **brands** — `id`, `name`, `slug` UNIQUE, `logo_path`, `is_active`, `deleted_at`, timestamps.
@@ -163,7 +174,28 @@ Indexes: (`status`,`placed_at`), (`customer_phone`), (`user_id`).
 
 **activity_log** — from `spatie/laravel-activitylog` (to be confirmed): causer, subject, event, old/new properties.
 
-**settings** — `key` PK, `value` JSON, `updated_by`. Store name, support phone, WhatsApp link, COD limits, etc.
+**settings** — `key` PK, `value` JSON, `updated_by`. Store name, logo, currency, support phone, WhatsApp link, COD limits, etc. (never hard-coded).
+
+**attribute_sets** / **attribute_set_items** — named groups of attributes per industry (e.g. Book: Author, Publisher, ISBN; Food: Weight, Origin, Best-before), with `show_on_card` / `show_in_specs` flags. Categories point to a set; product forms show its attributes.
+
+### Appearance (themes) — Phase 1
+
+Themes themselves are code (`frontend/themes/*`); the database stores only the store's choices.
+
+**appearance_versions** — `id`, `status` ENUM(`draft`,`published`,`archived`), `theme_id` VARCHAR (e.g. `baby`), `design` JSON (colour tokens, fonts, radius, button/header/footer/card styles; validated against the theme manifest), `custom_css` TEXT nullable, `analytics` JSON (GA4/GTM/Pixel IDs), `custom_js` TEXT nullable (**only if D-14 allows**), `published_by` FK users, `published_at`, timestamps. Exactly one `published` and at most one `draft`; last 10 archived kept for rollback.
+
+**menus** — `id`, `appearance_version_id` FK CASCADE, `location` ENUM(`top_bar`,`primary`,`header_cta`,`footer_1`,`footer_2`,`footer_3`,`mobile`), `name`, `style` (from theme: `dropdown`/`mega`/`drawer`…), `is_active`.
+
+**menu_items** — `id`, `menu_id` FK CASCADE, `parent_id` FK nullable (max depth 3), `type` ENUM(`category`,`page`,`product`,`post`,`custom`), `target_id` nullable, `label` nullable (defaults to target name), `url` nullable (custom only; relative or https), `include_children` BOOL (category: auto-add its sub-categories), `open_in_new_tab`, `sort_order`. Target links are resolved at publish/render, so a renamed category keeps working.
+
+**sections** — `id`, `appearance_version_id` FK CASCADE, `page_key` VARCHAR default `home` (other pages later), `type` (e.g. `hero_slider_promo`, `featured_products`, `faq`), `variant` (e.g. `default`, `compact`), `name` (internal), `settings` JSON (validated per type schema), `is_enabled`, `sort_order`, `visible_on` ENUM(`all`,`desktop`,`mobile`), `starts_at`/`ends_at` nullable.
+
+**widgets** — `id`, `appearance_version_id` FK CASCADE, `area` ENUM(`footer_1`…`footer_4`,`sidebar_shop`,`sidebar_blog`), `type` (`rich_text`,`links`,`contact`,`social`,`payment_icons`,`newsletter`,`app_badges`), `title`, `settings` JSON, `sort_order`, `is_enabled`.
+
+**banners** — `id`, `appearance_version_id` FK CASCADE, `kind` ENUM(`popup`,`promo_bar`,`inline`), `image_desktop_path`, `image_mobile_path`, `alt_text`, `link_url`, `show_on` JSON (pages/categories), `frequency` (e.g. once per day), `starts_at`/`ends_at`, `is_enabled`.
+
+Publishing copies the draft rows into a new `published` version in one transaction, so the
+live site never reads half-edited data.
 
 ---
 
@@ -197,6 +229,5 @@ be answered before the catalog migration.
 - **coupon_usages** — coupon_id, order_id, user_id/phone, discount_amount.
 - **product_reviews** — product_id, user_id, order_item_id (verified purchase), rating 1–5, body, status (moderation).
 - **wishlists / wishlist_items**.
-- **homepage_sections** — type, name, is_enabled, sort_order, settings JSON (validated per type), starts_at, ends_at.
-- **navigation_menus / navigation_items**, **blog_posts**, **newsletter_subscribers**.
+- **blog_posts**, **newsletter_subscribers**. (Homepage sections and menus moved to Phase 1 under Appearance.)
 - **suppliers, purchase_orders, goods_receipts** (Phase 3).

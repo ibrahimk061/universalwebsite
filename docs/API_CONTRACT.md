@@ -1,4 +1,4 @@
-# BUBELLE — API Contract (v1)
+# Universal Store Platform — API Contract (v1)
 
 **Status:** Proposed (Phase 0). The machine-readable OpenAPI 3.1 spec will be generated
 from this document at the start of Phase 1 (`backend/openapi.yaml`) and is the source of
@@ -82,8 +82,30 @@ Lists add pagination:
 
 ## 2. Public catalog and content
 
-### `GET /navigation`
-Header menu: the 3-level category tree (only `show_in_menu` + active categories, in `sort_order`), plus fixed links (New Arrivals, Offers, Blog). Each node: `name, url, children[]`. Fully admin-configurable menus are Phase 2.
+### `GET /appearance`
+The store's **published** appearance, fetched once per revalidation by Next.js (cache tag `appearance`). With `?preview=<signed token>` returns the draft (never cached).
+
+```json
+{
+  "data": {
+    "theme": { "id": "baby", "version": "1.0.0" },
+    "design": { "colors": { "primary": "#E88FA6", "…": "…" }, "fonts": { "heading": "Nunito", "body": "Nunito", "bengali": "Hind Siliguri" },
+                "radius": "lg", "header_style": "centered-logo", "footer_style": "columns", "card_style": "soft" },
+    "store": { "name": "BUBELLE", "logo": {…image}, "favicon": "…", "support_phone": "…", "whatsapp": "…" },
+    "menus": { "primary": { "style": "mega", "items": [ { "label": "Baby", "url": "/baby/", "children": [ … ] } ] },
+               "top_bar": {…}, "header_cta": {…}, "footer_1": {…}, "mobile": {…} },
+    "widgets": { "footer_1": [ { "type": "contact", "title": "…", "settings": {…} } ] },
+    "banners": [ { "kind": "popup", "image": {…}, "link": "…", "frequency": "daily" } ],
+    "analytics": { "ga4": "G-XXXX", "gtm": null, "meta_pixel": null },
+    "custom_css": "…"
+  }
+}
+```
+
+Menu item URLs are resolved by the API (categories → full category path, products → root slug). Inactive/unpublished targets are dropped. Menus are max 3 levels.
+
+### `GET /sections?page=home`
+Enabled, in-schedule sections of the published version, in order. Each: `id, type, variant, visible_on, settings` plus resolved `data` (e.g. products for `featured_products`, categories for `category_showcase`). Product data uses the normal card shape. Empty sections are omitted.
 
 ### `GET /categories`
 Tree of active categories, max 3 levels: `id, name, slug, path, url, image, children[]`.
@@ -171,7 +193,7 @@ Max 8 suggestions: `{ type: product|category, label, url }`.
 Resolves any storefront path (root-level product/page/category, or a 2–3 segment category path) to `{ type: product|category|page|redirect, slug, redirect_to?, status? }`.
 Root-level URLs are the owner's choice (2026-12-13), so the storefront calls this for every root path that is not a fixed route. Unknown path → `404`.
 
-### `GET /pages/{slug}`, `GET /homepage` (Phase 2 sections; Phase 1 returns static featured lists), `GET /settings/public` (store name, support phone, WhatsApp link).
+### `GET /pages/{slug}`, `GET /settings/public` (store name, currency, support phone, WhatsApp link). Homepage data comes from `GET /sections?page=home`.
 
 ### `GET /sitemap/{type}` (internal, used by Next.js to build sitemaps)
 
@@ -296,7 +318,8 @@ Allowed only while `status = pending` (proposal; **D-8**).
 
 | Method | Path | Notes |
 |---|---|---|
-| `POST` | Next.js `/api/revalidate` | Called by Laravel queue with shared secret + tags |
+| `POST` | Next.js `/api/revalidate` | Called by Laravel queue with shared secret + tags (`appearance`, `product:{id}`, `category:{id}`, …) |
+| `GET` | Next.js `/api/preview?token=` | Enables draft preview for Appearance (signed, short-lived token) |
 | — | Admin | No public admin API. Filament uses Laravel services directly (blueprint §18). |
 
 ---

@@ -1,7 +1,11 @@
-# BUBELLE — Architecture
+# Universal Store Platform (first store: BUBELLE) — Architecture
 
 **Status:** Proposed (Phase 0). Requires owner approval before Phase 1.
 **Baseline:** `BUBELLE_ECOMMERCE_MASTER_BLUEPRINT.md` §2, `CLAUDE.md` §2.
+
+**Scope (owner decision 2026-12-13):** this is a **universal, theme-based e-commerce platform**.
+One codebase; each store (BUBELLE, an electronics shop, …) is its own deployment with its own
+database, admin and chosen theme. BUBELLE is the first store, on the Baby theme. See `docs/THEME_SYSTEM.md`.
 
 **Owner decision 2026-12-13:** the website does not track real stock quantities. Each variant has a manual `stock_status` (`in_stock` / `out_of_stock`) set by staff. Staff check real stock when confirming each order.
 
@@ -62,7 +66,8 @@ universalwebsite/
 │   └── tests/{Feature,Unit}
 ├── frontend/           Next.js 16
 │   ├── app/            route groups: (store), (account), blog
-│   ├── components/{ui,layout,product,catalog,cart,checkout}
+│   ├── components/{ui,layout,product,catalog,cart,checkout,sections,headers,menus,widgets}
+│   ├── themes/{baby,electronics,clothing,books,gadgets,organic-food}/  theme packages
 │   ├── lib/api/        typed API client (server-only where possible)
 │   └── types/          generated from OpenAPI
 ├── docs/
@@ -87,7 +92,8 @@ Follow Laravel conventions where they fit better (blueprint §20 allows this).
 | `Payments` | payments, transactions; COD now, gateway adapters later | Orders |
 | `Shipping` | zones, rates, areas, shipments, courier adapters | — |
 | `Promotions` | coupons, usages (Phase 2) | Catalog |
-| `Content` | navigation, pages, homepage sections, blog, redirects | Catalog |
+| `Content` | pages, blog, redirects, FAQs | Catalog |
+| `Appearance` | active theme, design tokens, menus + locations, widgets, homepage sections, banners, custom CSS/analytics, draft/publish/versions | Catalog, Content |
 | `Customers` | addresses, wishlist, reviews | Identity, Catalog |
 | `Audit` | activity log | all |
 
@@ -97,6 +103,7 @@ Follow Laravel conventions where they fit better (blueprint §20 allows this).
 2. Order status changes go only through `Orders\OrderStateMachine`.
 3. Money is stored as **integer paisa** (`BIGINT UNSIGNED`, 1 BDT = 100 paisa) and handled with a `Money` value object. No floats. (Blueprint §6.2 allows integer minor units or DECIMAL; integers avoid rounding drift and are simplest across PHP/JS.)
 4. Modules talk via service classes and domain events, not by reaching into each other's tables.
+5. Nothing store-specific is hard-coded. Store name, logo, contact details, currency, policies and theme come from settings, so the same code runs any store.
 
 ---
 
@@ -145,6 +152,14 @@ Same `Idempotency-Key` + same payload returns the original order (no second orde
 
 ---
 
+### 4.3 Appearance (theme) data
+
+Every storefront request needs the store's published appearance (theme id, tokens, header
+style, menus, widgets, homepage sections). Next.js fetches `GET /appearance` once per
+revalidation, caches it under the tag `appearance`, and Laravel revalidates that tag when
+an admin publishes. The active theme's CSS variables are rendered server-side in `<head>`,
+so there is no flash of the wrong theme. Preview uses a signed token and bypasses the cache.
+
 ## 5. Rendering strategy (storefront)
 
 | Page | Rendering | Index? |
@@ -158,7 +173,7 @@ Language routing (`/bn/…` or not) is **PENDING DECISION (D-6)**.
 URL shape (owner decision 2026-12-13): products, pages and top-level categories all live
 at the root (`/cotton-romper/`, `/about-us/`, `/baby/`). Categories form a tree of at most
 **3 levels**, and the category URL is the full path: `/baby/`, `/baby/clothing/`,
-`/baby/clothing/rompers/`. The header menu shows the same 3-level tree. A product's URL
+`/baby/clothing/rompers/`. Menus are built in Appearance → Menus (max 3 levels; a category item can auto-include its sub-categories). A product's URL
 stays at the root whatever category it is in, so moving a product between categories never
 changes its URL. One `slugs` table holds every root-level slug so no two can
 clash, and system paths (`shop`, `blog`, `cart`, `checkout`, `account`, `search`, `api`,
@@ -252,7 +267,10 @@ roles are just bundles of permissions and can be split later without code change
 | Orders: view, confirm, status updates | ✔ | ✔ | ✔ | — |
 | Orders: cancel after confirm, refunds | ✔ | ✔ | — | — |
 | Customers | ✔ | ✔ | ✔ | — |
-| Content, SEO, navigation, redirects | ✔ | ✔ | — | ✔ |
+| Content, SEO, redirects | ✔ | ✔ | — | ✔ |
+| Appearance: menus, widgets, sections, banners | ✔ | ✔ | — | ✔ |
+| Appearance: switch theme, Design, publish | ✔ | ✔ | — | — |
+| Appearance: custom CSS / analytics / custom JS | ✔ | — | — | — |
 | Delivery zones & rates | ✔ | ✔ | — | — |
 | Reports | ✔ | ✔ | — | — |
 | Settings, payment secrets | ✔ | — | — | — |
@@ -307,3 +325,6 @@ refund, settings and permission changes; confirmation dialogs on destructive/fin
 | ADR-7 | Storefront talks to Laravel server-to-server; browser never holds API secrets | Proposed |
 | ADR-8 | OpenAPI spec is the contract; TS types generated from it | Proposed |
 | ADR-9 | MySQL database search at launch; external search only after measurement | Accepted (blueprint §13) |
+| ADR-10 | One codebase, one store per deployment (no multi-tenancy) | Accepted (owner D-13, 2026-12-13) |
+| ADR-11 | Themes are code packages on one shared, token-based component library; admin only picks/configures them | Proposed (`THEME_SYSTEM.md`) |
+| ADR-12 | Appearance changes use draft → preview → publish with version history | Proposed |
