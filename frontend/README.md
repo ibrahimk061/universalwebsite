@@ -15,6 +15,7 @@ See the root `README.md` for setup and `.env.example` for configuration.
   checks) used by `app/api/cart/*` and `app/api/orders/*`; `lib/cart-client.ts` is the browser side.
   Pages: `components/cart` (add to cart, badge, `/cart/`), `components/checkout` (`/checkout/`, COD only),
   `components/order` (`/order/{reference}/?t=…`, status and customer cancel while Pending). All noindex.
+- Search (P1-9d): `components/search/SearchBox` (header combobox, suggestions from `/api/search/suggest/`, recent searches in localStorage), `app/search` + `components/search/SearchResults` (results from `/api/search/`), `lib/search.ts` URL state.
 - `app/api/preview`, `app/api/revalidate`: Appearance preview and publish hooks (docs/THEME_SYSTEM.md §2.2).
 
 Local run against a local API: set `IMAGE_OPTIMIZATION=false` (the optimiser refuses localhost images).

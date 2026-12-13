@@ -74,7 +74,7 @@ Lists add pagination:
 | Endpoint group | Limit |
 |---|---|
 | Public catalog GET | 120/min per IP |
-| Search | 30/min per IP |
+| Search | 30/min per IP (`/search`), 90/min per IP (`/search/suggest`) |
 | Cart writes | 60/min per cart |
 | `POST /orders` | 5/min per IP and per phone |
 | Auth (login, register, password reset, OTP) | 5/min per identifier (phone/email, normalised) + 20/min per IP. The IP limit is looser because many BD mobile users share carrier IPs. |
@@ -215,10 +215,12 @@ Product card shape:
 
 `rating` is `null` until genuine reviews exist (Phase 2). As implemented: inactive variants are omitted; each variant also has `label` ("0–3M / Pink"); `max_qty` is the Business settings "max quantity per item" (default 5); `vat` is `{ rate: "15", included_in_price: false }`: prices are VAT-exclusive and VAT is added at checkout (D-12); `specifications` lists descriptive attributes `[{name, value}]`; `seo.description` falls back to `short_description`; `related` is `[]` until related products are built. Draft/archived products → 404. `bundle_items` (bundles only): `[{ product_name, variant_label, quantity }]`, contents for display.
 
-### `GET /search?q=romper&page=1`
+### `GET /search?q=romper&page=1` (built, P1-9d)
 Same card shape. `q` min 2 chars. Matches name, SKU, brand, category.
-### `GET /search/suggest?q=rom`
-Max 8 suggestions: `{ type: product|category, label, url }`.
+
+As implemented: `q` 2–100 characters; up to 5 words are used and **every word must match** the product name (contains), an active variant SKU (prefix), the active brand name (contains) or a visible category name (contains, sub-categories included). Case-insensitive; `%` and `_` are literal. Params: `sort` = `relevance` (default: exact name, then name starts with, then contains; newest breaks ties) | `newest` | `price_asc` | `price_desc`; `in_stock=1`; `page` (max 100); `per_page` (max 48). `meta.query` echoes the trimmed query. Only published products with an active variant. Rate limit 30/min per IP.
+### `GET /search/suggest?q=rom` (built, P1-9d)
+Max 8 suggestions: `{ type: product|category, label, url }`. Up to 3 matching categories first, then products in relevance order. Rate limit 90/min per IP (called while typing, debounced).
 
 ### `GET /resolve?path=/premium-cotton-baby-romper/`
 Resolves any storefront path (root-level product/page/category, or a 2–3 segment category path):
@@ -414,7 +416,7 @@ Rules: phones are stored as E.164 (`+8801XXXXXXXXX`); customer passwords need 8+
 |---|---|---|
 | `POST` | Next.js `/api/revalidate` | Called by Laravel queue with shared secret + tags (`appearance`, `product:{id}`, `category:{id}`, …) |
 | `GET` | Next.js `/api/preview?token=` | Enables draft preview for Appearance (signed, short-lived token) |
-| BFF | Next.js `/api/cart/`, `/api/cart/items/`, `/api/cart/items/{id}/`, `/api/cart/quote/`, `/api/orders/`, `/api/orders/{reference}/`, `/api/orders/{reference}/cancel/` (built, P1-9c) | The browser only talks to the storefront. These routes forward to the Laravel endpoints above, keep the cart token in an httpOnly `cart` cookie (sent as `X-Cart-Token`, never returned to the browser), add `X-Storefront-Secret` + `X-Client-IP`, whitelist request fields, and reject writes whose `Origin` is not the store or whose body is not JSON (403/415). |
+| BFF | Next.js `/api/cart/`, `/api/cart/items/`, `/api/cart/items/{id}/`, `/api/cart/quote/`, `/api/orders/`, `/api/orders/{reference}/`, `/api/orders/{reference}/cancel/` (built, P1-9c), `/api/search/`, `/api/search/suggest/` (built, P1-9d; GET, no cart token, shopper IP forwarded) | The browser only talks to the storefront. These routes forward to the Laravel endpoints above, keep the cart token in an httpOnly `cart` cookie (sent as `X-Cart-Token`, never returned to the browser), add `X-Storefront-Secret` + `X-Client-IP`, whitelist request fields, and reject writes whose `Origin` is not the store or whose body is not JSON (403/415). |
 | — | Admin | No public admin API. Filament uses Laravel services directly (blueprint §18). |
 
 ---

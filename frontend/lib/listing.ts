@@ -9,7 +9,6 @@ export const SORTS = {
   newest: "Newest",
   price_asc: "Price: low to high",
   price_desc: "Price: high to low",
-  best_selling: "Best selling",
 } as const;
 export type Sort = keyof typeof SORTS;
 

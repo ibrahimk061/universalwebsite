@@ -27,12 +27,12 @@ function clientIp(request: Request): string | null {
 export async function shopFetch(
   request: Request,
   path: string,
-  init: { method?: string; body?: unknown; headers?: Record<string, string> } = {},
+  init: { method?: string; body?: unknown; headers?: Record<string, string>; withCart?: boolean } = {},
 ): Promise<ShopResult> {
   const env = readServerEnv();
   const jar = await cookies();
   const headers = new Headers({ Accept: "application/json", ...init.headers });
-  const cartToken = jar.get(CART_COOKIE)?.value;
+  const cartToken = init.withCart === false ? undefined : jar.get(CART_COOKIE)?.value;
   if (cartToken && /^[A-Za-z0-9]{20,100}$/.test(cartToken)) headers.set("X-Cart-Token", cartToken);
   if (env.storefrontSecret !== null) {
     headers.set("X-Storefront-Secret", env.storefrontSecret);

@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\V1\Cart\CartController;
 use App\Http\Controllers\Api\V1\Catalog\CategoryController;
 use App\Http\Controllers\Api\V1\Catalog\ProductController;
 use App\Http\Controllers\Api\V1\Catalog\ResolvePathController;
+use App\Http\Controllers\Api\V1\Catalog\SearchController;
 use App\Http\Controllers\Api\V1\Catalog\SitemapController;
 use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\MeController;
@@ -55,6 +56,12 @@ Route::middleware('throttle:120,1')->name('api.v1.')->group(function () {
     Route::get('/sitemap', SitemapController::class)->name('sitemap');
     Route::get('/appearance', [AppearanceController::class, 'show'])->name('appearance');
     Route::get('/sections', [AppearanceController::class, 'sections'])->name('sections');
+});
+
+// Product search (docs/API_CONTRACT.md §2). Suggestions fire while typing, so they get a looser limit.
+Route::prefix('search')->name('api.v1.search.')->group(function () {
+    Route::get('/', [SearchController::class, 'index'])->middleware('throttle:30,1')->name('index');
+    Route::get('/suggest', [SearchController::class, 'suggest'])->middleware('throttle:90,1')->name('suggest');
 });
 
 // Delivery areas and charge estimates (docs/API_CONTRACT.md §3).
