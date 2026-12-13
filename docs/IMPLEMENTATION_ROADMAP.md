@@ -1,0 +1,130 @@
+# BUBELLE — Implementation Roadmap
+
+**Status:** Proposed (Phase 0). Development starts only after the owner approves this
+roadmap and answers the blocking decisions in §2.
+
+Related: `docs/PROJECT_AUDIT.md`, `docs/ARCHITECTURE.md`, `docs/ERD.md`, `docs/API_CONTRACT.md`.
+
+---
+
+## 1. How every feature is built
+
+Per `CLAUDE.md` §3 and §12, each backlog item follows the same loop:
+
+1. **Understand** — restate the business rule and acceptance criteria; ask the owner if it touches money, stock, refunds, delivery or legal policy.
+2. **Plan** — affected tables, endpoints, admin screens, security and SEO impact.
+3. **Implement** — small PR, thin controllers, domain services, policies, Form Requests.
+4. **Test** — feature tests for success, validation, unauthorised access and edge cases (stock, duplicates, concurrency); frontend tests for interactive flows.
+5. **Production check** — CI green (lint, types, tests, build), `code-review` and `qa-security-review` skills run on the diff, docs updated.
+6. **Done** only when all of the above pass. Results are reported with exact commands run.
+
+---
+
+## 2. Owner decisions
+
+**Blocking** = must be answered before the listed item starts. Claude will not assume any of these.
+
+| # | Question | Options | Recommendation | Blocks |
+|---|---|---|---|---|
+| **D-1** | When is stock deducted for a COD order? | (a) Deduct at placement; restore on cancel/refusal. (b) Reserve at placement, deduct at Confirmed, release on cancel or after N hours unconfirmed. (c) Deduct only at Confirmed. | (b) — prevents overselling and keeps stock honest while staff confirm by phone. | P1-6 Checkout |
+| **D-2** | How does bundle / gift-set stock work? | (a) Bundle has its own stock (packed in advance). (b) Bundle stock = min of component stock; sale deducts each component. | Depends on how gift sets are packed in the warehouse. | P1-3 Catalog (bundle part) |
+| **D-3** | Product URL shape, given categories also live at root? | (a) Root-level for both (`/baby/`, `/cotton-romper/`) with one shared slug table + reserved words. (b) Prefix products: `/p/cotton-romper/` or `/product/cotton-romper/`. | (a) if short URLs matter for marketing; (b) is simpler. Either is SEO-safe if applied from day one. | P1-3 Catalog migrations |
+| **D-4** | What COD fraud controls do we need? | Any combination: phone OTP before order; staff call-confirmation (Pending → Confirmed); max open COD orders per phone; block phones with N refusals; advance payment above a value. | Start with staff call-confirmation + per-phone open-order limit + manual block list. Add OTP when an SMS provider is chosen. | P1-6 Checkout |
+| **D-5** | Where does address data come from, and how do delivery zones map? | (a) Our own BD division/district/upazila dataset, zones map to districts. (b) The first courier's area list (Pathao/Steadfast/RedX…). | Pick the first courier now; if their area API is usable, use (b) so Phase 2 integration needs no data migration. | P1-5 Shipping |
+| **D-6** | How is Bengali supported? | (a) Full Bengali locale `/bn/...` with `hreflang` and translated fields. (b) English site, Bengali text only where written (e.g. Bengali product notes), no separate URLs. (c) Bengali-first. | (b) for Phase 1, but design fields so (a) can be added. Needs owner confirmation because (a) changes every catalog table. | P1-3 Catalog migrations |
+| **D-7** | Coupon rules? | One coupon per order vs. stacking; works on sale items or not; per-customer limit (by account or phone); global limit; min order; free-delivery coupons. | One coupon per order, not on sale items unless coupon says so, per-phone limit. | P2 Coupons |
+| **D-8** | Who can cancel an order, and when? | Proposed state machine in `ARCHITECTURE.md` §6. | Customer: only while Pending. Staff: until Shipped; after Confirmed needs Manager. | P1-7 Order admin |
+| **D-9** | Return and refund policy? | Return window, which items are returnable (hygiene items?), refund method for COD, who pays return delivery, restock vs. write-off. | Owner to supply policy text. | P1-7 (returns), policy pages |
+| **D-10** | Phase 1 admin roles? | Blueprint's 8 roles, or 4: Owner, Manager, Order & Support, Content Editor (`ARCHITECTURE.md` §8). | 4 roles on granular permissions. | P1-2 Auth & roles |
+| **D-11** | Hosting, media storage, SMS/email provider? | VPS vs. managed; local disk vs. S3-compatible + CDN; SMS provider. | Decide before P1-9 (staging). | P1-9 |
+| **D-12** | Are prices VAT-inclusive? Any tax shown? | Confirm with accountant. | — | P1-6 (totals display) |
+
+Non-blocking preferences (sensible defaults will be proposed in the related PR): guest cart expiry (30 days), max quantity per line (10), low-stock default threshold (5), order reference format.
+
+---
+
+## 3. Phases
+
+| Phase | Goal | Exit criteria |
+|---|---|---|
+| **0 Discovery** | Docs in this folder approved; D-1…D-6, D-8, D-10 answered | Owner approves PR |
+| **1 Core commerce MVP** | A customer can find a product, add variants to cart, place a COD order; staff can manage catalog, stock and orders | Release checklist §5 passes on staging |
+| **2 Professional storefront** | Homepage builder, coupons, accounts, wishlist, reviews, blog, payment gateway, courier, redirects, notifications | Per-feature acceptance + regression suite |
+| **3 Operations** | Suppliers, purchase orders, reports, CRM, abandoned cart, automation | |
+| **4 Expansion** | Multiple warehouses, wholesale, loyalty, mobile API | Only if business needs it |
+
+---
+
+## 4. Phase 1 backlog
+
+Order is the dependency order. Each item is one or a few PRs.
+
+### P1-1 Repository scaffolding & CI
+- **Do:** `backend/` Laravel 13 + Filament 5, `frontend/` Next.js 16 TypeScript strict + Tailwind, `.gitignore`, `.env.example` for both, Docker Compose (MySQL 8, Redis, Mailpit), GitHub Actions (PHP lint/Pint, PHPStan/Larastan, Pest/PHPUnit; ESLint, `tsc --noEmit`, Vitest, `next build`), README setup steps.
+- **Acceptance:** fresh clone → `docker compose up` + documented commands run both apps; CI green on an empty test; no secrets committed.
+- **Depends on:** approval of this roadmap.
+
+### P1-2 Auth, roles, admin shell, audit log
+- **Do:** staff login on admin host with 2FA, roles per D-10, permission seeder, activity log, customer auth (Sanctum) endpoints.
+- **Acceptance:** each role can reach only its screens (tested per role); 2FA enforced for Owner/Manager; login rate-limited; activity log records role changes.
+- **Depends on:** P1-1, D-10.
+
+### P1-3 Catalog
+- **Do:** categories (tree), brands, attributes + values, products (simple/variable/bundle), variants with generator, images with alt text, SEO fields, slug + redirect on change, Filament resources (form tabs per blueprint §10.3), public catalog endpoints.
+- **Acceptance:** unique SKU and combination enforced; generator warns above 50 combinations and never overwrites existing SKU/stock; simple product has one variant; public API hides cost price and draft products; slug change creates 301.
+- **Depends on:** P1-2, **D-2, D-3, D-6**.
+
+### P1-4 Inventory ledger
+- **Do:** warehouse (one), inventory levels, `StockService` (adjust, receive, reserve, release, deduct, restore) writing `stock_movements`, Filament stock adjustment with reason, low-stock list, opening stock import.
+- **Acceptance:** every change creates exactly one movement with actor and reason; concurrent deductions never go negative (parallel test); adjustments require permission; ledger cannot be edited or deleted.
+- **Depends on:** P1-3.
+
+### P1-5 Shipping zones & rates
+- **Do:** zones, areas (source per D-5), rates editable in admin, `/shipping/areas`, `/shipping/estimate`.
+- **Acceptance:** no rate hard-coded; inactive zone not offered; free-delivery threshold works when set.
+- **Depends on:** P1-1, **D-5**.
+
+### P1-6 Cart & COD checkout
+- **Do:** guest + user cart, merge on login, quote calculation, `POST /orders` with idempotency, stock locking, snapshots, COD payment record, fraud controls per D-4, order confirmation SMS/email queued.
+- **Acceptance:** client-sent prices ignored (tamper test); duplicate submit creates one order; two buyers racing for the last item → one succeeds, one gets `409 stock_unavailable`; price change → `409 price_changed`; snapshot unchanged after product edit; stock effect matches D-1.
+- **Depends on:** P1-3, P1-4, P1-5, **D-1, D-4, D-12**.
+
+### P1-7 Order admin workflow
+- **Do:** order list/detail in Filament, state machine (D-8) with history, staff notes vs. customer notes, cancel with stock restore, mark COD collected, shipment + tracking number, printable invoice/packing slip.
+- **Acceptance:** illegal transitions rejected; every transition logged with actor; cancel restores stock exactly once; permissions enforced per role.
+- **Depends on:** P1-6, **D-8**, D-9 for returns.
+
+### P1-8 Storefront
+- **Do:** design tokens + UI kit, layout/nav, home (static featured lists), category/shop with filters + pagination, product page with variant selector, search, cart drawer + page, checkout, order confirmation/tracking, policy pages, 404. Metadata, canonical, JSON-LD (Product, BreadcrumbList, Organization, WebSite), sitemap, robots.
+- **Acceptance:** works at 360 px width; keyboard-only checkout possible; no client-side price logic; cart/checkout/search `noindex`; filter URLs canonicalised; Lighthouse mobile run recorded on staging; structured data matches visible content.
+- **Depends on:** P1-3 APIs (can start UI kit after P1-1), P1-6 for checkout.
+
+### P1-9 Staging & release readiness
+- **Do:** staging environment, backups + restore test, error monitoring, uptime check, queue worker + scheduler, HTTPS/HSTS/CORS, release checklist from blueprint §22.
+- **Acceptance:** `release-readiness` checklist all pass or explicitly accepted by owner; restore test done; no critical/high findings open.
+- **Depends on:** P1-1…P1-8, **D-11**.
+
+---
+
+## 5. Test strategy
+
+| Layer | Tool (proposed) | Must cover |
+|---|---|---|
+| Backend unit | Pest | Money, price calculation, state machine, stock service |
+| Backend feature | Pest + MySQL in CI | every endpoint: success, 422, 401/403, idempotency, stock race, price tamper |
+| Concurrency | Parallel process test | last-item race, double submit |
+| Admin | Pest + Filament testing helpers | role access per resource, destructive confirmations |
+| Frontend unit/component | Vitest + Testing Library | variant selector, cart quantity, checkout form validation |
+| E2E | Playwright | browse → cart → COD order on mobile viewport; keyboard path |
+| SEO | Playwright + validator | title/description/canonical/JSON-LD on key templates |
+| Accessibility | axe in Playwright | no serious violations on key pages |
+
+---
+
+## 6. Top 5 next tasks (await approval)
+
+1. Owner answers **D-1, D-2, D-3, D-6, D-10** (schema-blocking).
+2. **P1-1** scaffolding & CI.
+3. **P1-2** auth, roles, admin shell.
+4. **P1-3** catalog.
+5. **P1-4** inventory ledger.

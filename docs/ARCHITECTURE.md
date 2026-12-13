@@ -1,0 +1,279 @@
+# BUBELLE — Architecture
+
+**Status:** Proposed (Phase 0). Requires owner approval before Phase 1.
+**Baseline:** `BUBELLE_ECOMMERCE_MASTER_BLUEPRINT.md` §2, `CLAUDE.md` §2.
+
+Items marked **PENDING DECISION (D-n)** depend on an owner answer listed in
+`docs/IMPLEMENTATION_ROADMAP.md` §2.
+
+---
+
+## 1. System context
+
+```mermaid
+flowchart LR
+  Customer((Customer<br/>mobile/desktop)) -->|HTTPS| CDN[CDN / Nginx]
+  Staff((Staff)) -->|HTTPS + 2FA| AdminHost[admin.bubelle.com]
+  CDN --> Next[Next.js storefront<br/>SSR / ISR]
+  Next -->|REST /api/v1<br/>server-side fetch| API[Laravel API]
+  Customer -.->|cart, checkout XHR<br/>via Next route handlers| Next
+  AdminHost --> Filament[Filament admin<br/>same Laravel app]
+  API --- Domain[(Laravel domain modules)]
+  Filament --- Domain
+  Domain --> MySQL[(MySQL)]
+  Domain --> Redis[(Redis<br/>cache, queue, rate limit)]
+  Domain --> Storage[(Object storage<br/>product media)]
+  Storage --> CDN
+  Domain -->|queued jobs| SMS[SMS / Email provider]
+  Domain -->|Phase 2| Courier[Courier API]
+  Gateway[Payment gateway<br/>Phase 2] -->|signed webhook| API
+```
+
+**Deployables**
+
+| Unit | Tech | Host (proposed) | Notes |
+|---|---|---|---|
+| Storefront | Next.js 16 (App Router), React, TypeScript strict, Tailwind | `bubelle.com` | Node runtime; no business rules trusted here |
+| API + Admin | Laravel 13 + Filament 5, PHP 8.3+ | `api.bubelle.com`, `admin.bubelle.com` | One Laravel codebase, two entry hosts |
+| Worker | Same Laravel codebase, `queue:work` + scheduler | private | Notifications, image processing, cache warmup |
+| Data | MySQL 8, Redis | private network only | No public ports |
+
+Exact versions to be pinned at scaffold time (audit M-1). Hosting provider is
+**PENDING DECISION (D-11)**.
+
+---
+
+## 2. Repository layout (monorepo)
+
+```text
+universalwebsite/
+├── backend/            Laravel 13 + Filament 5
+│   ├── app/
+│   │   ├── Domain/     one folder per module (see §3)
+│   │   ├── Http/Controllers/Api/V1/
+│   │   ├── Http/Requests/
+│   │   ├── Http/Resources/
+│   │   ├── Filament/
+│   │   └── Policies/
+│   ├── database/{migrations,factories,seeders}
+│   ├── routes/api.php
+│   └── tests/{Feature,Unit}
+├── frontend/           Next.js 16
+│   ├── app/            route groups: (store), (account), blog
+│   ├── components/{ui,layout,product,catalog,cart,checkout}
+│   ├── lib/api/        typed API client (server-only where possible)
+│   └── types/          generated from OpenAPI
+├── docs/
+├── docker-compose.yml  MySQL, Redis, Mailpit for local dev
+└── .github/workflows/  backend + frontend CI
+```
+
+The blueprint's `Actions/ DTOs/ Services/` folders map to `app/Domain/<Module>/{Actions,Data,Enums,Models,Services}`.
+Follow Laravel conventions where they fit better (blueprint §20 allows this).
+
+---
+
+## 3. Backend modules (modular monolith)
+
+| Module | Owns | Depends on |
+|---|---|---|
+| `Identity` | users, staff, roles/permissions, auth, 2FA | — |
+| `Catalog` | categories, brands, attributes, products, variants, media, SEO meta | Identity |
+| `Inventory` | warehouses, inventory levels, stock movements ledger | Catalog |
+| `Cart` | carts, cart items, price/stock validation | Catalog, Inventory, Promotions |
+| `Checkout` | quote calculation, order placement, idempotency | Cart, Inventory, Shipping, Promotions, Orders |
+| `Orders` | orders, items, address snapshot, status history, cancellations | Inventory, Payments |
+| `Payments` | payments, transactions; COD now, gateway adapters later | Orders |
+| `Shipping` | zones, rates, areas, shipments, courier adapters | — |
+| `Promotions` | coupons, usages (Phase 2) | Catalog |
+| `Content` | navigation, pages, homepage sections, blog, redirects | Catalog |
+| `Customers` | addresses, wishlist, reviews | Identity, Catalog |
+| `Audit` | activity log | all |
+
+**Rules**
+
+1. Stock changes go only through `Inventory\StockService` (writes ledger + level in one transaction). Filament must call it; no direct `update(['stock' => …])`.
+2. Order status changes go only through `Orders\OrderStateMachine`.
+3. Money is stored as **integer paisa** (`BIGINT UNSIGNED`, 1 BDT = 100 paisa) and handled with a `Money` value object. No floats. (Blueprint §6.2 allows integer minor units or DECIMAL; integers avoid rounding drift and are simplest across PHP/JS.)
+4. Modules talk via service classes and domain events, not by reaching into each other's tables.
+
+---
+
+## 4. Request and data flows
+
+### 4.1 Public catalog page (SEO)
+
+```mermaid
+sequenceDiagram
+  participant B as Browser
+  participant N as Next.js (server)
+  participant L as Laravel API
+  participant R as Redis
+  B->>N: GET /baby/clothing/
+  N->>L: GET /api/v1/categories/baby-clothing (ISR, revalidate tag)
+  L->>R: cache lookup
+  R-->>L: hit / miss → MySQL
+  L-->>N: JSON (products, filters, seo)
+  N-->>B: HTML with metadata, canonical, JSON-LD
+```
+
+On product/price/stock/content change, Laravel fires a queued job that calls a
+Next.js revalidation endpoint (shared secret) with cache tags.
+
+### 4.2 Checkout (COD)
+
+```mermaid
+sequenceDiagram
+  participant B as Browser
+  participant N as Next.js route handler
+  participant L as Laravel
+  participant DB as MySQL
+  B->>N: POST checkout (Idempotency-Key)
+  N->>L: POST /api/v1/orders (cart token, address, method, key)
+  L->>DB: BEGIN
+  L->>DB: SELECT inventory … FOR UPDATE (each variant)
+  L->>L: recompute prices, discount, delivery, total
+  L->>DB: INSERT order, items (snapshots), address snapshot, payment(COD, pending)
+  L->>DB: stock movement per PENDING DECISION D-1
+  L->>DB: COMMIT
+  L-->>N: 201 {reference, totals}
+  L-)Queue: OrderPlaced → SMS/email
+  N-->>B: redirect /order/{reference}
+```
+
+Same `Idempotency-Key` + same payload returns the original order (no second order).
+
+---
+
+## 5. Rendering strategy (storefront)
+
+| Page | Rendering | Index? |
+|---|---|---|
+| Home, category, product, blog, static pages | Server Components + ISR with tag revalidation | Yes |
+| Shop listing with filters | SSR; canonical to unfiltered page except curated landings | Base page only |
+| Search | SSR | `noindex` |
+| Cart, checkout, account, order confirmation | Dynamic, no public cache | `noindex` |
+
+Language routing (`/bn/…` or not) is **PENDING DECISION (D-6)**.
+Product URL shape (`/{slug}` vs `/p/{slug}`) is **PENDING DECISION (D-3)**.
+If root-level slugs are chosen, a single `slugs` routing table resolves any root path
+to product, category or page, and reserves system paths (see `docs/ERD.md` §3).
+
+---
+
+## 6. Order lifecycle (proposal for approval, D-8)
+
+Three separate status fields on `orders`: `status`, `payment_status`, `fulfilment_status`.
+
+```mermaid
+stateDiagram-v2
+  [*] --> pending: order placed
+  pending --> confirmed: staff confirms (call/OTP)
+  pending --> cancelled: customer or staff
+  pending --> on_hold
+  on_hold --> confirmed
+  on_hold --> cancelled
+  confirmed --> processing
+  processing --> packed
+  packed --> shipped: tracking no. recorded
+  shipped --> delivered
+  shipped --> returned: refused / returned to sender
+  confirmed --> cancelled: needs order.cancel_after_confirm
+  processing --> cancelled: needs order.cancel_after_confirm
+  delivered --> returned: return accepted (policy D-9)
+  returned --> refunded: if money was collected
+  pending --> failed: payment failed (gateway, Phase 2)
+```
+
+- Every transition writes `order_status_histories` (from, to, actor, note, timestamp).
+- Stock effect of each transition depends on **D-1** (deduction timing) and **D-9**
+  (restock vs. write-off on return). The state machine will call `StockService` with the
+  configured behaviour; no rule is hard-coded until the owner decides.
+
+`payment_status`: `unpaid → paid → partially_refunded / refunded`; `failed`.
+For COD, `paid` is set when the courier/staff records cash collected.
+
+`fulfilment_status`: `unfulfilled → packed → shipped → delivered / returned`.
+
+---
+
+## 7. Inventory model
+
+- One `warehouses` row at launch; schema supports more (Phase 4).
+- `inventory` holds `on_hand` and `reserved` per variant per warehouse; `available = on_hand − reserved`.
+- `stock_movements` is append-only: `delta`, `type` (opening, received, sale, cancel_restore, return_restock, damage, adjustment, reservation, release), `reason`, `actor`, polymorphic `reference` (order, adjustment).
+- Overselling prevented by `SELECT … FOR UPDATE` on inventory rows inside the order transaction and a `CHECK (on_hand >= 0)` guard (MySQL 8.0.16+ enforces CHECK). Backorders are off unless the owner enables them per product.
+- Bundle stock behaviour is **PENDING DECISION (D-2)**.
+
+---
+
+## 8. Admin roles and permissions
+
+Permissions are granular (`spatie/laravel-permission`, to be confirmed at scaffold), so
+roles are just bundles of permissions and can be split later without code changes.
+
+**Recommended Phase 1 roles (D-10):**
+
+| Permission group | Owner | Manager | Order & Support | Content Editor |
+|---|---|---|---|---|
+| Catalog (products, categories, attributes, media) | ✔ | ✔ | view | view |
+| Prices & cost price | ✔ | ✔ (no cost) | — | — |
+| Inventory adjustments | ✔ | ✔ | — | — |
+| Orders: view, confirm, status updates | ✔ | ✔ | ✔ | — |
+| Orders: cancel after confirm, refunds | ✔ | ✔ | — | — |
+| Customers | ✔ | ✔ | ✔ | — |
+| Content, SEO, navigation, redirects | ✔ | ✔ | — | ✔ |
+| Delivery zones & rates | ✔ | ✔ | — | — |
+| Reports | ✔ | ✔ | — | — |
+| Settings, payment secrets | ✔ | — | — | — |
+| Staff & roles | ✔ | — | — | — |
+
+The blueprint's eight roles (Store Manager, Catalog Manager, Inventory Manager, Report
+Viewer, etc.) can be added later by regrouping the same permissions.
+
+Admin security: 2FA required for Owner and Manager; activity log on price, stock, order,
+refund, settings and permission changes; confirmation dialogs on destructive/financial actions.
+
+---
+
+## 9. Security architecture
+
+| Concern | Approach |
+|---|---|
+| Customer auth | Laravel Sanctum. Storefront calls Laravel from Next.js server; tokens kept in httpOnly cookies set by Next.js, never in localStorage. |
+| Guest cart | Random 32-byte token in httpOnly cookie, hashed in DB. |
+| Staff auth | Filament session auth on `admin.` host, 2FA, separate guard from customers. |
+| Authorization | Policies on every model; Filament resources use the same policies. |
+| Input | Form Requests; API Resources for output; `$fillable` whitelists. |
+| Rate limits | login, register, OTP, password reset, coupon apply, order create, search. |
+| Idempotency | `Idempotency-Key` header on `POST /orders` and payment initiate; stored with request hash and response for 24 h. |
+| Webhooks | Signature verification, amount/currency/reference check, unique provider transaction id. |
+| Secrets | `.env` only; `.env.example` lists keys without values; CI secret scanning. |
+| Uploads | MIME + extension + size allow-list; stored outside web root / object storage; re-encoded images. |
+| Headers | HTTPS, HSTS, CSP on storefront, secure cookies, CORS allow-list. |
+
+---
+
+## 10. Caching and performance
+
+- Public catalog/content API responses cached in Redis with tags; invalidated by model events.
+- Next.js ISR with tag revalidation; never cache cart/checkout/account.
+- Images: responsive sizes (WebP/AVIF) generated on upload by a queued job; served via CDN.
+- DB indexes from real query patterns (`docs/ERD.md` §4).
+- Measure Core Web Vitals with real-user monitoring after launch.
+
+---
+
+## 11. Architecture decisions (ADR summary)
+
+| # | Decision | Status |
+|---|---|---|
+| ADR-1 | Modular monolith (Laravel) + separate Next.js storefront; no microservices | Accepted (CLAUDE.md) |
+| ADR-2 | Monorepo with `backend/` and `frontend/` | Proposed |
+| ADR-3 | Money as integer paisa (BIGINT) with Money value object | Proposed |
+| ADR-4 | Separate order / payment / fulfilment statuses with a state machine | Accepted (CLAUDE.md), transitions proposed |
+| ADR-5 | Append-only stock movement ledger; all stock changes via one service | Accepted (CLAUDE.md) |
+| ADR-6 | Granular permissions, 4 Phase 1 roles | Proposed (D-10) |
+| ADR-7 | Storefront talks to Laravel server-to-server; browser never holds API secrets | Proposed |
+| ADR-8 | OpenAPI spec is the contract; TS types generated from it | Proposed |
+| ADR-9 | MySQL database search at launch; external search only after measurement | Accepted (blueprint §13) |

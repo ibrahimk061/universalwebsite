@@ -1,0 +1,296 @@
+# BUBELLE — API Contract (v1)
+
+**Status:** Proposed (Phase 0). The machine-readable OpenAPI 3.1 spec will be generated
+from this document at the start of Phase 1 (`backend/openapi.yaml`) and is the source of
+frontend TypeScript types. Fields marked **PENDING D-n** depend on an owner decision.
+
+Base URL: `https://api.bubelle.com/api/v1` · JSON only · UTF-8.
+
+---
+
+## 1. Conventions
+
+### 1.1 Money
+All amounts are **integers in paisa** with an accompanying formatted string:
+
+```json
+{ "amount": 125000, "currency": "BDT", "formatted": "৳1,250" }
+```
+
+### 1.2 Success envelope
+
+```json
+{ "data": { }, "meta": { } }
+```
+
+Lists add pagination:
+
+```json
+{
+  "data": [ ],
+  "meta": { "current_page": 1, "per_page": 24, "total": 132, "last_page": 6 },
+  "links": { "next": "…?page=2", "prev": null }
+}
+```
+
+### 1.3 Error format
+
+```json
+{
+  "error": {
+    "code": "validation_failed",
+    "message": "The given data was invalid.",
+    "fields": { "phone": ["Enter a valid Bangladeshi mobile number."] }
+  }
+}
+```
+
+| HTTP | `code` | When |
+|---|---|---|
+| 400 | `bad_request` | malformed JSON |
+| 401 | `unauthenticated` | missing/expired token |
+| 403 | `forbidden` | policy denied |
+| 404 | `not_found` | unknown slug/reference |
+| 409 | `idempotency_conflict` | same key, different payload |
+| 409 | `stock_unavailable` | stock changed during checkout (includes `items` detail) |
+| 409 | `price_changed` | cart price differs from current price (includes new quote) |
+| 422 | `validation_failed` | Form Request failure |
+| 429 | `rate_limited` | throttled (`Retry-After` header) |
+| 500 | `server_error` | no stack trace, has `request_id` |
+
+### 1.4 Headers
+
+| Header | Use |
+|---|---|
+| `Authorization: Bearer <token>` | customer endpoints (Sanctum). Sent by Next.js server, not the browser. |
+| `X-Cart-Token` | guest cart token |
+| `Idempotency-Key` | required on `POST /orders`, `POST /payments/*/initiate` (UUID v4) |
+| `Accept-Language: en` / `bn` | **PENDING D-6** |
+| `X-Request-Id` | echoed in responses and logs |
+
+### 1.5 Rate limits (initial)
+
+| Endpoint group | Limit |
+|---|---|
+| Public catalog GET | 120/min per IP |
+| Search | 30/min per IP |
+| Cart writes | 60/min per cart |
+| `POST /orders` | 5/min per IP and per phone |
+| Auth (login, register, password reset, OTP) | 5/min per IP + per identifier |
+
+---
+
+## 2. Public catalog and content
+
+### `GET /navigation`
+Menu tree for header/footer.
+
+### `GET /categories`
+Tree of active categories: `id, name, slug, image, children[]`.
+
+### `GET /categories/{slug}`
+Category, breadcrumb, SEO, available filters for this category, and first page of products.
+Query: same as `GET /products`.
+
+### `GET /products`
+| Param | Example | Notes |
+|---|---|---|
+| `category` | `baby-clothing` | slug |
+| `brand` | `brand-a,brand-b` | |
+| `attr[size]` | `0-3m,3-6m` | attribute slug → value slugs |
+| `price_min`, `price_max` | `50000` | paisa |
+| `in_stock` | `1` | |
+| `sort` | `newest`, `price_asc`, `price_desc`, `best_selling` | |
+| `page`, `per_page` | `1`, `24` | `per_page` max 48 |
+
+Product card shape:
+
+```json
+{
+  "id": 41,
+  "slug": "premium-cotton-baby-romper",
+  "name": "Premium Cotton Baby Romper",
+  "type": "variable",
+  "image": { "url": "…", "alt": "…", "width": 800, "height": 800 },
+  "price": { "min": {…money}, "max": {…money}, "regular_min": {…money}, "on_sale": true },
+  "availability": "in_stock",
+  "brand": { "name": "…", "slug": "…" }
+}
+```
+
+`availability`: `in_stock` | `low_stock` | `out_of_stock` | `backorder`. Exact stock counts are not exposed publicly.
+
+### `GET /products/{slug}`
+
+```json
+{
+  "data": {
+    "id": 41, "slug": "…", "name": "…", "type": "variable",
+    "short_description": "…", "description_html": "…(sanitised)",
+    "key_features": ["…"], "care_instructions": "…", "age_guidance": "…",
+    "brand": {…}, "breadcrumb": [{ "name": "Baby", "url": "/baby/" }, …],
+    "images": [ {…} ],
+    "attributes": [
+      { "slug": "size", "name": "Size", "display": "select", "is_variation": true,
+        "values": [ { "slug": "0-3m", "label": "0–3M" } ] }
+    ],
+    "variants": [
+      { "id": 301, "sku": "BB-RMP-001-PK03",
+        "options": { "size": "0-3m", "colour": "pink" },
+        "price": {…money}, "regular_price": {…money},
+        "availability": "in_stock", "max_qty": 5, "image_id": 12 }
+    ],
+    "bundle_items": null,
+    "related": [ …product cards ],
+    "seo": { "title": "…", "description": "…", "canonical": "…", "robots": "index,follow", "og_image": "…" },
+    "rating": null
+  }
+}
+```
+
+`rating` is `null` until genuine reviews exist (Phase 2). `bundle_items` shape **PENDING D-2**.
+
+### `GET /search?q=romper&page=1`
+Same card shape. `q` min 2 chars. Matches name, SKU, brand, category.
+### `GET /search/suggest?q=rom`
+Max 8 suggestions: `{ type: product|category, label, url }`.
+
+### `GET /resolve?path=/premium-cotton-baby-romper/`
+Resolves a root-level path to `{ type: product|category|page|redirect, slug, redirect_to?, status? }`.
+**Only needed if D-3 = root-level product slugs.**
+
+### `GET /pages/{slug}`, `GET /homepage` (Phase 2 sections; Phase 1 returns static featured lists), `GET /settings/public` (store name, support phone, WhatsApp link).
+
+### `GET /sitemap/{type}` (internal, used by Next.js to build sitemaps)
+
+---
+
+## 3. Shipping
+
+### `GET /shipping/areas`
+Division → district → area list for the address form. **Data source PENDING D-5.**
+
+### `POST /shipping/estimate`
+Request: `{ "area_id": 812, "cart_token": "…" }` → `{ zone, options: [{ rate_id, name, amount, min_days, max_days }] }`.
+
+---
+
+## 4. Cart
+
+Guest carts are identified by `X-Cart-Token`; created on first add. On login the guest cart merges into the user cart (quantities summed, capped at stock and per-item max).
+
+| Method | Path | Body |
+|---|---|---|
+| `POST` | `/cart` | — → creates cart, returns token |
+| `GET` | `/cart` | — |
+| `POST` | `/cart/items` | `{ variant_id, quantity }` |
+| `PATCH` | `/cart/items/{id}` | `{ quantity }` |
+| `DELETE` | `/cart/items/{id}` | — |
+| `POST` | `/cart/coupon` | `{ code }` (Phase 2, **rules PENDING D-7**) |
+| `DELETE` | `/cart/coupon` | — |
+| `POST` | `/cart/validate` | `{ area_id?, shipping_rate_id? }` → full quote |
+
+Cart response:
+
+```json
+{
+  "data": {
+    "token": "…",
+    "items": [
+      { "id": 9, "variant_id": 301, "product_name": "…", "variant_label": "0–3M / Pink",
+        "sku": "…", "image": {…}, "quantity": 2, "unit_price": {…money},
+        "line_total": {…money}, "availability": "in_stock", "max_qty": 5,
+        "notices": ["price_changed"] }
+    ],
+    "coupon": null,
+    "totals": { "subtotal": {…}, "discount": {…}, "shipping": null, "total": {…} },
+    "valid_for_checkout": true
+  }
+}
+```
+
+All totals are recalculated by the server on every response; the client never sends prices.
+
+---
+
+## 5. Checkout and orders
+
+### `POST /orders`
+Headers: `Idempotency-Key` (required), `X-Cart-Token` or `Authorization`.
+
+```json
+{
+  "customer": { "name": "…", "phone": "01XXXXXXXXX", "email": null },
+  "address": { "area_id": 812, "division": "Dhaka", "district": "Dhaka", "area": "Mirpur",
+               "address_line": "…", "landmark": "…" },
+  "shipping_rate_id": 2,
+  "payment_method": "cod",
+  "customer_note": "…",
+  "expected_total": 152000,
+  "otp_token": null
+}
+```
+
+- `expected_total` is what the customer saw. If the server total differs, return `409 price_changed` with a new quote instead of placing the order. It is **not** used for pricing.
+- `otp_token`: **PENDING D-4** (only if phone OTP is chosen).
+- Server: validates, locks stock, recomputes totals, creates order + snapshots, applies stock effect per **D-1**, empties cart, queues notifications — all in one transaction.
+
+`201 Created`:
+
+```json
+{ "data": { "reference": "BB-7K3Q9M", "status": "pending", "payment_status": "unpaid",
+  "totals": {…}, "items": [ … ], "tracking_url": "/order/BB-7K3Q9M?t=…" } }
+```
+
+Replaying the same key + payload returns the same `201` body. Same key + different payload → `409 idempotency_conflict`.
+
+### `GET /orders/{reference}?t={access_token}`
+Guest order lookup. Requires the signed access token issued at placement (prevents reference enumeration / IDOR). Returns status timeline, items, totals, masked phone and address.
+
+### `POST /orders/{reference}/cancel` (customer)
+Allowed only while `status = pending` (proposal; **D-8**).
+
+---
+
+## 6. Payments (Phase 2)
+
+| Method | Path | Notes |
+|---|---|---|
+| `POST` | `/payments/{provider}/initiate` | `{ order_reference }` + `Idempotency-Key` → `{ redirect_url }` |
+| `POST` | `/payments/{provider}/callback` | Provider webhook. Signature verified, amount/currency/reference checked, unique `provider_txn_id`; replay returns 200 without side effects. |
+| `GET` | `/payments/{provider}/return` | Browser return. **Never** marks an order paid; shows status from DB. |
+
+---
+
+## 7. Customer auth and account
+
+| Method | Path | Notes |
+|---|---|---|
+| `POST` | `/auth/register` | name, phone, email?, password |
+| `POST` | `/auth/login` | phone or email + password → token |
+| `POST` | `/auth/logout` | |
+| `POST` | `/auth/password/forgot`, `/auth/password/reset` | |
+| `POST` | `/auth/otp/send`, `/auth/otp/verify` | **PENDING D-4** |
+| `GET` | `/me` | profile |
+| `PATCH` | `/me` | name, email |
+| `GET` | `/me/orders`, `/me/orders/{reference}` | only own orders (policy-tested) |
+| `GET/POST` | `/me/addresses` | |
+| `PUT/DELETE` | `/me/addresses/{id}` | own addresses only |
+| `GET/POST/DELETE` | `/me/wishlist` | Phase 2 |
+
+---
+
+## 8. Internal
+
+| Method | Path | Notes |
+|---|---|---|
+| `POST` | Next.js `/api/revalidate` | Called by Laravel queue with shared secret + tags |
+| — | Admin | No public admin API. Filament uses Laravel services directly (blueprint §18). |
+
+---
+
+## 9. Contract tests
+
+Every endpoint gets Laravel feature tests for: success shape, validation error shape,
+unauthenticated/forbidden, and (where relevant) idempotent replay, stock conflict and
+price-change conflict. The OpenAPI spec is validated in CI against responses.
