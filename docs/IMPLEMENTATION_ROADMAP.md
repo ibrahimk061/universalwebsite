@@ -92,6 +92,7 @@ Delivered in parts: **P1-3a** slugs, redirects, categories (admin + public API),
 - **Do:** `stock_status` on variants, quick in/out-of-stock toggle and bulk action in Filament, out-of-stock filter in admin, activity-log entry on every change. No quantities, warehouses or ledger (owner decision 2026-12-13).
 - **Acceptance:** only permitted roles can change status (tested per role); every change logged with actor and old/new value; out-of-stock variant hidden from add-to-cart and rejected by the API; bulk action reports partial failures.
 - **Depends on:** P1-3.
+- **Built:** `StockStatusService` (single + bulk, max 500, per-variant result), Filament **Catalog → Stock status** page (Owner, Manager, Order & Support), "Has out-of-stock variants" filter on Products. The API shows `availability: out_of_stock`; refusing such variants at add-to-cart/checkout is enforced in P1-6.
 
 ### P1-5 Shipping zones & rates
 - **Do:** zones, areas (source per D-5), rates editable in admin, `/shipping/areas`, `/shipping/estimate`.
