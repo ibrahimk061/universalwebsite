@@ -32,6 +32,7 @@ use Illuminate\Support\Facades\DB;
  * @property bool $show_price_table
  * @property string|null $image_path
  * @property string|null $image_alt
+ * @property int|null $attribute_set_id
  * @property int $sort_order
  * @property bool $is_active
  */
@@ -71,6 +72,11 @@ class Category extends Model
     public function parent(): BelongsTo
     {
         return $this->belongsTo(self::class, 'parent_id');
+    }
+
+    public function attributeSet(): BelongsTo
+    {
+        return $this->belongsTo(AttributeSet::class);
     }
 
     public function children(): HasMany

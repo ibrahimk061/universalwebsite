@@ -85,7 +85,7 @@ blog_posts, newsletter_subscribers) are in §5. Appearance tables (menus, sectio
 **categories** — `id`, `parent_id` FK nullable, `name`, `slug`, `depth` TINYINT (1–3), `path` VARCHAR UNIQUE (full URL path, e.g. `baby/clothing/rompers`, rebuilt when a parent is renamed or moved), `intro_html` TEXT nullable (top SEO text, sanitised), `bottom_content_html` MEDIUMTEXT nullable (bottom SEO text, sanitised), `show_price_table` BOOL default false, `image_path`, `image_alt`, `sort_order` INT, `attribute_set_id` FK nullable (added with attribute sets in P1-3b), `is_active` BOOL, timestamps. No soft delete: a category can be deleted only when it has no sub-categories (and, later, no products); its root slug is freed and redirects pointing to it are removed so old URLs 404 instead of redirecting to a 404.
 UNIQUE(`parent_id`, `slug`). **Maximum 3 levels** (owner decision 2026-12-13): category → sub-category → child category. A 4th level is rejected in validation, and so is moving a category if that would push any descendant past level 3. Level-1 slugs are also registered in `slugs`.
 
-**brands** — `id`, `name`, `slug` UNIQUE, `logo_path`, `is_active`, `deleted_at`, timestamps.
+**brands** — `id`, `name`, `slug` UNIQUE (filter links, not a root URL), `logo_path`, `is_active`, `sort_order`, timestamps.
 
 **products** — `id`, `type` ENUM(`simple`,`variable`,`bundle`), `name`, `slug` UNIQUE, `product_code` UNIQUE, `brand_id` FK nullable, `primary_category_id` FK (for breadcrumb/canonical), `short_description`, `intro_html` TEXT nullable (top SEO text, sanitised), `description` (sanitised HTML, the main product description), `bottom_content_html` MEDIUMTEXT nullable (bottom SEO text, sanitised), `key_features` JSON, `care_instructions`, `age_guidance`, `status` ENUM(`draft`,`active`,`scheduled`,`archived`), `publish_at` nullable, `is_featured`, `tax_class` nullable (PENDING D-12), `weight_grams`, `length_mm`,`width_mm`,`height_mm`, `min_price` / `max_price` BIGINT (denormalised from active variants for listing/sort), `deleted_at`, timestamps.
 
@@ -98,7 +98,7 @@ UNIQUE(`parent_id`, `slug`). **Maximum 3 levels** (owner decision 2026-12-13): c
 
 **attributes** — `id`, `name`, `slug` UNIQUE, `display_type` ENUM(`select`,`swatch`,`text`,`number`), `is_variation` BOOL, `is_filterable` BOOL, `sort_order`, timestamps.
 
-**attribute_values** — `id`, `attribute_id` FK CASCADE, `value`, `slug`, `label`, `swatch_hex` nullable, `sort_order`; UNIQUE(`attribute_id`,`slug`).
+**attribute_values** — `id`, `attribute_id` FK CASCADE, `label`, `slug`, `swatch_hex` nullable (`#RRGGBB`), `sort_order`, timestamps; UNIQUE(`attribute_id`,`slug`). Variant links will use FK RESTRICT so a value in use cannot be deleted.
 
 **product_attributes** — `product_id`, `attribute_id`, `is_variation` BOOL, `sort_order`; PK(`product_id`,`attribute_id`). Says which attributes a product uses and which of them generate variants.
 
@@ -176,7 +176,7 @@ Indexes: (`status`,`placed_at`), (`customer_phone`), (`user_id`).
 
 **settings** — `key` PK, `value` JSON, `updated_by`. Store name, logo, currency, support phone, WhatsApp link, COD limits, etc. (never hard-coded).
 
-**attribute_sets** / **attribute_set_items** — named groups of attributes per industry (e.g. Book: Author, Publisher, ISBN; Food: Weight, Origin, Best-before), with `show_on_card` / `show_in_specs` flags. Categories point to a set; product forms show its attributes.
+**attribute_sets** (`id`, `name`, `slug` UNIQUE) / **attribute_set_items** (`attribute_set_id` FK CASCADE, `attribute_id` FK CASCADE, `show_on_card`, `show_in_specs`, `sort_order`; UNIQUE(set, attribute)) — named groups of attributes per kind of product (e.g. Book: Author, Publisher, ISBN; Food: Weight, Origin, Best-before). `categories.attribute_set_id` FK NULL ON DELETE; product forms show the set's attributes.
 
 ### Appearance (themes) — Phase 1
 

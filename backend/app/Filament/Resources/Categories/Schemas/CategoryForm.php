@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Categories\Schemas;
 
+use App\Domain\Catalog\Models\AttributeSet;
 use App\Domain\Catalog\Models\Category;
 use App\Domain\Content\Models\SeoMetadata;
 use App\Domain\Routing\Services\SlugRegistry;
@@ -57,6 +58,11 @@ class CategoryForm
                         ->searchable()
                         ->placeholder('None (top level)')
                         ->helperText('Up to 3 levels: category → sub-category → child category.'),
+                    Select::make('attribute_set_id')->label('Attribute set')
+                        ->disabled($structureLocked)
+                        ->options(fn () => AttributeSet::query()->orderBy('name')->pluck('name', 'id')->all())
+                        ->placeholder('None')
+                        ->helperText('Which attributes products in this category use (size, colour, author …).'),
                     TextInput::make('sort_order')->numeric()->integer()->default(0)->disabled($structureLocked),
                     Toggle::make('is_active')->label('Visible on the store')->default(true)->disabled($structureLocked),
                     FileUpload::make('image_path')->label('Image')

@@ -3,6 +3,7 @@
 namespace App\Domain\Catalog\Services;
 
 use App\Domain\Catalog\Exceptions\CategoryRuleViolation;
+use App\Domain\Catalog\Models\AttributeSet;
 use App\Domain\Catalog\Models\Category;
 use App\Domain\Routing\Exceptions\SlugUnavailable;
 use App\Domain\Routing\Services\RedirectManager;
@@ -18,7 +19,7 @@ final class CategoryService
     /** Columns an editor may set directly. depth/path are derived. */
     private const EDITABLE = [
         'name', 'slug', 'parent_id', 'intro_html', 'bottom_content_html',
-        'show_price_table', 'image_path', 'image_alt', 'sort_order', 'is_active',
+        'show_price_table', 'image_path', 'image_alt', 'attribute_set_id', 'sort_order', 'is_active',
     ];
 
     private const PATH_MAX = 191;
@@ -126,6 +127,14 @@ final class CategoryService
         if (array_key_exists('parent_id', $values)) {
             $values['parent_id'] = $values['parent_id'] === null || $values['parent_id'] === ''
                 ? null : (int) $values['parent_id'];
+        }
+
+        if (array_key_exists('attribute_set_id', $values)) {
+            $setId = $values['attribute_set_id'];
+            $values['attribute_set_id'] = $setId === null || $setId === '' ? null : (int) $setId;
+            if ($values['attribute_set_id'] !== null && ! AttributeSet::query()->whereKey($values['attribute_set_id'])->exists()) {
+                throw new CategoryRuleViolation('The selected attribute set does not exist.', 'attribute_set_id');
+            }
         }
 
         return $values;
