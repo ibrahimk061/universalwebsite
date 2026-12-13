@@ -2,10 +2,13 @@
 
 namespace App\Providers;
 
+use App\Domain\Catalog\Models\Category;
 use App\Policies\ActivityPolicy;
+use App\Policies\CategoryPolicy;
 use App\Support\Phone\BangladeshPhone;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
@@ -23,6 +26,10 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Gate::policy(Activity::class, ActivityPolicy::class);
+        Gate::policy(Category::class, CategoryPolicy::class);
+
+        // Short, stable type names in polymorphic columns (slugs, faqs, seo_metadata).
+        Relation::morphMap(['category' => Category::class]);
 
         // Staff (and later customer) passwords. In production, also reject
         // passwords found in known data breaches.

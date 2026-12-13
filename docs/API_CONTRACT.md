@@ -108,7 +108,7 @@ Menu item URLs are resolved by the API (categories → full category path, produ
 Enabled, in-schedule sections of the published version, in order. Each: `id, type, variant, visible_on, settings` plus resolved `data` (e.g. products for `featured_products`, categories for `category_showcase`). Product data uses the normal card shape. Empty sections are omitted.
 
 ### `GET /categories`
-Tree of active categories, max 3 levels: `id, name, slug, path, url, image, children[]`.
+Tree of visible categories, max 3 levels: `id, name, slug, path, url, image ({url, alt} or null), children[]`. A category is visible only if it and all its ancestors are active. Cached; cleared on any category change.
 
 ### `GET /categories/{path}`
 `path` is the full category path, e.g. `baby/clothing/rompers`. Returns category, breadcrumb (every level), SEO, available filters for this category, first page of products, and the SEO content blocks:
@@ -121,6 +121,8 @@ Tree of active categories, max 3 levels: `id, name, slug, path, url, image, chil
   "faqs": [ { "question": "…", "answer_html": "<p>…</p>" } ]
 }
 ```
+
+Also returned: `id, name, slug, path, url, depth, image, breadcrumb [{name,url}], seo {title, description, canonical, robots, og_title, og_description}` (title falls back to the name, robots to `index,follow`, canonical = `STOREFRONT_URL` + url). Until products exist (P1-3b) `products` and `filters` are `[]` and an enabled price table is `[]`.
 
 `price_table` is `null` unless `show_price_table` is on; it lists active products in the category (max 50) from live data. All HTML is already sanitised by the API. Empty slots are `null` / `[]`.
 Query: same as `GET /products`.
@@ -190,7 +192,11 @@ Same card shape. `q` min 2 chars. Matches name, SKU, brand, category.
 Max 8 suggestions: `{ type: product|category, label, url }`.
 
 ### `GET /resolve?path=/premium-cotton-baby-romper/`
-Resolves any storefront path (root-level product/page/category, or a 2–3 segment category path) to `{ type: product|category|page|redirect, slug, redirect_to?, status? }`.
+Resolves any storefront path (root-level product/page/category, or a 2–3 segment category path):
+- category: `{ "data": { "type": "category", "path": "baby/clothing", "id": 7 } }`
+- redirect: `{ "data": { "type": "redirect", "redirect_to": "/baby-care/clothing/", "status": 301 } }` (hit counter incremented)
+- product / page: added with those modules (`{ type, slug }`).
+Paths are matched without leading/trailing slashes and lower-cased. More than 3 segments → `404`.
 Root-level URLs are the owner's choice (2026-12-13), so the storefront calls this for every root path that is not a fixed route. Unknown path → `404`.
 
 ### `GET /pages/{slug}`, `GET /settings/public` (store name, currency, support phone, WhatsApp link). Homepage data comes from `GET /sections?page=home`.
