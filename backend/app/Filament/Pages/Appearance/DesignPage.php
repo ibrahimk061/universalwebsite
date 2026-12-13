@@ -16,6 +16,7 @@ use Filament\Schemas\Components\EmbeddedSchema;
 use Filament\Schemas\Components\Form;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
+use Filament\Support\Exceptions\Halt;
 use Filament\Support\Icons\Heroicon;
 
 /** Appearance → Design: colours (with WCAG check), fonts, logo, styles. Saved to the draft. */
@@ -99,7 +100,11 @@ class DesignPage extends AppearancePage
     public function save(): void
     {
         $data = $this->form->getState();
-        $issues = $this->guard(fn () => $this->service()->saveDesign($data, $this->actor()), asFieldErrors: true);
+        try {
+            $issues = $this->guard(fn () => $this->service()->saveDesign($data, $this->actor()), asFieldErrors: true);
+        } catch (Halt) {
+            return;
+        }
 
         if ($issues !== []) {
             Notification::make()->warning()->title('Saved, but some colours are hard to read')

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1\Appearance;
 
 use App\Domain\Appearance\Services\AppearanceService;
+use App\Domain\Appearance\Support\Menus;
 use App\Domain\Media\Models\Media;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
@@ -57,8 +58,8 @@ class AppearanceController extends Controller
             ],
             'custom_css' => $data['customise']['custom_css'],
             'verification' => (object) $data['customise']['verification'],
-            'menus' => (object) $data['menus'],
-            'widgets' => (object) $data['widgets'],
+            'menus' => (object) Menus::resolve($data['menus']),
+            'widgets' => (object) array_filter($data['widgets'], fn ($widgets) => $widgets !== []),
             'sections' => $data['sections'],
             'banners' => $data['banners'],
         ]])->header('Cache-Control', $preview ? 'no-store, private' : 'public, max-age=60');
