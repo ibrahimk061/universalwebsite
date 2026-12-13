@@ -84,6 +84,16 @@ class Order extends Model
         return $this->hasMany(OrderStatusHistory::class)->orderBy('id');
     }
 
+    public function shipments(): HasMany
+    {
+        return $this->hasMany(Shipment::class)->orderBy('id');
+    }
+
+    public function latestShipment(): HasOne
+    {
+        return $this->hasOne(Shipment::class)->latestOfMany();
+    }
+
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);

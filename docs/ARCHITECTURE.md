@@ -205,7 +205,7 @@ Rules:
 
 ---
 
-## 6. Order lifecycle (proposal for approval, D-8)
+## 6. Order lifecycle (D-8 decided 2026-12-13; built in P1-7)
 
 Three separate status fields on `orders`: `status`, `payment_status`, `fulfilment_status`.
 
@@ -229,6 +229,9 @@ stateDiagram-v2
   pending --> failed: payment failed (gateway, Phase 2)
 ```
 
+- **Cancelling (D-8):** the customer can cancel online only while `pending`. Order & Support staff can cancel `pending` / `on_hold` orders. From `confirmed` until (not including) `shipped`, only holders of `orders.cancel_after_confirm` (Manager, Owner). Shipped orders cannot be cancelled; they are delivered or returned. A reason is required.
+- Built transitions (`OrderWorkflow`): pending → confirmed / on_hold / cancelled; on_hold → confirmed / cancelled; confirmed → processing / on_hold / cancelled; processing → packed / cancelled; packed → shipped (courier + tracking number required) / cancelled; shipped → delivered / returned. `delivered → returned` and `returned → refunded` wait for the return policy (D-9).
+- Packed/shipped/delivered/returned also set `fulfilment_status`. "Cash collected" sets `payment_status = paid` for the full total, only once shipped or delivered; partial collection waits for D-9.
 - Every transition writes `order_status_histories` (from, to, actor, note, timestamp).
 - Transitions have no automatic stock effect (stock is a manual status). If staff find an
   item sold out while confirming, they cancel or edit the order and set the variant to

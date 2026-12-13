@@ -171,7 +171,7 @@ Delivery follows the owner's FlowTech store (D-5, 2026-12-13). Amounts are paisa
 
 **shipping_method_class_costs** — `id`, `shipping_method_id` FK cascade, `shipping_class_id` FK cascade, `cost`. UNIQUE(method, class).
 
-**shipments** — `id`, `order_id` FK, `courier` nullable, `tracking_number`, `status`, `shipped_at`, `delivered_at`, `cod_collected_amount` nullable, timestamps.
+**shipments** (built in P1-7) — `id`, `order_id` FK CASCADE, `courier` (`steadfast`,`pathao`,`carrybee`,`custom`), `tracking_number`, `status` (`shipped`,`delivered`,`returned`), `cod_collected_amount` nullable (paisa), `created_by` FK users, `shipped_at`, `delivered_at`, timestamps. Courier API bookings (D-5) will add consignment fields.
 
 ### Tax and business settings
 

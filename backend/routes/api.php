@@ -73,6 +73,8 @@ Route::prefix('orders')->name('api.v1.orders.')->group(function () {
     Route::post('/', [OrderController::class, 'store'])->middleware('throttle:orders')->name('store');
     Route::middleware('throttle:30,1')->group(function () {
         Route::get('/{reference}', [OrderController::class, 'show'])->where('reference', '[A-Za-z0-9\-]{3,20}')->name('show');
+        Route::post('/{reference}/cancel', [OrderController::class, 'cancel'])
+            ->where('reference', '[A-Za-z0-9\-]{3,20}')->name('cancel');
         Route::post('/{reference}/tracking/purchase-sent', [OrderController::class, 'purchaseSent'])
             ->where('reference', '[A-Za-z0-9\-]{3,20}')->name('tracking.purchase-sent');
     });

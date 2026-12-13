@@ -3,11 +3,13 @@
 namespace App\Http\Controllers\Api\V1\Orders;
 
 use App\Domain\Cart\Services\CartService;
+use App\Domain\Orders\Exceptions\OrderRuleViolation;
 use App\Domain\Orders\Models\Order;
 use App\Domain\Orders\Models\OrderItem;
 use App\Domain\Orders\Models\OrderStatusHistory;
 use App\Domain\Orders\Services\IdempotencyGuard;
 use App\Domain\Orders\Services\OrderPlacementService;
+use App\Domain\Orders\Services\OrderWorkflow;
 use App\Http\Controllers\Api\V1\Cart\CartController;
 use App\Http\Controllers\Concerns\ResolvesOptionalCustomer;
 use App\Http\Controllers\Controller;
@@ -32,6 +34,7 @@ class OrderController extends Controller
         private readonly CartService $carts,
         private readonly OrderPlacementService $placement,
         private readonly IdempotencyGuard $idempotency,
+        private readonly OrderWorkflow $workflow,
     ) {}
 
     public function store(PlaceOrderRequest $request): JsonResponse
@@ -76,6 +79,20 @@ class OrderController extends Controller
         return response()->json(['data' => ['purchase_sent' => true]]);
     }
 
+    /** Customer cancel (D-8): only while the order is pending. */
+    public function cancel(Request $request, string $reference): JsonResponse
+    {
+        $data = $request->validate(['reason' => ['nullable', 'string', 'max:200']]);
+        $order = $this->authorisedOrder($request, $reference);
+        try {
+            $this->workflow->cancelByCustomer($order, $data['reason'] ?? null);
+        } catch (OrderRuleViolation $e) {
+            throw new ApiProblem(409, 'cannot_cancel', $e->getMessage());
+        }
+
+        return response()->json(['data' => $this->payload($order->fresh() ?? $order, full: false)]);
+    }
+
     private function authorisedOrder(Request $request, string $reference): Order
     {
         $order = Order::query()->where('reference', strtoupper($reference))->first();
@@ -108,6 +125,7 @@ class OrderController extends Controller
             'fulfilment_status' => $order->fulfilment_status->value,
             'payment_method' => $order->payment_method,
             'placed_at' => $order->placed_at->toIso8601String(),
+            'can_cancel' => $order->status->value === 'pending',
             'tracking' => ['purchase_sent' => $order->purchase_tracked_at !== null, 'event_id' => $order->reference],
             'customer' => [
                 'name' => $order->customer_name,

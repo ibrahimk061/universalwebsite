@@ -334,8 +334,8 @@ Guest order lookup (30/min). Needs the access token from placement, or a custome
 
 `POST /orders/{reference}/tracking/purchase-sent?t=…` marks the browser `purchase` event as sent (idempotent), so the confirmation page never fires it twice (`docs/TRACKING.md` §3).
 
-### `POST /orders/{reference}/cancel` (customer)
-Allowed only while `status = pending` (proposal; **D-8**).
+### `POST /orders/{reference}/cancel?t={access_token}` (customer, built)
+Same access rules as the lookup (token, or the owning customer's Bearer token; otherwise `404`). Body: `{ "reason": "…" }` (optional, ≤200). Allowed only while `status = pending` (D-8); otherwise `409 cannot_cancel`. Returns the order payload (`status: cancelled`). The lookup payload has `can_cancel`.
 
 ---
 
