@@ -90,7 +90,7 @@ UNIQUE(`parent_id`, `slug`). **Maximum 3 levels** (owner decision 2026-12-13): c
 
 **brands** — `id`, `name`, `slug` UNIQUE (filter links, not a root URL), `logo_path`, `is_active`, `sort_order`, timestamps.
 
-**products** — `id`, `type` (`simple`,`variable`,`bundle`; fixed after creation), `name`, `slug` UNIQUE (also claimed in `slugs`), `product_code` UNIQUE (upper-case; base for generated SKUs), `brand_id` FK NULL ON DELETE, `primary_category_id` FK RESTRICT (breadcrumb/canonical; always one of the product's categories), `attribute_set_id` FK nullable, `short_description`, `intro_html`, `description_html`, `bottom_content_html` (all sanitised), `key_features` JSON, `care_instructions`, `age_guidance`, `status` (`draft`,`active`,`archived`; scheduled publishing later), `is_featured`, `tax_class` nullable (PENDING D-12), `weight_grams`, `length_mm`,`width_mm`,`height_mm`, `min_price` / `max_price` BIGINT paisa (current price of active variants, recomputed on every variant change), timestamps. No hard delete from admin: products are archived (orders will reference them). Publishing requires a category and at least one active variant.
+**products** — `id`, `type` (`simple`,`variable`,`bundle`; fixed after creation), `name`, `slug` UNIQUE (also claimed in `slugs`), `product_code` UNIQUE (upper-case; base for generated SKUs), `brand_id` FK NULL ON DELETE, `primary_category_id` FK RESTRICT (breadcrumb/canonical; always one of the product's categories), `attribute_set_id` FK nullable, `short_description`, `intro_html`, `description_html`, `bottom_content_html` (all sanitised), `key_features` JSON, `care_instructions`, `age_guidance`, `status` (`draft`,`active`,`archived`; scheduled publishing later), `is_featured`, `tax_class` (unused placeholder, superseded by `vat_rate_id`), `vat_rate_id` FK nullable RESTRICT (null = store default VAT rate), `shipping_class_id` FK nullable, `weight_grams`, `length_mm`,`width_mm`,`height_mm`, `min_price` / `max_price` BIGINT paisa (current price of active variants, recomputed on every variant change), timestamps. No hard delete from admin: products are archived (orders will reference them). Publishing requires a category and at least one active variant.
 
 > A **simple** product still gets exactly one `product_variants` row. This keeps cart,
 > stock status and order logic identical for every product type.
@@ -170,6 +170,12 @@ Delivery follows the owner's FlowTech store (D-5, 2026-12-13). Amounts are paisa
 **shipping_method_class_costs** — `id`, `shipping_method_id` FK cascade, `shipping_class_id` FK cascade, `cost`. UNIQUE(method, class).
 
 **shipments** — `id`, `order_id` FK, `courier` nullable, `tracking_number`, `status`, `shipped_at`, `delivered_at`, `cod_collected_amount` nullable, timestamps.
+
+### Tax and business settings
+
+**vat_rates** — `id`, `name`, `rate_bp` (basis points, 1500 = 15.00%), `is_default` (exactly one active default), `is_active`, `sort_order`, timestamps. Prices are VAT-exclusive; VAT = round-half-up(line amount × rate_bp / 10000) per line, added at checkout and snapshotted on order items (D-12, 2026-12-13). Changes logged (`tax`).
+
+**business_settings** — `id`, `key` UNIQUE, `value` JSON, timestamps. Keys: `max_qty_per_line` (default 5), `max_open_cod_orders_per_phone` (default 3, D-4). Changes logged (`settings`).
 
 ### SEO, content, admin
 

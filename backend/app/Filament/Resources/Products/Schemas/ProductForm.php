@@ -15,6 +15,7 @@ use App\Domain\Identity\Enums\Permission;
 use App\Domain\Media\Models\Media;
 use App\Domain\Routing\Services\SlugRegistry;
 use App\Domain\Shipping\Models\ShippingClass;
+use App\Domain\Tax\Models\VatRate;
 use App\Filament\Resources\Categories\Schemas\CategoryForm;
 use App\Filament\Support\MediaOptions;
 use App\Filament\Support\MoneyInput;
@@ -68,6 +69,12 @@ class ProductForm
                     Select::make('brand_id')->label('Brand')
                         ->options(fn () => Brand::query()->orderBy('name')->pluck('name', 'id')->all())
                         ->searchable(),
+                    Select::make('vat_rate_id')->label('VAT rate')
+                        ->options(fn () => VatRate::query()->where('is_active', true)->orderBy('sort_order')->get()
+                            ->mapWithKeys(fn (VatRate $r) => [$r->id => $r->label()])->all())
+                        ->placeholder('Store default')
+                        ->disabled(fn () => ! (auth()->user()?->can(Permission::PricesManage->value) ?? false))
+                        ->helperText('Prices are without VAT; this rate is added at checkout.'),
                     Select::make('category_ids')->label('Categories')->multiple()
                         ->options(fn () => self::categoryOptions())->searchable(),
                     Select::make('primary_category_id')->label('Main category')

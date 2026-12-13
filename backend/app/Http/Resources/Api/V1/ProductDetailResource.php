@@ -10,6 +10,8 @@ use App\Domain\Catalog\Models\Product;
 use App\Domain\Catalog\Models\ProductImage;
 use App\Domain\Catalog\Models\ProductVariant;
 use App\Domain\Content\Models\Faq;
+use App\Domain\Settings\Services\BusinessSettings;
+use App\Domain\Tax\Services\VatService;
 use App\Support\Html\RichText;
 use App\Support\Money\Money;
 use Illuminate\Http\Request;
@@ -35,6 +37,8 @@ class ProductDetailResource extends JsonResource
     {
         $p = $this->resource;
         $seo = $p->seo;
+        $maxQty = app(BusinessSettings::class)->maxQtyPerLine();
+        $vat = app(VatService::class)->rateFor($p);
 
         return [
             ...ProductPayload::card($p),
@@ -58,10 +62,12 @@ class ProductDetailResource extends JsonResource
                 'price' => Money::toArray($v->currentPrice()),
                 'regular_price' => Money::toArray($v->regular_price),
                 'availability' => $v->stock_status->value,
-                // Per-order quantity limit is a business rule not yet decided by the owner.
-                'max_qty' => null,
+                // Business settings → max quantity per item (owner decision 2026-12-13).
+                'max_qty' => $maxQty,
                 'image_id' => $p->images->firstWhere('variant_id', $v->id)?->id,
             ])->values()->all(),
+            // Prices are VAT-exclusive; VAT is added at checkout (D-12).
+            'vat' => ['rate' => $vat?->percent() ?? '0', 'included_in_price' => false],
             'bundle_items' => $p->type === ProductType::Bundle
                 ? $p->bundleItems->map(fn (BundleItem $b) => [
                     'product_name' => $b->componentVariant->product->name,

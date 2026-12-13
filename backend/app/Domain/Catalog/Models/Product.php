@@ -7,6 +7,7 @@ use App\Domain\Catalog\Enums\ProductType;
 use App\Domain\Content\Models\Faq;
 use App\Domain\Content\Models\SeoMetadata;
 use App\Domain\Shipping\Models\ShippingClass;
+use App\Domain\Tax\Models\VatRate;
 use App\Support\Html\RichText;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -29,6 +30,7 @@ use Illuminate\Database\Eloquent\Relations\MorphOne;
  * @property int|null $primary_category_id
  * @property int|null $attribute_set_id
  * @property int|null $shipping_class_id
+ * @property int|null $vat_rate_id null = store default
  * @property string|null $short_description
  * @property string|null $intro_html
  * @property string|null $description_html
@@ -42,7 +44,7 @@ use Illuminate\Database\Eloquent\Relations\MorphOne;
 class Product extends Model
 {
     /** Set only by ProductService. */
-    protected $guarded = ['id', 'type', 'slug', 'min_price', 'max_price'];
+    protected $guarded = ['id', 'type', 'slug', 'min_price', 'max_price', 'vat_rate_id'];
 
     protected $attributes = ['status' => 'draft', 'is_featured' => false];
 
@@ -56,6 +58,7 @@ class Product extends Model
             'min_price' => 'integer',
             'max_price' => 'integer',
             'shipping_class_id' => 'integer',
+            'vat_rate_id' => 'integer',
         ];
     }
 
@@ -92,6 +95,11 @@ class Product extends Model
     public function categories(): BelongsToMany
     {
         return $this->belongsToMany(Category::class);
+    }
+
+    public function vatRate(): BelongsTo
+    {
+        return $this->belongsTo(VatRate::class);
     }
 
     public function shippingClass(): BelongsTo
