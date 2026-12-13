@@ -12,8 +12,9 @@ use Illuminate\Http\Request;
 
 /**
  * GET /appearance (docs/API_CONTRACT.md §8): the published look of the
- * store. With ?preview=<signed token> it returns the unpublished draft
- * instead, never cached.
+ * store. With ?preview=<signed token>, or from the storefront server in
+ * draft mode (X-Storefront-Preview + X-Storefront-Secret), it returns the
+ * unpublished draft instead, never cached.
  */
 class AppearanceController extends Controller
 {
@@ -86,6 +87,10 @@ class AppearanceController extends Controller
         if ($preview && ! $this->appearance->verifyPreviewToken(is_string($token) ? $token : null)) {
             abort(403, 'This preview link has expired. Open a new preview from the admin.');
         }
+        // The storefront server reads the draft while an editor previews (draft mode).
+        $preview = $preview || AppearanceService::isStorefrontDraftRequest(
+            $request->header('X-Storefront-Preview'), $request->header('X-Storefront-Secret'),
+        );
 
         return [$preview ? $this->appearance->draftData() : $this->appearance->live(), $preview];
     }

@@ -1,0 +1,106 @@
+/**
+ * Response shapes of the Laravel API (docs/API_CONTRACT.md §2). Keep in step
+ * with the backend; fields the storefront does not use are left out.
+ */
+
+export type Money = { amount: number; currency: string; formatted: string };
+
+export type Image = { url: string; alt: string; width: number | null; height: number | null };
+
+export type ProductCard = {
+  id: number;
+  slug: string;
+  url: string;
+  name: string;
+  type: "simple" | "variable" | "bundle";
+  image: (Image & { id?: number; variant_id?: number | null }) | null;
+  price: { min: Money; max: Money; regular_min: Money; on_sale: boolean };
+  availability: "in_stock" | "out_of_stock";
+  brand: { name: string; slug: string } | null;
+};
+
+export type MenuItem = { label: string; url: string; new_tab: boolean; children: MenuItem[] };
+export type Menu = { title: string | null; style: string | null; items: MenuItem[] };
+export type MenuLocation = "primary" | "top_bar" | "header_cta" | "mobile" | "footer_1" | "footer_2" | "footer_3";
+
+export type Widget =
+  | { type: "text"; data: { title: string | null; html: string | null } }
+  | { type: "links"; data: { title: string | null; links: { label: string; url: string }[] } }
+  | {
+      type: "contact";
+      data: { title: string | null; phone: string | null; email: string | null; address: string | null; hours: string | null };
+    }
+  | { type: "social"; data: { title: string | null } & Partial<Record<SocialNetwork, string | null>> }
+  | { type: "payment_icons"; data: { title: string | null; icons: string[] } };
+export type SocialNetwork = "facebook" | "instagram" | "youtube" | "tiktok" | "linkedin" | "pinterest";
+export type WidgetArea = "footer_1" | "footer_2" | "footer_3" | "footer_4" | "footer_bottom";
+
+export type Banner = {
+  id: string;
+  kind: "popup" | "top_bar";
+  text: string | null;
+  image: Image | null;
+  mobile_image: Image | null;
+  link: string | null;
+  button_label: string | null;
+  pages: "all" | "home";
+  frequency: BannerFrequency;
+  ends_at: string | null;
+};
+export type BannerFrequency = "every_visit" | "once_per_session" | "once_per_day" | "once";
+
+export type ThemeColors = Record<
+  "primary" | "secondary" | "accent" | "background" | "surface" | "text" | "muted" | "success" | "warning" | "danger",
+  string
+>;
+
+export type Design = {
+  colors: ThemeColors;
+  fonts: { heading: string; body: string };
+  radius: string;
+  button_style: string;
+  header_style: string;
+  menu_style: string;
+  footer_style: string;
+  product_card_style: string;
+  logo: Image | null;
+  mobile_logo: Image | null;
+  favicon: Image | null;
+};
+
+export type Appearance = {
+  preview: boolean;
+  version: { id: number; published_at: string | null } | null;
+  store: { name: string; currency: string; currency_symbol: string };
+  theme: string;
+  design: Design;
+  custom_css: string | null;
+  verification: Partial<Record<string, string>>;
+  menus: Partial<Record<MenuLocation, Menu>>;
+  widgets: Partial<Record<WidgetArea, Widget[]>>;
+  banners: Banner[];
+};
+
+type SectionBase = { id: string; title: string | null; variant: string; visible_on: "all" | "mobile" | "desktop" };
+export type Tile = { image: Image | null; label: string | null; link: string | null };
+
+export type Section = SectionBase &
+  (
+    | {
+        type: "hero_slider";
+        slides: { image: Image | null; mobile_image: Image | null; heading: string | null; text: string | null; cta_label: string | null; link: string | null }[];
+        tiles: Tile[];
+      }
+    | { type: "image_banner"; image: Image | null; mobile_image: Image | null; link: string | null }
+    | { type: "dual_promo"; tiles: Tile[] }
+    | { type: "marquee"; messages: string[]; link: string | null }
+    | { type: "product_grid"; source: string; products: ProductCard[]; view_all_link: string | null }
+    | { type: "category_showcase"; categories: { id: number; name: string; url: string; image: Image | null }[] }
+    | { type: "service_cards"; cards: { icon: string; title: string; text: string | null }[] }
+    | { type: "testimonials"; items: { name: string; location: string | null; quote: string }[] }
+    | { type: "video"; url: string }
+    | { type: "rich_text"; html: string }
+    | { type: "faq"; items: { question: string; answer: string }[] }
+  );
+
+export type SectionType = Section["type"];

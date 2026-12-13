@@ -1,12 +1,42 @@
+import type { Metadata } from "next";
+import { Sections } from "@/components/sections/Sections";
+import { getAppearance, getHomeSections } from "@/lib/appearance";
+import { jsonLd } from "@/lib/json-ld";
 import { readServerEnv } from "@/lib/env";
 
-// Placeholder until the theme engine and storefront pages land (roadmap P1-8, P1-9).
-export default function Home() {
-  const { storeName } = readServerEnv();
+export async function generateMetadata(): Promise<Metadata> {
+  const appearance = await getAppearance();
+  const storeName = appearance?.store.name ?? readServerEnv().storeName;
+  return {
+    // The layout template adds the store name to other pages; the homepage is the store name itself.
+    title: { absolute: storeName },
+    alternates: { canonical: "/" },
+    openGraph: { title: storeName, url: "/" },
+  };
+}
+
+export default async function HomePage() {
+  const [appearance, sections] = await Promise.all([getAppearance(), getHomeSections()]);
+  const storeName = appearance?.store.name ?? readServerEnv().storeName;
+  const { siteUrl } = readServerEnv();
+
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col items-center justify-center gap-4 px-6 py-24 text-center">
-      <h1 className="text-3xl font-semibold tracking-tight">{storeName}</h1>
-      <p className="text-base text-foreground/70">Our store is being prepared. Please check back soon.</p>
-    </main>
+    <>
+      <h1 className="sr-only">{storeName}</h1>
+      {sections.length > 0 ? (
+        <Sections sections={sections} cardStyle={appearance?.design.product_card_style ?? "soft"} />
+      ) : (
+        <div className="mx-auto max-w-3xl px-4 py-24 text-center">
+          <p className="font-display text-3xl font-extrabold text-primary">{storeName}</p>
+          <p className="mt-3 text-muted">Our shop is getting ready. Please check back soon.</p>
+        </div>
+      )}
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: jsonLd({ "@context": "https://schema.org", "@type": "WebSite", name: storeName, url: `${siteUrl}/` }),
+        }}
+      />
+    </>
   );
 }

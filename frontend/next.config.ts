@@ -1,9 +1,35 @@
 import type { NextConfig } from "next";
 
+/**
+ * Hosts next/image may optimise: the API's own host (media library files are
+ * served from Laravel storage) plus any CDN listed in IMAGE_HOSTS
+ * (comma-separated origins, e.g. "https://cdn.example.com").
+ */
+function imagePatterns(): URL[] {
+  const origins = [process.env.API_BASE_URL ?? "http://localhost:8000/api/v1", ...(process.env.IMAGE_HOSTS ?? "").split(",")]
+    .map((value) => value.trim())
+    .filter((value) => value !== "");
+  const patterns = new Set<string>();
+  for (const value of origins) {
+    try {
+      patterns.add(`${new URL(value).origin}/**`);
+    } catch {
+      throw new Error(`IMAGE_HOSTS / API_BASE_URL contains an invalid URL: ${value}`);
+    }
+  }
+  return [...patterns].map((pattern) => new URL(pattern));
+}
+
 const nextConfig: NextConfig = {
-  /* config options here */
   cacheComponents: true,
   partialPrefetching: true,
+  // Store URLs end with "/" (docs/API_CONTRACT.md: /baby/, /cotton-romper/).
+  trailingSlash: true,
+  images: {
+    remotePatterns: imagePatterns(),
+    // Local development serves images from localhost, which the optimiser refuses; set IMAGE_OPTIMIZATION=false there.
+    unoptimized: process.env.IMAGE_OPTIMIZATION === "false",
+  },
   turbopack: {
     rules: {
       "*.css": {
