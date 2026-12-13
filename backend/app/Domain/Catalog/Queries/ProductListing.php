@@ -18,10 +18,18 @@ final class ProductListing
 {
     public const SORTS = ['newest', 'price_asc', 'price_desc'];
 
+    /** Sorts for search results; relevance is the default there. */
+    public const SEARCH_SORTS = ['relevance', 'newest', 'price_asc', 'price_desc'];
+
+    /** Words of a search query that are used; the rest are ignored. */
+    public const MAX_SEARCH_WORDS = 5;
+
+    public function __construct(private readonly CategoryTree $categories) {}
+
     public const MAX_PER_PAGE = 48;
 
     /**
-     * @param  array{category?: Category|null, brands?: list<string>, attr?: array<string, list<string>>,
+     * @param  array{q?: string|null, category?: Category|null, brands?: list<string>, attr?: array<string, list<string>>,
      *               price_min?: int|null, price_max?: int|null, in_stock?: bool, sort?: string|null,
      *               per_page?: int, page?: int}  $filters
      */
@@ -52,6 +60,11 @@ final class ProductListing
             $query->whereHas('categories', fn (Builder $c) => $c->whereIn('categories.id', $ids));
         }
 
+        $words = self::searchWords((string) ($filters['q'] ?? ''));
+        foreach ($words as $word) {
+            $this->matchWord($query, $word);
+        }
+
         if (! empty($filters['brands'])) {
             $query->whereHas('brand', fn (Builder $b) => $b->whereIn('slug', $filters['brands'])->where('is_active', true));
         }
@@ -79,7 +92,17 @@ final class ProductListing
             $query->whereHas('variants', fn (Builder $v) => $v->where('is_active', true)->where('stock_status', StockStatus::InStock->value));
         }
 
-        match ($filters['sort'] ?? 'newest') {
+        $sort = $filters['sort'] ?? ($words === [] ? 'newest' : 'relevance');
+        if ($sort === 'relevance' && $words !== []) {
+            // Whole query as the name first, then names starting with it, then names containing it.
+            $phrase = implode(' ', $words);
+            $query->orderByRaw(
+                "CASE WHEN LOWER(products.name) = ? THEN 0 WHEN LOWER(products.name) LIKE ? ESCAPE '!' THEN 1 WHEN LOWER(products.name) LIKE ? ESCAPE '!' THEN 2 ELSE 3 END",
+                [$phrase, self::like($phrase).'%', '%'.self::like($phrase).'%'],
+            );
+        }
+
+        match ($sort) {
             'price_asc' => $query->orderBy('min_price')->orderByDesc('id'),
             'price_desc' => $query->orderByDesc('max_price')->orderByDesc('id'),
             default => $query->orderByDesc('created_at')->orderByDesc('id'),
@@ -139,6 +162,68 @@ final class ProductListing
             'images' => fn ($q) => $q->with('media')->orderBy('sort_order')->orderBy('id'),
             'variants' => fn ($q) => $q->where('is_active', true),
         ];
+    }
+
+    /**
+     * Lower-cased words of a search query: at most MAX_SEARCH_WORDS, each up to 50 characters.
+     *
+     * @return list<string>
+     */
+    public static function searchWords(string $q): array
+    {
+        $words = preg_split('/\s+/u', mb_strtolower(trim($q)), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+
+        return array_values(array_unique(array_map(
+            fn (string $w) => mb_substr($w, 0, 50),
+            array_slice($words, 0, self::MAX_SEARCH_WORDS),
+        )));
+    }
+
+    /**
+     * One search word must match the product name, a variant SKU (prefix),
+     * the brand name or a visible category name (with its sub-categories).
+     *
+     * @param  Builder<Product>  $query
+     */
+    private function matchWord(Builder $query, string $word): void
+    {
+        $contains = '%'.self::like($word).'%';
+        $categoryIds = $this->categoryIdsMatching($word);
+
+        $query->where(function (Builder $q) use ($contains, $word, $categoryIds) {
+            $q->whereRaw("LOWER(products.name) LIKE ? ESCAPE '!'", [$contains])
+                ->orWhereHas('variants', fn (Builder $v) => $v->where('is_active', true)
+                    ->whereRaw("LOWER(sku) LIKE ? ESCAPE '!'", [self::like($word).'%']))
+                ->orWhereHas('brand', fn (Builder $b) => $b->where('is_active', true)
+                    ->whereRaw("LOWER(name) LIKE ? ESCAPE '!'", [$contains]));
+            if ($categoryIds !== []) {
+                $q->orWhereHas('categories', fn (Builder $c) => $c->whereIn('categories.id', $categoryIds));
+            }
+        });
+    }
+
+    /**
+     * Visible categories whose name contains the word, plus their sub-categories.
+     *
+     * @return list<int>
+     */
+    private function categoryIdsMatching(string $word): array
+    {
+        $visible = $this->categories->visible();
+        $paths = $visible->filter(fn (Category $c) => str_contains(mb_strtolower($c->name), $word))->pluck('path');
+        if ($paths->isEmpty()) {
+            return [];
+        }
+
+        return $visible
+            ->filter(fn (Category $c) => $paths->contains(fn (string $p) => $c->path === $p || str_starts_with($c->path, $p.'/')))
+            ->keys()->map(fn ($id) => (int) $id)->values()->all();
+    }
+
+    /** Escapes LIKE wildcards with '!' (used with ESCAPE '!', which works on MySQL and SQLite). */
+    private static function like(string $value): string
+    {
+        return str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $value);
     }
 
     private static function likePrefix(string $path): string

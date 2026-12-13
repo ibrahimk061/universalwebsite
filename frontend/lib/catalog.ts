@@ -52,17 +52,22 @@ export async function getProduct(slug: string): Promise<ProductDetail | null> {
   return body?.data ?? null;
 }
 
-/** Top-level categories, prerendered at build time. Empty when the API is unreachable. */
-export async function getTopCategoryPaths(): Promise<string[]> {
+/** Top-level categories (name and path). Empty when the API is unreachable. */
+export async function getTopCategories(): Promise<{ name: string; path: string }[]> {
   "use cache";
   cacheTag("categories");
   cacheLife("minutes");
   try {
-    const body = await apiFetch<{ data: { path: string }[] }>("/categories");
-    return body.data.map((c) => c.path);
+    const body = await apiFetch<{ data: { name: string; path: string }[] }>("/categories");
+    return body.data.map((c) => ({ name: c.name, path: c.path }));
   } catch {
     return [];
   }
+}
+
+/** Top-level category paths, prerendered at build time. */
+export async function getTopCategoryPaths(): Promise<string[]> {
+  return (await getTopCategories()).map((c) => c.path);
 }
 
 export async function getSitemap(): Promise<SitemapData> {
