@@ -28,7 +28,7 @@ Per `CLAUDE.md` §3 and §12, each backlog item follows the same loop:
 |---|---|---|---|---|
 | ~~D-1~~ | When is stock deducted for a COD order? | **Resolved 2026-12-13:** no stock quantities on the website; manual in/out-of-stock status only. Nothing is deducted. | — | — |
 | ~~D-2~~ | How does bundle / gift-set stock work? | **Resolved 2026-12-13:** a bundle has its own manual in/out-of-stock status, like any variant. | — | — |
-| ~~D-3~~ | Product URL shape, given categories also live at root? | **Resolved 2026-12-13:** root-level URLs: `domain/product-name/`, `domain/page-name/`, `domain/category/`. One shared `slugs` table enforces uniqueness across products, pages and top-level categories, plus reserved system words. | — | — |
+| ~~D-3~~ | Product URL shape, given categories also live at root? | **Resolved 2026-12-13:** root-level URLs: `domain/product-name/`, `domain/page-name/`, `domain/category/`. One shared `slugs` table enforces uniqueness across products, pages and top-level categories, plus reserved system words. Categories nest up to 3 levels in the URL (`domain/category/sub-category/child-category/`) and the menu is the same 3-level tree. | — | — |
 | **D-4** | What COD fraud controls do we need? | Any combination: phone OTP before order; staff call-confirmation (Pending → Confirmed); max open COD orders per phone; block phones with N refusals; advance payment above a value. | Start with staff call-confirmation + per-phone open-order limit + manual block list. Add OTP when an SMS provider is chosen. | P1-6 Checkout |
 | **D-5** | Where does address data come from, and how do delivery zones map? | (a) Our own BD division/district/upazila dataset, zones map to districts. (b) The first courier's area list (Pathao/Steadfast/RedX…). | Pick the first courier now; if their area API is usable, use (b) so Phase 2 integration needs no data migration. | P1-5 Shipping |
 | **D-6** | How is Bengali supported? | (a) Full Bengali locale `/bn/...` with `hreflang` and translated fields. (b) English site, Bengali text only where written (e.g. Bengali product notes), no separate URLs. (c) Bengali-first. | (b) for Phase 1, but design fields so (a) can be added. Needs owner confirmation because (a) changes every catalog table. | P1-3 Catalog migrations |
@@ -71,7 +71,7 @@ Order is the dependency order. Each item is one or a few PRs.
 
 ### P1-3 Catalog
 - **Do:** categories (tree), brands, attributes + values, products (simple/variable/bundle), variants with generator, images with alt text, SEO fields, slug + redirect on change, Filament resources (form tabs per blueprint §10.3), public catalog endpoints.
-- **Acceptance:** unique SKU and combination enforced; generator warns above 50 combinations and never overwrites existing SKUs; simple product has one variant; public API hides cost price and draft products; slug change creates 301; a slug already used by any product, page, top-level category or reserved word is rejected.
+- **Acceptance:** unique SKU and combination enforced; generator warns above 50 combinations and never overwrites existing SKUs; simple product has one variant; public API hides cost price and draft products; category tree limited to 3 levels with full-path URLs and a 3-level menu; renaming or moving a category creates 301s for it and all its descendants; product slug change creates 301; a slug already used by any product, page, top-level category or reserved word is rejected.
 - **Depends on:** P1-2, **D-6**.
 
 ### P1-4 Stock status (manual)

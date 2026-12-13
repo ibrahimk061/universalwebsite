@@ -156,10 +156,14 @@ Same `Idempotency-Key` + same payload returns the original order (no second orde
 
 Language routing (`/bn/…` or not) is **PENDING DECISION (D-6)**.
 URL shape (owner decision 2026-12-13): products, pages and top-level categories all live
-at the root (`/cotton-romper/`, `/about-us/`, `/baby/`); subcategories nest under their
-parent (`/baby/clothing/`). One `slugs` table holds every root-level slug so no two can
+at the root (`/cotton-romper/`, `/about-us/`, `/baby/`). Categories form a tree of at most
+**3 levels**, and the category URL is the full path: `/baby/`, `/baby/clothing/`,
+`/baby/clothing/rompers/`. The header menu shows the same 3-level tree. A product's URL
+stays at the root whatever category it is in, so moving a product between categories never
+changes its URL. One `slugs` table holds every root-level slug so no two can
 clash, and system paths (`shop`, `blog`, `cart`, `checkout`, `account`, `search`, `api`,
-`bn`, …) are reserved. Next.js resolves a root path with `GET /resolve` (see `docs/ERD.md`).
+`bn`, …) are reserved. Next.js resolves a path with `GET /resolve` (see `docs/ERD.md`). Renaming or moving a
+category creates 301 redirects for it and every category below it.
 
 ---
 

@@ -69,8 +69,8 @@ homepage_sections, blog_posts, navigation_menus/items) are in §5.
 
 ### Catalog
 
-**categories** — `id`, `parent_id` FK nullable, `name`, `slug` UNIQUE, `description` TEXT, `image_path`, `sort_order` INT, `is_active` BOOL, `deleted_at`, timestamps.
-Depth limited to 3 levels in validation.
+**categories** — `id`, `parent_id` FK nullable, `name`, `slug`, `depth` TINYINT (1–3), `path` VARCHAR UNIQUE (full URL path, e.g. `baby/clothing/rompers`, rebuilt when a parent is renamed or moved), `description` TEXT, `image_path`, `sort_order` INT, `show_in_menu` BOOL, `is_active` BOOL, `deleted_at`, timestamps.
+UNIQUE(`parent_id`, `slug`). **Maximum 3 levels** (owner decision 2026-12-13): category → sub-category → child category. A 4th level is rejected in validation, and so is moving a category if that would push any descendant past level 3. Level-1 slugs are also registered in `slugs`.
 
 **brands** — `id`, `name`, `slug` UNIQUE, `logo_path`, `is_active`, `deleted_at`, timestamps.
 

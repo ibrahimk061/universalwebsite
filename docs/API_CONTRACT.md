@@ -83,13 +83,13 @@ Lists add pagination:
 ## 2. Public catalog and content
 
 ### `GET /navigation`
-Menu tree for header/footer.
+Header menu: the 3-level category tree (only `show_in_menu` + active categories, in `sort_order`), plus fixed links (New Arrivals, Offers, Blog). Each node: `name, url, children[]`. Fully admin-configurable menus are Phase 2.
 
 ### `GET /categories`
-Tree of active categories: `id, name, slug, image, children[]`.
+Tree of active categories, max 3 levels: `id, name, slug, path, url, image, children[]`.
 
-### `GET /categories/{slug}`
-Category, breadcrumb, SEO, available filters for this category, and first page of products.
+### `GET /categories/{path}`
+`path` is the full category path, e.g. `baby/clothing/rompers`. Returns category, breadcrumb (every level), SEO, available filters for this category, and first page of products.
 Query: same as `GET /products`.
 
 ### `GET /products`
@@ -156,7 +156,7 @@ Same card shape. `q` min 2 chars. Matches name, SKU, brand, category.
 Max 8 suggestions: `{ type: product|category, label, url }`.
 
 ### `GET /resolve?path=/premium-cotton-baby-romper/`
-Resolves a root-level path to `{ type: product|category|page|redirect, slug, redirect_to?, status? }`.
+Resolves any storefront path (root-level product/page/category, or a 2–3 segment category path) to `{ type: product|category|page|redirect, slug, redirect_to?, status? }`.
 Root-level URLs are the owner's choice (2026-12-13), so the storefront calls this for every root path that is not a fixed route. Unknown path → `404`.
 
 ### `GET /pages/{slug}`, `GET /homepage` (Phase 2 sections; Phase 1 returns static featured lists), `GET /settings/public` (store name, support phone, WhatsApp link).
