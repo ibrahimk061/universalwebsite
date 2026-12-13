@@ -70,7 +70,7 @@ Order is the dependency order. Each item is one or a few PRs.
 - **Depends on:** P1-1, D-10.
 
 ### P1-3 Catalog
-- **Do:** categories (tree), brands, attributes + values, products (simple/variable/bundle), variants with generator, images with alt text, SEO fields, slug + redirect on change, Filament resources (form tabs per blueprint §10.3), public catalog endpoints.
+- **Do:** categories (tree), brands, attributes + values, products (simple/variable/bundle), variants with generator, images with alt text, SEO fields, SEO content blocks (top intro, bottom rich text, FAQ list, optional category price table; `ARCHITECTURE.md` §5.1), slug + redirect on change, Filament resources (form tabs per blueprint §10.3), public catalog endpoints.
 - **Acceptance:** unique SKU and combination enforced; generator warns above 50 combinations and never overwrites existing SKUs; simple product has one variant; public API hides cost price and draft products; category tree limited to 3 levels with full-path URLs and a 3-level menu; renaming or moving a category creates 301s for it and all its descendants; product slug change creates 301; a slug already used by any product, page, top-level category or reserved word is rejected.
 - **Depends on:** P1-2, **D-6**.
 
@@ -95,8 +95,8 @@ Order is the dependency order. Each item is one or a few PRs.
 - **Depends on:** P1-6, **D-8**, D-9 for returns.
 
 ### P1-8 Storefront
-- **Do:** design tokens + UI kit, layout/nav, home (static featured lists), category/shop with filters + pagination, product page with variant selector, search, cart drawer + page, checkout, order confirmation/tracking, policy pages, 404. Metadata, canonical, JSON-LD (Product, BreadcrumbList, Organization, WebSite), sitemap, robots.
-- **Acceptance:** works at 360 px width; keyboard-only checkout possible; no client-side price logic; cart/checkout/search `noindex`; filter URLs canonicalised; Lighthouse mobile run recorded on staging; structured data matches visible content.
+- **Do:** design tokens + UI kit, layout/nav, home (static featured lists), category/shop with filters + pagination, product page with variant selector, search, cart drawer + page, checkout, order confirmation/tracking, policy pages, 404. Metadata, canonical, JSON-LD (Product, BreadcrumbList, FAQPage, Organization, WebSite), sitemap, robots. Top intro, bottom content, price table and FAQ accordion on category and product pages.
+- **Acceptance:** works at 360 px width; keyboard-only checkout possible; no client-side price logic; cart/checkout/search `noindex`; filter URLs canonicalised; Lighthouse mobile run recorded on staging; structured data matches visible content; FAQ answers are in the server HTML and the accordion works by keyboard; `<script>`, `onclick` and `javascript:` links in admin rich text are stripped (test).
 - **Depends on:** P1-3 APIs (can start UI kit after P1-1), P1-6 for checkout.
 
 ### P1-9 Staging & release readiness

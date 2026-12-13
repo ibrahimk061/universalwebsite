@@ -55,6 +55,8 @@ erDiagram
   slugs }o--|| pages : ""
   redirects
   seo_metadata }o--|| products : "polymorphic"
+  faqs }o--|| products : "polymorphic"
+  faqs }o--|| categories : ""
   activity_log }o--|| users : "causer"
   idempotency_keys
   settings
@@ -69,12 +71,12 @@ homepage_sections, blog_posts, navigation_menus/items) are in §5.
 
 ### Catalog
 
-**categories** — `id`, `parent_id` FK nullable, `name`, `slug`, `depth` TINYINT (1–3), `path` VARCHAR UNIQUE (full URL path, e.g. `baby/clothing/rompers`, rebuilt when a parent is renamed or moved), `description` TEXT, `image_path`, `sort_order` INT, `show_in_menu` BOOL, `is_active` BOOL, `deleted_at`, timestamps.
+**categories** — `id`, `parent_id` FK nullable, `name`, `slug`, `depth` TINYINT (1–3), `path` VARCHAR UNIQUE (full URL path, e.g. `baby/clothing/rompers`, rebuilt when a parent is renamed or moved), `intro_html` TEXT nullable (top SEO text, sanitised), `bottom_content_html` MEDIUMTEXT nullable (bottom SEO text, sanitised), `show_price_table` BOOL default false, `image_path`, `sort_order` INT, `show_in_menu` BOOL, `is_active` BOOL, `deleted_at`, timestamps.
 UNIQUE(`parent_id`, `slug`). **Maximum 3 levels** (owner decision 2026-12-13): category → sub-category → child category. A 4th level is rejected in validation, and so is moving a category if that would push any descendant past level 3. Level-1 slugs are also registered in `slugs`.
 
 **brands** — `id`, `name`, `slug` UNIQUE, `logo_path`, `is_active`, `deleted_at`, timestamps.
 
-**products** — `id`, `type` ENUM(`simple`,`variable`,`bundle`), `name`, `slug` UNIQUE, `product_code` UNIQUE, `brand_id` FK nullable, `primary_category_id` FK (for breadcrumb/canonical), `short_description`, `description` (sanitised HTML), `key_features` JSON, `care_instructions`, `age_guidance`, `status` ENUM(`draft`,`active`,`scheduled`,`archived`), `publish_at` nullable, `is_featured`, `tax_class` nullable (PENDING D-12), `weight_grams`, `length_mm`,`width_mm`,`height_mm`, `min_price` / `max_price` BIGINT (denormalised from active variants for listing/sort), `deleted_at`, timestamps.
+**products** — `id`, `type` ENUM(`simple`,`variable`,`bundle`), `name`, `slug` UNIQUE, `product_code` UNIQUE, `brand_id` FK nullable, `primary_category_id` FK (for breadcrumb/canonical), `short_description`, `intro_html` TEXT nullable (top SEO text, sanitised), `description` (sanitised HTML, the main product description), `bottom_content_html` MEDIUMTEXT nullable (bottom SEO text, sanitised), `key_features` JSON, `care_instructions`, `age_guidance`, `status` ENUM(`draft`,`active`,`scheduled`,`archived`), `publish_at` nullable, `is_featured`, `tax_class` nullable (PENDING D-12), `weight_grams`, `length_mm`,`width_mm`,`height_mm`, `min_price` / `max_price` BIGINT (denormalised from active variants for listing/sort), `deleted_at`, timestamps.
 
 > A **simple** product still gets exactly one `product_variants` row. This keeps cart,
 > stock status and order logic identical for every product type.
@@ -154,6 +156,8 @@ Indexes: (`status`,`placed_at`), (`customer_phone`), (`user_id`).
 **redirects** — `id`, `from_path` UNIQUE, `to_path`, `status_code` (301/302), `hits`, timestamps. Auto-created on slug change.
 
 **seo_metadata** — polymorphic: `seoable_type`, `seoable_id`, `meta_title`, `meta_description`, `canonical_url`, `robots`, `og_title`, `og_description`, `og_image_path`.
+
+**faqs** — `id`, `faqable_type`, `faqable_id` (polymorphic: category, product; pages later), `question` VARCHAR(255), `answer_html` TEXT (sanitised), `sort_order`, `is_active`, timestamps. Index (`faqable_type`,`faqable_id`,`sort_order`). Used for the FAQ accordion and FAQPage JSON-LD.
 
 **pages** — `id`, `title`, `slug`, `body` (sanitised), `status`, timestamps. Policy pages (shipping, returns, privacy, terms) live here; **text supplied by the owner (D-9).**
 

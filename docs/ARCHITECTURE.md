@@ -165,6 +165,29 @@ clash, and system paths (`shop`, `blog`, `cart`, `checkout`, `account`, `search`
 `bn`, …) are reserved. Next.js resolves a path with `GET /resolve` (see `docs/ERD.md`). Renaming or moving a
 category creates 301 redirects for it and every category below it.
 
+### 5.1 SEO content blocks on category and product pages (owner requirement 2026-12-13)
+
+Every category page and product detail page has admin-editable SEO content in fixed slots:
+
+```text
+H1 (category / product name)
+[Top intro]        short rich text, 1–3 paragraphs, above the product grid / below the buy box
+… product grid with filters  |  product gallery, variants, add to cart …
+[Price table]      category only, optional: live table of the category's products
+                   (name → link, price, in stock / out of stock), built from current data
+[Bottom content]   long rich text: H2/H3 sections, paragraphs, lists, tables, internal links
+[FAQ]              accordion of question / answer pairs
+```
+
+Rules:
+- Content is written by the owner/staff in Filament. Claude does not write or invent this copy.
+- Rich text is sanitised on save **and** on output with an allow-list: `p, br, h2, h3, h4, strong, em, ul, ol, li, a[href|title], table, thead, tbody, tr, th, td, blockquote`. No scripts, styles, iframes, images-by-URL or event attributes. Links must be relative or `https:`; external links get `rel="noopener"`. (Library, e.g. `symfony/html-sanitizer`, chosen at scaffold.)
+- The page's only H1 is the name. Editor headings start at H2.
+- All text, including FAQ answers, is in the server-rendered HTML. The accordion only toggles visibility (`<details>`/`<summary>` or a button with `aria-expanded`), so crawlers and screen readers get the full text.
+- FAQPage JSON-LD is generated only from the active FAQs shown on that page. Rich-result display is not guaranteed.
+- Prices are never typed into rich text as facts that go stale; the price table is generated from live variant prices and stock status. (In the reference screenshot the first table is this kind of live list.)
+- Empty slots render nothing.
+
 ---
 
 ## 6. Order lifecycle (proposal for approval, D-8)

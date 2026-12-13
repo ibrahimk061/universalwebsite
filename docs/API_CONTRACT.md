@@ -89,7 +89,18 @@ Header menu: the 3-level category tree (only `show_in_menu` + active categories,
 Tree of active categories, max 3 levels: `id, name, slug, path, url, image, children[]`.
 
 ### `GET /categories/{path}`
-`path` is the full category path, e.g. `baby/clothing/rompers`. Returns category, breadcrumb (every level), SEO, available filters for this category, and first page of products.
+`path` is the full category path, e.g. `baby/clothing/rompers`. Returns category, breadcrumb (every level), SEO, available filters for this category, first page of products, and the SEO content blocks:
+
+```json
+"content": {
+  "intro_html": "<p>…</p>",
+  "bottom_html": "<h2>…</h2><p>…</p><table>…</table>",
+  "price_table": [ { "name": "…", "url": "/cotton-romper/", "price": {…money}, "availability": "in_stock" } ],
+  "faqs": [ { "question": "…", "answer_html": "<p>…</p>" } ]
+}
+```
+
+`price_table` is `null` unless `show_price_table` is on; it lists active products in the category (max 50) from live data. All HTML is already sanitised by the API. Empty slots are `null` / `[]`.
 Query: same as `GET /products`.
 
 ### `GET /products`
@@ -143,6 +154,7 @@ Product card shape:
     "bundle_items": null,
     "related": [ …product cards ],
     "seo": { "title": "…", "description": "…", "canonical": "…", "robots": "index,follow", "og_image": "…" },
+    "content": { "intro_html": "…", "bottom_html": "…", "faqs": [ { "question": "…", "answer_html": "…" } ] },
     "rating": null
   }
 }
