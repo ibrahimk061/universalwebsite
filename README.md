@@ -52,6 +52,10 @@ two-factor login (authenticator app) on first sign-in. Add staff in **Staff & Se
 On every deploy run `php artisan db:seed --class=RolesAndPermissionsSeeder --force` (idempotent)
 so roles match the code.
 
+Customer accounts use the API (`/api/v1/auth/*`, `/api/v1/me`, see `docs/API_CONTRACT.md` §7).
+Set `STOREFRONT_URL` so password-reset emails link to the storefront. Production needs the
+scheduler (`* * * * * php artisan schedule:run`), which prunes expired customer tokens daily.
+
 Health check: `GET http://localhost:8000/api/v1/health`. Mail preview: http://localhost:8025.
 
 ## Checks (same as CI)

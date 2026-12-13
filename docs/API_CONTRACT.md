@@ -76,7 +76,7 @@ Lists add pagination:
 | Search | 30/min per IP |
 | Cart writes | 60/min per cart |
 | `POST /orders` | 5/min per IP and per phone |
-| Auth (login, register, password reset, OTP) | 5/min per IP + per identifier |
+| Auth (login, register, password reset, OTP) | 5/min per identifier (phone/email, normalised) + 20/min per IP. The IP limit is looser because many BD mobile users share carrier IPs. |
 
 ---
 
@@ -302,17 +302,30 @@ Allowed only while `status = pending` (proposal; **D-8**).
 
 | Method | Path | Notes |
 |---|---|---|
-| `POST` | `/auth/register` | name, phone, email?, password |
-| `POST` | `/auth/login` | phone or email + password → token |
-| `POST` | `/auth/logout` | |
-| `POST` | `/auth/password/forgot`, `/auth/password/reset` | |
+| `POST` | `/auth/register` | name, phone, email?, password, password_confirmation, device_name? → 201 + token |
+| `POST` | `/auth/login` | `login` (phone in any BD format, or email) + password, device_name? → token |
+| `POST` | `/auth/logout` | revokes the current token only → 204 |
+| `POST` | `/auth/password/forgot` | email → always 202 with the same message (no account enumeration) |
+| `POST` | `/auth/password/reset` | token, email, password, password_confirmation; revokes all tokens |
 | `POST` | `/auth/otp/send`, `/auth/otp/verify` | **PENDING D-4** |
 | `GET` | `/me` | profile |
-| `PATCH` | `/me` | name, email |
+| `PATCH` | `/me` | name, email (changing email clears `email_verified`). Phone change needs OTP (D-4), not allowed yet. |
 | `GET` | `/me/orders`, `/me/orders/{reference}` | only own orders (policy-tested) |
 | `GET/POST` | `/me/addresses` | |
 | `PUT/DELETE` | `/me/addresses/{id}` | own addresses only |
 | `GET/POST/DELETE` | `/me/wishlist` | Phase 2 |
+
+**Implemented in P1-2b:** register, login, logout, password forgot/reset, `GET/PATCH /me`. Addresses wait for the delivery-area model (D-5); `/me/orders` comes with P1-6.
+
+Token response:
+
+```json
+{ "data": { "token": "cst_…", "token_type": "Bearer", "expires_in_minutes": 43200,
+  "customer": { "id": 1, "name": "…", "phone": "+8801712345678", "phone_verified": false,
+                "email": null, "email_verified": false, "created_at": "…" } } }
+```
+
+Rules: phones are stored as E.164 (`+8801XXXXXXXXX`); customer passwords need 8+ characters with letters and numbers (breached passwords rejected in production); tokens carry the `customer` ability and expire after `SANCTUM_EXPIRATION` minutes (default 30 days). Staff and deactivated accounts cannot use these endpoints; wrong password, unknown account, staff and inactive accounts all get the same `422` on `login`. The admin session never authenticates API calls. Reset emails link to `STOREFRONT_URL/reset-password?token=…&email=…`.
 
 ---
 

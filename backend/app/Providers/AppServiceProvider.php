@@ -3,7 +3,12 @@
 namespace App\Providers;
 
 use App\Policies\ActivityPolicy;
+use App\Support\Phone\BangladeshPhone;
+use Illuminate\Auth\Notifications\ResetPassword;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 use Spatie\Activitylog\Models\Activity;
@@ -25,6 +30,31 @@ class AppServiceProvider extends ServiceProvider
             $rule = Password::min(12)->letters()->numbers();
 
             return $this->app->isProduction() ? $rule->uncompromised() : $rule;
+        });
+
+        $this->configureAuthRateLimits();
+
+        // Customer reset links open the storefront, which calls POST /auth/password/reset.
+        ResetPassword::createUrlUsing(fn ($user, string $token) => config('store.storefront_url')
+            .'/reset-password?'.http_build_query(['token' => $token, 'email' => $user->getEmailForPasswordReset()]));
+    }
+
+    /**
+     * Login, register and password reset: 5/min per identifier (phone or
+     * email) and 20/min per IP. The IP limit is looser than the identifier
+     * limit because many mobile users in Bangladesh share carrier IPs.
+     */
+    private function configureAuthRateLimits(): void
+    {
+        RateLimiter::for('auth', function (Request $request) {
+            $identifier = $request->input('login') ?? $request->input('phone') ?? $request->input('email');
+            $identifier = is_string($identifier) ? $identifier : '';
+            $identifier = BangladeshPhone::normalize($identifier) ?? mb_strtolower(trim($identifier));
+
+            return [
+                Limit::perMinute(20)->by('auth-ip:'.$request->ip()),
+                Limit::perMinute(5)->by('auth-id:'.$request->path().'|'.sha1($identifier)),
+            ];
         });
     }
 }

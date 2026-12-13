@@ -121,7 +121,7 @@ existing tables.
 
 ### Customers and identity
 
-**users** — standard Laravel users + `phone` UNIQUE nullable (BD format, E.164), `phone_verified_at`, `is_staff` BOOL, `two_factor_*`. Customers and staff share the table with separate guards/roles. **Alternative:** separate `admins` table; decide at scaffold (lean: shared table + `is_staff` + permissions).
+**users** — standard Laravel users + `phone` UNIQUE nullable (BD mobile, E.164), `phone_verified_at`, `email` nullable UNIQUE (customers may register by phone only), `is_staff` BOOL, `is_active` BOOL, `app_authentication_*` (staff 2FA). Customers and staff share the table (decided at P1-2): staff use the admin session; customers use Sanctum tokens with the `customer` ability. **personal_access_tokens** — Sanctum, tokens expire (default 30 days), pruned daily.
 
 **roles / permissions / model_has_roles / …** — from `spatie/laravel-permission` (to be confirmed).
 
