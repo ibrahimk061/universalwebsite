@@ -1,11 +1,11 @@
 import type { ReactNode } from "react";
 import { ProductCard } from "@/components/product/ProductCard";
 import { Scroller } from "@/components/sections/Scroller";
+import { FaqAccordion } from "@/components/ui/FaqAccordion";
 import { Icon } from "@/components/ui/Icon";
 import { SmartLink } from "@/components/ui/SmartLink";
 import { ArtDirectedImage, StoreImage } from "@/components/ui/StoreImage";
 import type { Section, Tile } from "@/lib/api/types";
-import { jsonLd } from "@/lib/json-ld";
 import { videoEmbedUrl } from "@/lib/url";
 
 type Of<T extends Section["type"]> = Extract<Section, { type: T }>;
@@ -154,7 +154,7 @@ function renderSection(section: Section, opts: { priority: boolean; cardStyle: s
       // Sanitised by the API (RichText::clean).
       return <div className="prose-store mx-auto max-w-3xl" dangerouslySetInnerHTML={{ __html: section.html }} />;
     case "faq":
-      return <Faq section={section} />;
+      return <FaqAccordion items={section.items} className="mx-auto max-w-3xl" />;
   }
 }
 
@@ -281,32 +281,5 @@ function Categories({ section }: { section: Of<"category_showcase"> }) {
         </li>
       ))}
     </ul>
-  );
-}
-
-function Faq({ section }: { section: Of<"faq"> }) {
-  const schema = {
-    "@context": "https://schema.org",
-    "@type": "FAQPage",
-    mainEntity: section.items.map((item) => ({
-      "@type": "Question",
-      name: item.question,
-      acceptedAnswer: { "@type": "Answer", text: item.answer },
-    })),
-  };
-  return (
-    <div className="mx-auto max-w-3xl divide-y divide-line rounded-crd bg-surface ring-1 ring-line">
-      {section.items.map((item, i) => (
-        <details key={i} className="group p-5">
-          <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-semibold">
-            {item.question}
-            <Icon name="chevron-down" className="size-5 shrink-0 transition-transform group-open:rotate-180" />
-          </summary>
-          {/* Sanitised by the API (RichText::clean). */}
-          <div className="prose-store mt-3 text-muted" dangerouslySetInnerHTML={{ __html: item.answer }} />
-        </details>
-      ))}
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(schema) }} />
-    </div>
   );
 }

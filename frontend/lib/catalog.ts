@@ -1,0 +1,77 @@
+import "server-only";
+import { cacheLife, cacheTag } from "next/cache";
+import { ApiError, apiFetch } from "@/lib/api/client";
+import type { CategoryDetail, Paginated, ProductCard, ProductDetail, ResolvedPath, SitemapData } from "@/lib/api/types";
+
+/**
+ * Cached catalogue reads. Prices and stock status change during the day,
+ * so entries are refreshed every minute (tags let Laravel drop them sooner).
+ * A 404 from the API becomes null; other failures throw so a broken
+ * response is never cached and the error page is shown instead.
+ */
+
+async function orNull<T>(request: Promise<T>): Promise<T | null> {
+  try {
+    return await request;
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) return null;
+    throw error;
+  }
+}
+
+/** What a root-level path is (category, product or old URL). Null = not found. */
+export async function resolvePath(path: string): Promise<ResolvedPath | null> {
+  "use cache";
+  cacheTag("categories", "products");
+  cacheLife("minutes");
+  const body = await orNull(apiFetch<{ data: ResolvedPath }>(`/resolve?path=${encodeURIComponent(path)}`));
+  return body?.data ?? null;
+}
+
+export async function getCategory(path: string): Promise<CategoryDetail | null> {
+  "use cache";
+  cacheTag("categories", "products");
+  cacheLife("minutes");
+  const body = await orNull(apiFetch<{ data: CategoryDetail }>(`/categories/${path.split("/").map(encodeURIComponent).join("/")}`));
+  return body?.data ?? null;
+}
+
+/** A filtered or later page of a category listing. `query` comes from lib/listing.ts apiQuery(). */
+export async function getListing(query: string): Promise<Paginated<ProductCard> | null> {
+  "use cache";
+  cacheTag("products");
+  cacheLife("minutes");
+  return orNull(apiFetch<Paginated<ProductCard>>(`/products?${query}`));
+}
+
+export async function getProduct(slug: string): Promise<ProductDetail | null> {
+  "use cache";
+  cacheTag("products");
+  cacheLife("minutes");
+  const body = await orNull(apiFetch<{ data: ProductDetail }>(`/products/${encodeURIComponent(slug)}`));
+  return body?.data ?? null;
+}
+
+/** Top-level categories, prerendered at build time. Empty when the API is unreachable. */
+export async function getTopCategoryPaths(): Promise<string[]> {
+  "use cache";
+  cacheTag("categories");
+  cacheLife("minutes");
+  try {
+    const body = await apiFetch<{ data: { path: string }[] }>("/categories");
+    return body.data.map((c) => c.path);
+  } catch {
+    return [];
+  }
+}
+
+export async function getSitemap(): Promise<SitemapData> {
+  "use cache";
+  cacheTag("categories", "products");
+  cacheLife("hours");
+  try {
+    return (await apiFetch<{ data: SitemapData }>("/sitemap")).data;
+  } catch {
+    return { categories: [], products: [] };
+  }
+}

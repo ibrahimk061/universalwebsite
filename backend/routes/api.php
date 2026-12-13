@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\V1\Cart\CartController;
 use App\Http\Controllers\Api\V1\Catalog\CategoryController;
 use App\Http\Controllers\Api\V1\Catalog\ProductController;
 use App\Http\Controllers\Api\V1\Catalog\ResolvePathController;
+use App\Http\Controllers\Api\V1\Catalog\SitemapController;
 use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\MeController;
 use App\Http\Controllers\Api\V1\Orders\OrderController;
@@ -51,6 +52,7 @@ Route::middleware('throttle:120,1')->name('api.v1.')->group(function () {
         ->where('slug', '[a-z0-9\-]+')
         ->name('products.show');
     Route::get('/resolve', ResolvePathController::class)->name('resolve');
+    Route::get('/sitemap', SitemapController::class)->name('sitemap');
     Route::get('/appearance', [AppearanceController::class, 'show'])->name('appearance');
     Route::get('/sections', [AppearanceController::class, 'sections'])->name('sections');
 });
