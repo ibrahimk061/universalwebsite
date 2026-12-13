@@ -186,7 +186,7 @@ Product card shape:
 }
 ```
 
-`rating` is `null` until genuine reviews exist (Phase 2). As implemented: inactive variants are omitted; each variant also has `label` ("0–3M / Pink"); `max_qty` is `null` until the owner sets a per-order limit; `specifications` lists descriptive attributes `[{name, value}]`; `seo.description` falls back to `short_description`; `related` is `[]` until related products are built. Draft/archived products → 404. `bundle_items` (bundles only): `[{ product_name, variant_label, quantity }]`, contents for display.
+`rating` is `null` until genuine reviews exist (Phase 2). As implemented: inactive variants are omitted; each variant also has `label` ("0–3M / Pink"); `max_qty` is the Business settings "max quantity per item" (default 5); `vat` is `{ rate: "15", included_in_price: false }`: prices are VAT-exclusive and VAT is added at checkout (D-12); `specifications` lists descriptive attributes `[{name, value}]`; `seo.description` falls back to `short_description`; `related` is `[]` until related products are built. Draft/archived products → 404. `bundle_items` (bundles only): `[{ product_name, variant_label, quantity }]`, contents for display.
 
 ### `GET /search?q=romper&page=1`
 Same card shape. `q` min 2 chars. Matches name, SKU, brand, category.
@@ -238,7 +238,7 @@ Request: `{ "district": "Dhaka", "police_station": "Mirpur Model", "items": [ { 
 
 ## 4. Cart
 
-Guest carts are identified by `X-Cart-Token`; created on first add. On login the guest cart merges into the user cart (quantities summed, capped at the per-line maximum `max_qty`, a store setting).
+Guest carts are identified by `X-Cart-Token`; created on first add. On login the guest cart merges into the user cart (quantities summed, capped at the per-line maximum `max_qty` from Settings → Business settings).
 
 | Method | Path | Body |
 |---|---|---|

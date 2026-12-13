@@ -15,12 +15,14 @@ use App\Domain\Media\Models\MediaFolder;
 use App\Domain\Shipping\Models\ShippingClass;
 use App\Domain\Shipping\Models\ShippingMethod;
 use App\Domain\Shipping\Models\ShippingZone;
+use App\Domain\Tax\Models\VatRate;
 use App\Policies\ActivityPolicy;
 use App\Policies\CatalogReferencePolicy;
 use App\Policies\CategoryPolicy;
 use App\Policies\IntegrationPolicy;
 use App\Policies\MediaPolicy;
 use App\Policies\ProductPolicy;
+use App\Policies\SettingsPolicy;
 use App\Policies\ShippingPolicy;
 use App\Support\Phone\BangladeshPhone;
 use Illuminate\Auth\Notifications\ResetPassword;
@@ -48,6 +50,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(Media::class, MediaPolicy::class);
         Gate::policy(MediaFolder::class, MediaPolicy::class);
         Gate::policy(ProductVariant::class, ProductPolicy::class);
+        Gate::policy(VatRate::class, SettingsPolicy::class);
         Gate::policy(Integration::class, IntegrationPolicy::class);
         Gate::policy(IntegrationLog::class, IntegrationPolicy::class);
         foreach ([ShippingZone::class, ShippingMethod::class, ShippingClass::class] as $model) {

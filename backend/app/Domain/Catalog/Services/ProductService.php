@@ -16,6 +16,7 @@ use App\Domain\Routing\Exceptions\SlugUnavailable;
 use App\Domain\Routing\Services\RedirectManager;
 use App\Domain\Routing\Services\SlugRegistry;
 use App\Domain\Shipping\Models\ShippingClass;
+use App\Domain\Tax\Models\VatRate;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
@@ -34,7 +35,7 @@ final class ProductService
     private const PRODUCT_FIELDS = [
         'name', 'brand_id', 'attribute_set_id', 'short_description', 'intro_html', 'description_html',
         'bottom_content_html', 'key_features', 'care_instructions', 'age_guidance', 'is_featured',
-        'tax_class', 'weight_grams', 'length_mm', 'width_mm', 'height_mm', 'shipping_class_id',
+        'weight_grams', 'length_mm', 'width_mm', 'height_mm', 'shipping_class_id',
     ];
 
     private const VARIANT_FIELDS = ['sku', 'barcode', 'regular_price', 'sale_price', 'cost_price', 'stock_status', 'weight_grams', 'is_active', 'sort_order'];
@@ -60,6 +61,7 @@ final class ProductService
             $product->type = $type;
             $product->fill(array_intersect_key($data, array_flip(self::PRODUCT_FIELDS)));
             $this->checkShippingClass($product);
+            $this->applyVatRate($product, $data, $actor);
             $product->name = trim((string) ($data['name'] ?? '')) ?: throw new ProductRuleViolation('Enter a name.', 'name');
             $product->product_code = $this->productCode($data['product_code'] ?? null);
             $product->slug = $this->slug($data, null);
@@ -96,12 +98,13 @@ final class ProductService
             throw new ProductRuleViolation('The product type cannot be changed after creation.', 'type');
         }
 
-        return DB::transaction(function () use ($product, $data) {
+        return DB::transaction(function () use ($product, $data, $actor) {
             $product = Product::query()->lockForUpdate()->findOrFail($product->getKey());
             $oldSlug = $product->slug;
 
             $product->fill(array_intersect_key($data, array_flip(self::PRODUCT_FIELDS)));
             $this->checkShippingClass($product);
+            $this->applyVatRate($product, $data, $actor);
             if (array_key_exists('product_code', $data)) {
                 $product->product_code = $this->productCode($data['product_code'], $product);
             }
@@ -505,6 +508,27 @@ final class ProductService
         } catch (SlugUnavailable $e) {
             throw new ProductRuleViolation($e->getMessage(), 'slug');
         }
+    }
+
+    /**
+     * VAT rate changes what the customer pays, so it needs prices.manage.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function applyVatRate(Product $product, array $data, User $actor): void
+    {
+        if (! array_key_exists('vat_rate_id', $data)) {
+            return;
+        }
+        $id = $data['vat_rate_id'] === null || $data['vat_rate_id'] === '' ? null : (int) $data['vat_rate_id'];
+        if ($id === $product->vat_rate_id) {
+            return;
+        }
+        $this->authorize($actor, Permission::PricesManage, 'vat_rate_id');
+        if ($id !== null && ! VatRate::query()->whereKey($id)->where('is_active', true)->exists()) {
+            throw new ProductRuleViolation('Choose an active VAT rate.', 'vat_rate_id');
+        }
+        $product->vat_rate_id = $id;
     }
 
     private function checkShippingClass(Product $product): void
