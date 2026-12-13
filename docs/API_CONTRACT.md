@@ -122,7 +122,7 @@ Tree of visible categories, max 3 levels: `id, name, slug, path, url, image ({ur
 }
 ```
 
-Also returned: `id, name, slug, path, url, depth, image, breadcrumb [{name,url}], seo {title, description, canonical, robots, og_title, og_description}` (title falls back to the name, robots to `index,follow`, canonical = `STOREFRONT_URL` + url). Until products exist (P1-3b) `products` and `filters` are `[]` and an enabled price table is `[]`.
+Also returned: `id, name, slug, path, url, depth, image, breadcrumb [{name,url}], seo {title, description, canonical, robots, og_title, og_description}` (title falls back to the name, robots to `index,follow`, canonical = `STOREFRONT_URL` + url). Also `products` (first 24 cards, newest first, including sub-categories), `products_meta {current_page, per_page, total, last_page}` and `filters { brands: [{slug,name}], attributes: [{slug,name,values:[{slug,label}]}], price: {min,max} }` built only from filterable attributes and brands present in the category. Further pages: `GET /products?category=<path>&page=2`.
 
 `price_table` is `null` unless `show_price_table` is on; it lists active products in the category (max 50) from live data. All HTML is already sanitised by the API. Empty slots are `null` / `[]`.
 Query: same as `GET /products`.
@@ -155,6 +155,8 @@ Product card shape:
 
 `availability`: `in_stock` | `out_of_stock`. It is the manual stock status set by staff; there are no stock counts. A product is `in_stock` if any active variant is.
 
+**As implemented (P1-3d):** cards also carry `url` (`/slug/`); `image` is `{ id, url, alt, width, height, variant_id }` from the media library (alt falls back to the media alt, then the product name), `null` if none; `brand` is `null` when unset or hidden. Only `active` products with at least one active variant are listed. `category` takes a full category **path** (`baby/clothing`) and includes sub-categories; unknown path → 404. `price_min`/`price_max` match products whose price range overlaps. Invalid `sort`/`per_page` → 422. Cost price is never returned.
+
 ### `GET /products/{slug}`
 
 ```json
@@ -184,7 +186,7 @@ Product card shape:
 }
 ```
 
-`rating` is `null` until genuine reviews exist (Phase 2). `bundle_items` (bundles only): `[{ product_name, variant_label, quantity }]`, contents for display.
+`rating` is `null` until genuine reviews exist (Phase 2). As implemented: inactive variants are omitted; each variant also has `label` ("0–3M / Pink"); `max_qty` is `null` until the owner sets a per-order limit; `specifications` lists descriptive attributes `[{name, value}]`; `seo.description` falls back to `short_description`; `related` is `[]` until related products are built. Draft/archived products → 404. `bundle_items` (bundles only): `[{ product_name, variant_label, quantity }]`, contents for display.
 
 ### `GET /search?q=romper&page=1`
 Same card shape. `q` min 2 chars. Matches name, SKU, brand, category.
@@ -195,7 +197,8 @@ Max 8 suggestions: `{ type: product|category, label, url }`.
 Resolves any storefront path (root-level product/page/category, or a 2–3 segment category path):
 - category: `{ "data": { "type": "category", "path": "baby/clothing", "id": 7 } }`
 - redirect: `{ "data": { "type": "redirect", "redirect_to": "/baby-care/clothing/", "status": 301 } }` (hit counter incremented)
-- product / page: added with those modules (`{ type, slug }`).
+- product: `{ "data": { "type": "product", "slug": "cotton-romper", "id": 41 } }` (published products with an active variant only)
+- page: added with P1-9.
 Paths are matched without leading/trailing slashes and lower-cased. More than 3 segments → `404`.
 Root-level URLs are the owner's choice (2026-12-13), so the storefront calls this for every root path that is not a fixed route. Unknown path → `404`.
 

@@ -1,0 +1,141 @@
+<?php
+
+namespace App\Http\Resources\Api\V1;
+
+use App\Domain\Catalog\Enums\ProductType;
+use App\Domain\Catalog\Models\AttributeValue;
+use App\Domain\Catalog\Models\BundleItem;
+use App\Domain\Catalog\Models\Category;
+use App\Domain\Catalog\Models\Product;
+use App\Domain\Catalog\Models\ProductImage;
+use App\Domain\Catalog\Models\ProductVariant;
+use App\Domain\Content\Models\Faq;
+use App\Support\Html\RichText;
+use App\Support\Money\Money;
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
+
+/**
+ * GET /products/{slug}. Never exposes cost price or inactive variants.
+ *
+ * @property Product $resource
+ */
+class ProductDetailResource extends JsonResource
+{
+    /** @param list<Category> $breadcrumb */
+    public function __construct(Product $product, private readonly array $breadcrumb)
+    {
+        parent::__construct($product);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function toArray(Request $request): array
+    {
+        $p = $this->resource;
+        $seo = $p->seo;
+
+        return [
+            ...ProductPayload::card($p),
+            'short_description' => $p->short_description,
+            'description_html' => RichText::clean($p->description_html),
+            'key_features' => array_values(array_filter((array) $p->key_features, 'is_string')),
+            'care_instructions' => $p->care_instructions,
+            'age_guidance' => $p->age_guidance,
+            'breadcrumb' => [
+                ...array_map(fn (Category $c) => ['name' => $c->name, 'url' => $c->url()], $this->breadcrumb),
+                ['name' => $p->name, 'url' => $p->url()],
+            ],
+            'images' => $p->images->map(fn (ProductImage $i) => ProductPayload::image($i, $p->name))->filter()->values()->all(),
+            'attributes' => $this->variationAttributes(),
+            'specifications' => $this->specifications(),
+            'variants' => $p->variants->map(fn (ProductVariant $v) => [
+                'id' => $v->id,
+                'sku' => $v->sku,
+                'options' => $v->attributeValues->mapWithKeys(fn (AttributeValue $val) => [$val->attribute->slug => $val->slug])->all(),
+                'label' => $v->attributeValues->pluck('label')->implode(' / ') ?: null,
+                'price' => Money::toArray($v->currentPrice()),
+                'regular_price' => Money::toArray($v->regular_price),
+                'availability' => $v->stock_status->value,
+                // Per-order quantity limit is a business rule not yet decided by the owner.
+                'max_qty' => null,
+                'image_id' => $p->images->firstWhere('variant_id', $v->id)?->id,
+            ])->values()->all(),
+            'bundle_items' => $p->type === ProductType::Bundle
+                ? $p->bundleItems->map(fn (BundleItem $b) => [
+                    'product_name' => $b->componentVariant->product->name,
+                    'variant_label' => $b->componentVariant->attributeValues->pluck('label')->implode(' / ') ?: null,
+                    'quantity' => $b->quantity,
+                ])->values()->all()
+                : null,
+            'related' => [],
+            'seo' => [
+                'title' => $seo?->meta_title ?: $p->name,
+                'description' => $seo?->meta_description ?: $p->short_description,
+                'canonical' => config('store.storefront_url').$p->url(),
+                'robots' => $seo?->robots ?: 'index,follow',
+                'og_title' => $seo?->og_title ?: null,
+                'og_description' => $seo?->og_description ?: null,
+            ],
+            'content' => [
+                'intro_html' => RichText::clean($p->intro_html),
+                'bottom_html' => RichText::clean($p->bottom_content_html),
+                'faqs' => $p->faqs->where('is_active', true)
+                    ->map(fn (Faq $f) => ['question' => $f->question, 'answer_html' => RichText::clean($f->answer_html) ?? ''])
+                    ->values()->all(),
+            ],
+            // Only genuine reviews will ever fill this (Phase 2). Never fabricated.
+            'rating' => null,
+        ];
+    }
+
+    /**
+     * Variation attributes with only the values used by active variants.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function variationAttributes(): array
+    {
+        $values = $this->resource->variants->flatMap(fn (ProductVariant $v) => $v->attributeValues)->unique('id');
+
+        return $values->groupBy('attribute_id')
+            ->map(function ($group) {
+                $attribute = $group->first()->attribute;
+
+                return [
+                    'slug' => $attribute->slug,
+                    'name' => $attribute->name,
+                    'display' => $attribute->display_type->value,
+                    'sort' => $attribute->sort_order,
+                    'values' => $group->sortBy('sort_order')->map(fn (AttributeValue $v) => array_filter([
+                        'slug' => $v->slug,
+                        'label' => $v->label,
+                        'swatch' => $v->swatch_hex,
+                    ], fn ($x) => $x !== null))->values()->all(),
+                ];
+            })
+            ->sortBy('sort')
+            ->map(fn (array $a) => array_diff_key($a, ['sort' => true]))
+            ->values()->all();
+    }
+
+    /**
+     * Descriptive details, e.g. [{ name: "Material", value: "Cotton" }].
+     *
+     * @return list<array{name: string, value: string}>
+     */
+    private function specifications(): array
+    {
+        return $this->resource->attributeValues
+            ->groupBy('attribute_id')
+            ->map(fn ($group) => [
+                'name' => $group->first()->attribute->name,
+                'value' => $group->sortBy('sort_order')->pluck('label')->implode(', '),
+                'sort' => $group->first()->attribute->sort_order,
+            ])
+            ->sortBy('sort')
+            ->map(fn (array $s) => ['name' => $s['name'], 'value' => $s['value']])
+            ->values()->all();
+    }
+}
