@@ -1,0 +1,94 @@
+name: Release build
+
+# Builds ready-to-upload packages for cPanel hosting (docs/DEPLOY_CPANEL.md).
+# Nothing is deployed automatically: download the two zip files from the run's
+# "Artifacts" and upload them in cPanel. No secrets are needed or stored here.
+
+on:
+  workflow_dispatch:
+    inputs:
+      site_url:
+        description: "Storefront address, e.g. https://staging.example.com"
+        required: true
+      api_base_url:
+        description: "Laravel API address, e.g. https://api-staging.example.com/api/v1"
+        required: true
+      store_name:
+        description: "Store name (fallback if the API is unreachable during the build)"
+        required: true
+        default: "BUBELLE"
+      site_indexable:
+        description: "Let search engines index the site (true only for the live store)"
+        required: true
+        default: "false"
+        type: choice
+        options: ["false", "true"]
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Backend package
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.3"
+          extensions: mbstring, intl, pdo_mysql, zip, bcmath, gd
+          coverage: none
+      - name: Install production dependencies
+        working-directory: backend
+        run: composer install --no-dev --optimize-autoloader --no-interaction --no-progress --prefer-dist
+      - name: Publish admin panel assets
+        # Filament's CSS/JS are git-ignored; publish them so the host needs no build step.
+        working-directory: backend
+        run: php artisan filament:assets
+      - name: Package
+        run: |
+          cd backend
+          # A fresh checkout holds no uploads, logs or caches, only .gitkeep files, so
+          # unzipping over a live site never overwrites .env or uploaded media.
+          zip -qr ../backend-release.zip . -x ".env" "tests/*" "phpunit.xml" "node_modules/*"
+          cd .. && unzip -l backend-release.zip | tail -1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: backend-release
+          path: backend-release.zip
+          retention-days: 14
+
+  frontend:
+    name: Storefront package
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - name: Build (standalone)
+        env:
+          NEXT_OUTPUT: standalone
+          SITE_URL: ${{ inputs.site_url }}
+          API_BASE_URL: ${{ inputs.api_base_url }}
+          STORE_NAME: ${{ inputs.store_name }}
+          SITE_INDEXABLE: ${{ inputs.site_indexable }}
+        run: npm run build
+      - name: Package
+        run: |
+          # server.js needs the static assets and public files next to it.
+          cp -r .next/static .next/standalone/.next/static
+          if [ -d public ]; then cp -r public .next/standalone/public; fi
+          cd .next/standalone && zip -qr ../../../storefront-release.zip . && cd ../../..
+          unzip -l storefront-release.zip | tail -1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: storefront-release
+          path: storefront-release.zip
+          retention-days: 14

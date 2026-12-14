@@ -23,3 +23,5 @@ See the root `README.md` for setup and `.env.example` for configuration.
 Local run against a local API: set `IMAGE_OPTIMIZATION=false` (the optimiser refuses localhost images).
 Checks: `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`. The build works without
 the API (pages render a plain shell and refresh within a minute once the API answers).
+
+Release builds for cPanel / plain Node hosting: `NEXT_OUTPUT=standalone npm run build` produces `.next/standalone/server.js` (copy `.next/static` into it). The `Release build` GitHub workflow does this; see `docs/DEPLOY_CPANEL.md`.
