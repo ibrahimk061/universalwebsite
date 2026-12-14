@@ -41,6 +41,7 @@ Route::middleware(['auth:sanctum', EnsureActiveCustomer::class, 'throttle:60,1']
     ->prefix('me')->name('api.v1.me.')->group(function () {
         Route::get('/', [MeController::class, 'show'])->name('show');
         Route::patch('/', [MeController::class, 'update'])->name('update');
+        Route::get('/orders', [MeController::class, 'orders'])->name('orders');
     });
 
 // Public catalog (docs/API_CONTRACT.md §2). 120/min per IP.

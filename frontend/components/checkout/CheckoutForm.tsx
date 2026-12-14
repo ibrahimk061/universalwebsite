@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Summary } from "@/components/cart/Summary";
-import type { ApiErrorEnvelope, Cart, OrderView, ShippingArea, Totals } from "@/lib/api/types";
+import type { ApiErrorEnvelope, Cart, Customer, OrderView, ShippingArea, Totals } from "@/lib/api/types";
 import { announceCart, call, fieldError, isBdMobile } from "@/lib/cart-client";
 
 type Form = {
@@ -37,8 +37,21 @@ export function CheckoutForm({ areas }: { areas: ShippingArea[] }) {
   const [placing, setPlacing] = useState(false);
   const attempt = useRef<{ key: string; payload: string } | null>(null);
 
+  const [signedInAs, setSignedInAs] = useState<string | null>(null);
+
   useEffect(() => {
     call<Cart>("/api/cart/").then((r) => (r.ok ? setCart(r.data) : setLoadError(r.error.message)));
+    // Signed-in customers: fill empty fields from the account (they can still change them for this order).
+    call<Customer>("/api/me/").then((r) => {
+      if (!r.ok) return;
+      setSignedInAs(r.data.name);
+      setForm((f) => ({
+        ...f,
+        name: f.name || r.data.name,
+        phone: f.phone || r.data.phone.replace(/^\+88/, ""),
+        email: f.email || (r.data.email ?? ""),
+      }));
+    });
   }, []);
 
   const stations = areas.find((a) => a.district === form.district)?.police_stations ?? [];
@@ -165,6 +178,19 @@ export function CheckoutForm({ areas }: { areas: ShippingArea[] }) {
       <div className="space-y-8 lg:col-span-2">
         <fieldset className="space-y-4 rounded-crd bg-surface p-5 ring-1 ring-line">
           <legend className="px-1 font-display text-lg font-extrabold">Your details</legend>
+          <p className="text-sm text-muted">
+            {signedInAs !== null ? (
+              <>Signed in as {signedInAs}. This order will appear in your account.</>
+            ) : (
+              <>
+                Have an account?{" "}
+                <Link href="/login/?next=/checkout/" className="font-semibold text-primary underline">
+                  Sign in
+                </Link>{" "}
+                to see this order later in your account. Or just continue as a guest.
+              </>
+            )}
+          </p>
           <Field id="name" label="Full name" error={err("name", "customer.name")}>
             <input id="name" autoComplete="name" value={form.name} onChange={(e) => update("name", e.target.value)} aria-invalid={!!err("name", "customer.name")} aria-describedby="name-error" className={input} />
           </Field>

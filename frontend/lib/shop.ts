@@ -6,12 +6,16 @@ import { readServerEnv } from "@/lib/env";
  * Backend-for-frontend calls for the cart, checkout and order pages. The
  * browser only talks to this storefront's /api/* routes; the cart token
  * lives in an httpOnly cookie (never readable by page scripts) and is sent
- * to Laravel as X-Cart-Token. The shopper's IP is passed on (with the shared
- * secret) so Laravel's per-IP rate limits count shoppers, not this server.
+ * to Laravel as X-Cart-Token. A signed-in customer's API token lives in the
+ * httpOnly "auth" cookie and is sent as a Bearer token. The shopper's IP is
+ * passed on (with the shared secret) so Laravel's per-IP rate limits count
+ * shoppers, not this server.
  */
 
 export const CART_COOKIE = "cart";
+export const AUTH_COOKIE = "auth";
 const CART_COOKIE_DAYS = 30;
+const AUTH_TOKEN = /^[A-Za-z0-9_|]{20,200}$/;
 
 export type ShopResult = { status: number; body: unknown };
 
@@ -27,13 +31,27 @@ function clientIp(request: Request): string | null {
 export async function shopFetch(
   request: Request,
   path: string,
-  init: { method?: string; body?: unknown; headers?: Record<string, string>; withCart?: boolean } = {},
+  init: {
+    method?: string;
+    body?: unknown;
+    headers?: Record<string, string>;
+    withCart?: boolean;
+    /** Send the signed-in customer's token (default true). */
+    withAuth?: boolean;
+    /** Which cookie a `data.token` in the response belongs to (default the cart). */
+    tokenCookie?: "cart" | "auth";
+    /** Account calls: a 401 is the answer, no guest retry. */
+    requiresAuth?: boolean;
+  } = {},
 ): Promise<ShopResult> {
   const env = readServerEnv();
   const jar = await cookies();
   const headers = new Headers({ Accept: "application/json", ...init.headers });
   const cartToken = init.withCart === false ? undefined : jar.get(CART_COOKIE)?.value;
   if (cartToken && /^[A-Za-z0-9]{20,100}$/.test(cartToken)) headers.set("X-Cart-Token", cartToken);
+  const authToken = init.withAuth === false ? undefined : jar.get(AUTH_COOKIE)?.value;
+  const sentAuth = authToken !== undefined && AUTH_TOKEN.test(authToken);
+  if (sentAuth) headers.set("Authorization", `Bearer ${authToken}`);
   if (env.storefrontSecret !== null) {
     headers.set("X-Storefront-Secret", env.storefrontSecret);
     const ip = clientIp(request);
@@ -53,23 +71,39 @@ export async function shopFetch(
   } catch {
     return { status: 503, body: { error: { code: "unavailable", message: "The shop is not reachable right now. Please try again." } } };
   }
+  // An expired or revoked sign-in: forget it and carry on as a guest (the cart must keep working).
+  if (response.status === 401 && sentAuth) {
+    jar.delete(AUTH_COOKIE);
+    if (!init.requiresAuth) return shopFetch(request, path, { ...init, withAuth: false });
+  }
   const body: unknown = await response.json().catch(() => null);
 
-  // A new cart's token comes back once: keep it in the cookie and never hand it to the page.
-  const data = (body as { data?: { token?: unknown } } | null)?.data;
+  // Tokens come back once: keep them in httpOnly cookies and never hand them to the page.
+  const data = (body as { data?: { token?: unknown; expires_in_minutes?: unknown } } | null)?.data;
   if (data && typeof data === "object" && "token" in data) {
     if (typeof data.token === "string" && data.token !== "") {
-      jar.set(CART_COOKIE, data.token, {
+      const auth = init.tokenCookie === "auth";
+      const minutes = typeof data.expires_in_minutes === "number" && data.expires_in_minutes > 0 ? data.expires_in_minutes : 60 * 24 * 30;
+      jar.set(auth ? AUTH_COOKIE : CART_COOKIE, data.token, {
         httpOnly: true,
         sameSite: "lax",
         secure: env.siteUrl.startsWith("https://"),
         path: "/",
-        maxAge: CART_COOKIE_DAYS * 24 * 60 * 60,
+        maxAge: auth ? minutes * 60 : CART_COOKIE_DAYS * 24 * 60 * 60,
       });
     }
     delete (data as { token?: unknown }).token;
   }
   return { status: response.status, body };
+}
+
+/** Whether this browser holds a sign-in cookie (not whether it is still valid). */
+export async function hasAuthCookie(): Promise<boolean> {
+  return (await cookies()).has(AUTH_COOKIE);
+}
+
+export async function clearAuthCookie(): Promise<void> {
+  (await cookies()).delete(AUTH_COOKIE);
 }
 
 /**

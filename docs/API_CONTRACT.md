@@ -399,7 +399,11 @@ Same access rules as the lookup (token, or the owning customer's Bearer token; o
 | `PUT/DELETE` | `/me/addresses/{id}` | own addresses only |
 | `GET/POST/DELETE` | `/me/wishlist` | Phase 2 |
 
-**Implemented in P1-2b:** register, login, logout, password forgot/reset, `GET/PATCH /me`. Addresses wait for the delivery-area model (D-5); `/me/orders` comes with P1-6.
+**Implemented in P1-2b:** register, login, logout, password forgot/reset, `GET/PATCH /me`. Addresses wait for the delivery-area model (D-5).
+
+**`GET /me/orders?page=` (built, P1-9f):** the customer's own orders, newest first, 10 per page: `{ data: [{ reference, status, placed_at, item_count (lines), total {money}, can_cancel }], meta {current_page,last_page,per_page,total} }`. Only orders placed while signed in are linked; guest orders with the same phone are **not** attached, because phones are unverified (D-4). Order detail: `GET /orders/{reference}` with the Bearer token (no `t` needed). `/me/orders/{reference}` is not a separate route.
+
+**Storefront (P1-9f):** the browser never sees the API token. `/api/auth/login|register` keep it in an httpOnly `auth` cookie (SameSite=Lax, Secure on https, lifetime = `expires_in_minutes`); every storefront API route sends it as `Authorization: Bearer`. On a 401 the storefront drops the cookie and retries the call as a guest, so a stale sign-in never breaks the cart. `/api/auth/logout` revokes the token in Laravel and deletes the cookie. Pages: `/login/`, `/register/`, `/forgot-password/`, `/reset-password/` (target of the reset email), `/account/` (all noindex).
 
 Token response:
 
