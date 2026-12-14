@@ -14,6 +14,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${siteUrl}/` },
     ...data.categories.map((c) => entry(c.url, c.updated_at)),
     ...data.products.map((p) => entry(p.url, p.updated_at)),
-    ...(data.pages ?? []).map((p) => entry(p.url, p.updated_at)),
+    ...data.pages.map((p) => entry(p.url, p.updated_at)),
   ];
 }

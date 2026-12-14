@@ -4,13 +4,7 @@ import { CategoryView } from "@/components/catalog/CategoryView";
 import { ContentPageView } from "@/components/content/ContentPageView";
 import { ProductView } from "@/components/product/ProductView";
 import { getAppearance } from "@/lib/appearance";
-import {
-  getCategory,
-  getPage,
-  getProduct,
-  getTopCategoryPaths,
-  resolvePath,
-} from "@/lib/catalog";
+import { getCategory, getPage, getProduct, getTopCategoryPaths, resolvePath } from "@/lib/catalog";
 import { readServerEnv } from "@/lib/env";
 import { pageMetadata } from "@/lib/seo";
 import { safeHref } from "@/lib/url";
@@ -33,20 +27,12 @@ export const ensureStatic = "navigation";
 export async function generateStaticParams(): Promise<{ path: string[] }[]> {
   const paths = await getTopCategoryPaths();
   // Cache Components needs at least one entry; the placeholder renders a 404 without calling the API.
-  return (paths.length > 0 ? paths : [PLACEHOLDER]).map((p) => ({
-    path: p.split("/"),
-  }));
+  return (paths.length > 0 ? paths : [PLACEHOLDER]).map((p) => ({ path: p.split("/") }));
 }
 
 type Target =
-  | {
-      kind: "category";
-      data: NonNullable<Awaited<ReturnType<typeof getCategory>>>;
-    }
-  | {
-      kind: "product";
-      data: NonNullable<Awaited<ReturnType<typeof getProduct>>>;
-    }
+  | { kind: "category"; data: NonNullable<Awaited<ReturnType<typeof getCategory>>> }
+  | { kind: "product"; data: NonNullable<Awaited<ReturnType<typeof getProduct>>> }
   | { kind: "page"; data: NonNullable<Awaited<ReturnType<typeof getPage>>> }
   | { kind: "redirect"; to: string; permanent: boolean }
   | null;
@@ -57,15 +43,12 @@ async function load(segments: string[]): Promise<Target> {
   if (decoded.length > 3 || !decoded.every((s) => SEGMENT.test(s))) return null;
   const path = decoded.join("/");
   // One URL per page: /Baby/ → /baby/.
-  if (segments.join("/") !== path)
-    return { kind: "redirect", to: `/${path}/`, permanent: true };
+  if (segments.join("/") !== path) return { kind: "redirect", to: `/${path}/`, permanent: true };
   const resolved = await resolvePath(path);
   if (resolved === null) return null;
   if (resolved.type === "redirect") {
     const to = safeHref(resolved.redirect_to);
-    return to !== null && to.startsWith("/")
-      ? { kind: "redirect", to, permanent: resolved.status === 301 }
-      : null;
+    return to !== null && to.startsWith("/") ? { kind: "redirect", to, permanent: resolved.status === 301 } : null;
   }
   if (resolved.type === "category") {
     const data = await getCategory(resolved.path);
@@ -79,25 +62,13 @@ async function load(segments: string[]): Promise<Target> {
   return data && { kind: "product", data };
 }
 
-export async function generateMetadata({
-  params,
-}: PageProps<"/[...path]">): Promise<Metadata> {
+export async function generateMetadata({ params }: PageProps<"/[...path]">): Promise<Metadata> {
   const target = await load((await params).path);
-  if (target === null || target.kind === "redirect")
-    return { robots: { index: false, follow: false } };
+  if (target === null || target.kind === "redirect") return { robots: { index: false, follow: false } };
   const { siteIndexable, siteUrl } = readServerEnv();
   const image =
-    target.kind === "product"
-      ? (target.data.images[0]?.url ?? null)
-      : target.kind === "category"
-        ? (target.data.image?.url ?? null)
-        : null;
-  return pageMetadata(target.data.seo, {
-    siteIndexable,
-    siteUrl,
-    path: target.data.url,
-    image,
-  });
+    target.kind === "product" ? (target.data.images[0]?.url ?? null) : target.kind === "category" ? (target.data.image?.url ?? null) : null;
+  return pageMetadata(target.data.seo, { siteIndexable, siteUrl, path: target.data.url, image });
 }
 
 export default async function CatalogPage({ params }: PageProps<"/[...path]">) {
