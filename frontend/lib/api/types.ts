@@ -5,7 +5,12 @@
 
 export type Money = { amount: number; currency: string; formatted: string };
 
-export type Image = { url: string; alt: string; width: number | null; height: number | null };
+export type Image = {
+  url: string;
+  alt: string;
+  width: number | null;
+  height: number | null;
+};
 
 export type ProductCard = {
   id: number;
@@ -19,21 +24,62 @@ export type ProductCard = {
   brand: { name: string; slug: string } | null;
 };
 
-export type MenuItem = { label: string; url: string; new_tab: boolean; children: MenuItem[] };
-export type Menu = { title: string | null; style: string | null; items: MenuItem[] };
-export type MenuLocation = "primary" | "top_bar" | "header_cta" | "mobile" | "footer_1" | "footer_2" | "footer_3";
+export type MenuItem = {
+  label: string;
+  url: string;
+  new_tab: boolean;
+  children: MenuItem[];
+};
+export type Menu = {
+  title: string | null;
+  style: string | null;
+  items: MenuItem[];
+};
+export type MenuLocation =
+  | "primary"
+  | "top_bar"
+  | "header_cta"
+  | "mobile"
+  | "footer_1"
+  | "footer_2"
+  | "footer_3";
 
 export type Widget =
   | { type: "text"; data: { title: string | null; html: string | null } }
-  | { type: "links"; data: { title: string | null; links: { label: string; url: string }[] } }
+  | {
+      type: "links";
+      data: { title: string | null; links: { label: string; url: string }[] };
+    }
   | {
       type: "contact";
-      data: { title: string | null; phone: string | null; email: string | null; address: string | null; hours: string | null };
+      data: {
+        title: string | null;
+        phone: string | null;
+        email: string | null;
+        address: string | null;
+        hours: string | null;
+      };
     }
-  | { type: "social"; data: { title: string | null } & Partial<Record<SocialNetwork, string | null>> }
+  | {
+      type: "social";
+      data: { title: string | null } & Partial<
+        Record<SocialNetwork, string | null>
+      >;
+    }
   | { type: "payment_icons"; data: { title: string | null; icons: string[] } };
-export type SocialNetwork = "facebook" | "instagram" | "youtube" | "tiktok" | "linkedin" | "pinterest";
-export type WidgetArea = "footer_1" | "footer_2" | "footer_3" | "footer_4" | "footer_bottom";
+export type SocialNetwork =
+  | "facebook"
+  | "instagram"
+  | "youtube"
+  | "tiktok"
+  | "linkedin"
+  | "pinterest";
+export type WidgetArea =
+  | "footer_1"
+  | "footer_2"
+  | "footer_3"
+  | "footer_4"
+  | "footer_bottom";
 
 export type Banner = {
   id: string;
@@ -47,10 +93,23 @@ export type Banner = {
   frequency: BannerFrequency;
   ends_at: string | null;
 };
-export type BannerFrequency = "every_visit" | "once_per_session" | "once_per_day" | "once";
+export type BannerFrequency =
+  | "every_visit"
+  | "once_per_session"
+  | "once_per_day"
+  | "once";
 
 export type ThemeColors = Record<
-  "primary" | "secondary" | "accent" | "background" | "surface" | "text" | "muted" | "success" | "warning" | "danger",
+  | "primary"
+  | "secondary"
+  | "accent"
+  | "background"
+  | "surface"
+  | "text"
+  | "muted"
+  | "success"
+  | "warning"
+  | "danger",
   string
 >;
 
@@ -81,23 +140,63 @@ export type Appearance = {
   banners: Banner[];
 };
 
-type SectionBase = { id: string; title: string | null; variant: string; visible_on: "all" | "mobile" | "desktop" };
-export type Tile = { image: Image | null; label: string | null; link: string | null };
+type SectionBase = {
+  id: string;
+  title: string | null;
+  variant: string;
+  visible_on: "all" | "mobile" | "desktop";
+};
+export type Tile = {
+  image: Image | null;
+  label: string | null;
+  link: string | null;
+};
 
 export type Section = SectionBase &
   (
     | {
         type: "hero_slider";
-        slides: { image: Image | null; mobile_image: Image | null; heading: string | null; text: string | null; cta_label: string | null; link: string | null }[];
+        slides: {
+          image: Image | null;
+          mobile_image: Image | null;
+          heading: string | null;
+          text: string | null;
+          cta_label: string | null;
+          link: string | null;
+        }[];
         tiles: Tile[];
       }
-    | { type: "image_banner"; image: Image | null; mobile_image: Image | null; link: string | null }
+    | {
+        type: "image_banner";
+        image: Image | null;
+        mobile_image: Image | null;
+        link: string | null;
+      }
     | { type: "dual_promo"; tiles: Tile[] }
     | { type: "marquee"; messages: string[]; link: string | null }
-    | { type: "product_grid"; source: string; products: ProductCard[]; view_all_link: string | null }
-    | { type: "category_showcase"; categories: { id: number; name: string; url: string; image: Image | null }[] }
-    | { type: "service_cards"; cards: { icon: string; title: string; text: string | null }[] }
-    | { type: "testimonials"; items: { name: string; location: string | null; quote: string }[] }
+    | {
+        type: "product_grid";
+        source: string;
+        products: ProductCard[];
+        view_all_link: string | null;
+      }
+    | {
+        type: "category_showcase";
+        categories: {
+          id: number;
+          name: string;
+          url: string;
+          image: Image | null;
+        }[];
+      }
+    | {
+        type: "service_cards";
+        cards: { icon: string; title: string; text: string | null }[];
+      }
+    | {
+        type: "testimonials";
+        items: { name: string; location: string | null; quote: string }[];
+      }
     | { type: "video"; url: string }
     | { type: "rich_text"; html: string }
     | { type: "faq"; items: { question: string; answer: string }[] }
@@ -121,15 +220,25 @@ export type Seo = {
 export type ResolvedPath =
   | { type: "category"; path: string; id: number }
   | { type: "product"; slug: string; id: number }
+  | { type: "page"; slug: string; id: number }
   | { type: "redirect"; redirect_to: string; status: number };
 
 export type ListingFilters = {
   brands: { slug: string; name: string }[];
-  attributes: { slug: string; name: string; values: { slug: string; label: string }[] }[];
+  attributes: {
+    slug: string;
+    name: string;
+    values: { slug: string; label: string }[];
+  }[];
   price: { min: number | null; max: number | null };
 };
 
-export type PageMeta = { current_page: number; per_page: number; total: number; last_page: number };
+export type PageMeta = {
+  current_page: number;
+  per_page: number;
+  total: number;
+  last_page: number;
+};
 
 export type CategoryDetail = {
   id: number;
@@ -144,7 +253,14 @@ export type CategoryDetail = {
   content: {
     intro_html: string | null;
     bottom_html: string | null;
-    price_table: { name: string; url: string; price: Money; availability: "in_stock" | "out_of_stock" }[] | null;
+    price_table:
+      | {
+          name: string;
+          url: string;
+          price: Money;
+          availability: "in_stock" | "out_of_stock";
+        }[]
+      | null;
     faqs: Faq[];
   };
   filters: ListingFilters;
@@ -184,22 +300,46 @@ export type ProductDetail = Omit<ProductCard, "image"> & {
   specifications: { name: string; value: string }[];
   variants: ProductVariant[];
   vat: { rate: string; included_in_price: boolean };
-  bundle_items: { product_name: string; variant_label: string | null; quantity: number }[] | null;
+  bundle_items:
+    | { product_name: string; variant_label: string | null; quantity: number }[]
+    | null;
   seo: Seo;
-  content: { intro_html: string | null; bottom_html: string | null; faqs: Faq[] };
+  content: {
+    intro_html: string | null;
+    bottom_html: string | null;
+    faqs: Faq[];
+  };
   rating: null;
 };
 
-export type Paginated<T> = { data: T[]; meta: PageMeta & Record<string, unknown> };
+export type Paginated<T> = {
+  data: T[];
+  meta: PageMeta & Record<string, unknown>;
+};
 
 export type SitemapData = {
   categories: { url: string; updated_at: string | null }[];
   products: { url: string; updated_at: string | null }[];
+  pages: { url: string; updated_at: string | null }[];
+};
+
+export type ContentPage = {
+  id: number;
+  title: string;
+  slug: string;
+  url: string;
+  body_html: string;
+  updated_at: string | null;
+  seo: Seo;
+  faqs: { question: string; answer_html: string }[];
 };
 
 // ---- Cart, checkout, orders (docs/API_CONTRACT.md §3–5) ----
 
-export type CartNotice = "price_changed" | "unavailable" | "quantity_over_limit";
+export type CartNotice =
+  | "price_changed"
+  | "unavailable"
+  | "quantity_over_limit";
 
 export type CartItem = {
   id: number;
@@ -218,9 +358,21 @@ export type CartItem = {
   notices: CartNotice[];
 };
 
-export type Totals = { subtotal: Money; vat: Money; discount: Money; shipping: Money | null; total: Money };
+export type Totals = {
+  subtotal: Money;
+  vat: Money;
+  discount: Money;
+  shipping: Money | null;
+  total: Money;
+};
 
-export type ShippingOption = { id: number; type: string; title: string; cost: Money; selected?: boolean };
+export type ShippingOption = {
+  id: number;
+  type: string;
+  title: string;
+  cost: Money;
+  selected?: boolean;
+};
 
 export type Cart = {
   items: CartItem[];
@@ -230,7 +382,11 @@ export type Cart = {
   valid_for_checkout: boolean;
 };
 
-export type ShippingArea = { district: string; police_stations: string[]; served: boolean };
+export type ShippingArea = {
+  district: string;
+  police_stations: string[];
+  served: boolean;
+};
 
 export type OrderView = {
   reference: string;
@@ -241,12 +397,33 @@ export type OrderView = {
   placed_at: string;
   can_cancel: boolean;
   customer: { name: string; phone: string };
-  address: { district: string; police_station: string; address_line: string | null; landmark: string | null } | null;
+  address: {
+    district: string;
+    police_station: string;
+    address_line: string | null;
+    landmark: string | null;
+  } | null;
   shipping: { title: string | null; cost: Money };
-  items: { product_name: string; variant_label: string | null; sku: string; quantity: number; unit_price: Money; line_total: Money; vat_rate: string; vat: Money }[];
+  items: {
+    product_name: string;
+    variant_label: string | null;
+    sku: string;
+    quantity: number;
+    unit_price: Money;
+    line_total: Money;
+    vat_rate: string;
+    vat: Money;
+  }[];
   totals: Required<{ [K in keyof Totals]: Money }>;
   timeline: { status: string; at: string | null }[];
   access_token?: string;
 };
 
-export type ApiErrorEnvelope = { error: { code: string; message: string; fields?: Record<string, string[]>; details?: Record<string, unknown> } };
+export type ApiErrorEnvelope = {
+  error: {
+    code: string;
+    message: string;
+    fields?: Record<string, string[]>;
+    details?: Record<string, unknown>;
+  };
+};

@@ -187,9 +187,9 @@ Delivery follows the owner's FlowTech store (D-5, 2026-12-13). Amounts are paisa
 
 **seo_metadata** — polymorphic, one row per owner: `seoable_type`, `seoable_id`, `meta_title`, `meta_description`, `robots`, `og_title`, `og_description`, `og_image_path`. Canonical URLs are computed from the live path, not stored, so they cannot go stale. Morph types use short names (`category`, later `product`, `page`).
 
-**faqs** — `id`, `faqable_type`, `faqable_id` (polymorphic: category, product; pages later), `question` VARCHAR(255), `answer_html` TEXT (sanitised), `sort_order`, `is_active`, timestamps. Index (`faqable_type`,`faqable_id`,`sort_order`). Used for the FAQ accordion and FAQPage JSON-LD.
+**faqs** — `id`, `faqable_type`, `faqable_id` (polymorphic: category, product, page), `question` VARCHAR(255), `answer_html` TEXT (sanitised), `sort_order`, `is_active`, timestamps. Index (`faqable_type`,`faqable_id`,`sort_order`). Used for the FAQ accordion and FAQPage JSON-LD.
 
-**pages** — `id`, `title`, `slug`, `body` (sanitised), `status`, timestamps. Policy pages (shipping, returns, privacy, terms) live here; **text supplied by the owner (D-9).**
+**pages** — `id`, `title` VARCHAR(191), `slug` VARCHAR(120) UNIQUE (also claimed in `slugs`, morph `page`), `body_html` LONGTEXT (sanitised), `status` (`draft`/`published`, indexed), timestamps; SEO via `seo_metadata`, FAQ via `faqs` (built, P1-9e). Policy pages (shipping, returns, privacy, terms) live here; **text supplied by the owner (D-9).**
 
 **activity_log** — from `spatie/laravel-activitylog` (to be confirmed): causer, subject, event, old/new properties.
 

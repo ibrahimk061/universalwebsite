@@ -5,13 +5,14 @@ namespace App\Http\Controllers\Api\V1\Catalog;
 use App\Domain\Catalog\Models\Category;
 use App\Domain\Catalog\Models\Product;
 use App\Domain\Catalog\Queries\CategoryTree;
+use App\Domain\Content\Models\Page;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
 
 /**
  * GET /sitemap (docs/API_CONTRACT.md §2): every indexable public URL with
  * its last change, for the storefront's sitemap.xml. Only visible
- * categories and published products with an active variant; pages whose
+ * categories, published products with an active variant and published pages; pages whose
  * SEO robots setting says "noindex" are left out.
  */
 class SitemapController extends Controller
@@ -42,7 +43,14 @@ class SitemapController extends Controller
             ->map(fn (Product $p) => ['url' => $p->url(), 'updated_at' => $p->updated_at?->toIso8601String()])
             ->values()->all();
 
-        return response()->json(['data' => ['categories' => $categories, 'products' => $products]])
+        $pages = Page::query()->published()
+            ->whereDoesntHave('seo', $noindex)
+            ->orderBy('slug')
+            ->get(['id', 'slug', 'updated_at'])
+            ->map(fn (Page $p) => ['url' => $p->url(), 'updated_at' => $p->updated_at?->toIso8601String()])
+            ->values()->all();
+
+        return response()->json(['data' => ['categories' => $categories, 'products' => $products, 'pages' => $pages]])
             ->header('Cache-Control', 'public, max-age=300');
     }
 }
