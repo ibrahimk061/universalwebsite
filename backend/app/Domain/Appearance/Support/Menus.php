@@ -6,6 +6,7 @@ use App\Domain\Appearance\Exceptions\AppearanceRuleViolation;
 use App\Domain\Catalog\Models\Category;
 use App\Domain\Catalog\Models\Product;
 use App\Domain\Catalog\Queries\CategoryTree;
+use App\Domain\Content\Models\Page;
 use Illuminate\Support\Collection;
 
 /**
@@ -31,7 +32,7 @@ final class Menus
         'footer_3' => ['Footer column 3', false],
     ];
 
-    public const TYPES = ['category' => 'Category', 'product' => 'Product', 'custom' => 'Custom link'];
+    public const TYPES = ['category' => 'Category', 'product' => 'Product', 'page' => 'Page', 'custom' => 'Custom link'];
 
     /**
      * Validates admin input and returns the stored shape.
@@ -84,6 +85,8 @@ final class Menus
         }
         $products = $productIds === [] ? collect()
             : Product::query()->published()->whereIn('id', array_unique($productIds))->get(['id', 'name', 'slug'])->keyBy('id');
+        // Content pages are few; drafts are left out so their links disappear.
+        $pages = Page::query()->published()->get(['id', 'title', 'slug'])->keyBy('id');
 
         $out = [];
         foreach ($menus as $location => $menu) {
@@ -93,7 +96,7 @@ final class Menus
             $out[$location] = [
                 'title' => $menu['title'] ?? null,
                 'style' => $menu['style'] ?? null,
-                'items' => self::resolveItems((array) ($menu['items'] ?? []), 1, $categories, $products),
+                'items' => self::resolveItems((array) ($menu['items'] ?? []), 1, $categories, $products, $pages),
             ];
         }
 
@@ -136,7 +139,11 @@ final class Menus
                 $item['url'] = trim((string) $raw['url']);
             } else {
                 $id = (int) ($raw['target_id'] ?? 0);
-                $exists = $type === 'category' ? Category::query()->whereKey($id)->exists() : Product::query()->whereKey($id)->exists();
+                $exists = match ($type) {
+                    'category' => Category::query()->whereKey($id)->exists(),
+                    'page' => Page::query()->whereKey($id)->exists(),
+                    default => Product::query()->whereKey($id)->exists(),
+                };
                 if (! $exists) {
                     throw new AppearanceRuleViolation('Choose a '.strtolower(self::TYPES[$type]).'.', "{$path}.target_id");
                 }
@@ -154,15 +161,16 @@ final class Menus
      * @param  list<array<string, mixed>>  $items
      * @param  Collection<int, Category>  $categories
      * @param  Collection<int, Product>  $products
+     * @param  Collection<int, Page>  $pages
      * @return list<array<string, mixed>>
      */
-    private static function resolveItems(array $items, int $depth, $categories, $products): array
+    private static function resolveItems(array $items, int $depth, $categories, $products, $pages): array
     {
         $out = [];
         foreach ($items as $item) {
             $label = $item['label'] ?? null;
             $url = null;
-            $children = $depth < self::MAX_DEPTH ? self::resolveItems((array) ($item['children'] ?? []), $depth + 1, $categories, $products) : [];
+            $children = $depth < self::MAX_DEPTH ? self::resolveItems((array) ($item['children'] ?? []), $depth + 1, $categories, $products, $pages) : [];
             switch ($item['type'] ?? null) {
                 case 'category':
                     $category = $categories->get((int) $item['target_id']);
@@ -182,6 +190,14 @@ final class Menus
                     }
                     $label ??= $product->name;
                     $url = $product->url();
+                    break;
+                case 'page':
+                    $page = $pages->get((int) $item['target_id']);
+                    if ($page === null) {
+                        continue 2;
+                    }
+                    $label ??= $page->title;
+                    $url = $page->url();
                     break;
                 case 'custom':
                     $url = $item['url'];

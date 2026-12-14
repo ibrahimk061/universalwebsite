@@ -6,6 +6,7 @@ use App\Domain\Appearance\Services\ThemeRegistry;
 use App\Domain\Appearance\Support\Menus;
 use App\Domain\Catalog\Models\Category;
 use App\Domain\Catalog\Models\Product;
+use App\Domain\Content\Models\Page;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Repeater;
@@ -70,19 +71,25 @@ class MenusPage extends AppearancePage
     {
         $fields = [
             Select::make('type')->options(Menus::TYPES)->required()->default('category')->live(),
-            Select::make('target_id')->label(fn (Get $get) => $get('type') === 'product' ? 'Product' : 'Category')
-                ->visible(fn (Get $get) => in_array($get('type'), ['category', 'product'], true))
-                ->required(fn (Get $get) => in_array($get('type'), ['category', 'product'], true))
+            Select::make('target_id')->label(fn (Get $get) => Menus::TYPES[$get('type')] ?? 'Target')
+                ->visible(fn (Get $get) => in_array($get('type'), ['category', 'product', 'page'], true))
+                ->required(fn (Get $get) => in_array($get('type'), ['category', 'product', 'page'], true))
                 ->searchable()
-                ->options(fn (Get $get) => $get('type') === 'category'
-                    ? Category::query()->orderBy('path')->pluck('path', 'id')->all()
-                    : Product::query()->latest('id')->limit(50)->pluck('name', 'id')->all())
-                ->getSearchResultsUsing(fn (string $search, Get $get) => $get('type') === 'product'
-                    ? Product::query()->where('name', 'like', '%'.$search.'%')->limit(50)->pluck('name', 'id')->all()
-                    : Category::query()->where('path', 'like', '%'.$search.'%')->limit(50)->pluck('path', 'id')->all())
-                ->getOptionLabelUsing(fn ($value, Get $get) => $get('type') === 'product'
-                    ? Product::query()->whereKey($value)->value('name')
-                    : Category::query()->whereKey($value)->value('path')),
+                ->options(fn (Get $get) => match ($get('type')) {
+                    'category' => Category::query()->orderBy('path')->pluck('path', 'id')->all(),
+                    'page' => Page::query()->orderBy('title')->pluck('title', 'id')->all(),
+                    default => Product::query()->latest('id')->limit(50)->pluck('name', 'id')->all(),
+                })
+                ->getSearchResultsUsing(fn (string $search, Get $get) => match ($get('type')) {
+                    'product' => Product::query()->where('name', 'like', '%'.$search.'%')->limit(50)->pluck('name', 'id')->all(),
+                    'page' => Page::query()->where('title', 'like', '%'.$search.'%')->limit(50)->pluck('title', 'id')->all(),
+                    default => Category::query()->where('path', 'like', '%'.$search.'%')->limit(50)->pluck('path', 'id')->all(),
+                })
+                ->getOptionLabelUsing(fn ($value, Get $get) => match ($get('type')) {
+                    'product' => Product::query()->whereKey($value)->value('name'),
+                    'page' => Page::query()->whereKey($value)->value('title'),
+                    default => Category::query()->whereKey($value)->value('path'),
+                }),
             TextInput::make('url')->label('Link')->placeholder('/offers/ or https://…')->maxLength(500)
                 ->visible(fn (Get $get) => $get('type') === 'custom')->required(fn (Get $get) => $get('type') === 'custom'),
             TextInput::make('label')->maxLength(60)

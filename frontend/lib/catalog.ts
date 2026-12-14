@@ -1,7 +1,7 @@
 import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
 import { ApiError, apiFetch } from "@/lib/api/client";
-import type { CategoryDetail, Paginated, ProductCard, ProductDetail, ResolvedPath, ShippingArea, SitemapData } from "@/lib/api/types";
+import type { CategoryDetail, ContentPage, Paginated, ProductCard, ProductDetail, ResolvedPath, ShippingArea, SitemapData } from "@/lib/api/types";
 
 /**
  * Cached catalogue reads. Prices and stock status change during the day,
@@ -22,7 +22,7 @@ async function orNull<T>(request: Promise<T>): Promise<T | null> {
 /** What a root-level path is (category, product or old URL). Null = not found. */
 export async function resolvePath(path: string): Promise<ResolvedPath | null> {
   "use cache";
-  cacheTag("categories", "products");
+  cacheTag("categories", "products", "pages");
   cacheLife("minutes");
   const body = await orNull(apiFetch<{ data: ResolvedPath }>(`/resolve?path=${encodeURIComponent(path)}`));
   return body?.data ?? null;
@@ -52,6 +52,15 @@ export async function getProduct(slug: string): Promise<ProductDetail | null> {
   return body?.data ?? null;
 }
 
+/** A published content page (delivery, returns, privacy …). Null = not found or draft. */
+export async function getPage(slug: string): Promise<ContentPage | null> {
+  "use cache";
+  cacheTag("pages");
+  cacheLife("minutes");
+  const body = await orNull(apiFetch<{ data: ContentPage }>(`/pages/${encodeURIComponent(slug)}`));
+  return body?.data ?? null;
+}
+
 /** Top-level categories (name and path). Empty when the API is unreachable. */
 export async function getTopCategories(): Promise<{ name: string; path: string }[]> {
   "use cache";
@@ -77,7 +86,7 @@ export async function getSitemap(): Promise<SitemapData> {
   try {
     return (await apiFetch<{ data: SitemapData }>("/sitemap")).data;
   } catch {
-    return { categories: [], products: [] };
+    return { categories: [], products: [], pages: [] };
   }
 }
 

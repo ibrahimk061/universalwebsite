@@ -1,15 +1,16 @@
 import type { Metadata } from "next";
 import { notFound, permanentRedirect, redirect } from "next/navigation";
 import { CategoryView } from "@/components/catalog/CategoryView";
+import { ContentPageView } from "@/components/content/ContentPageView";
 import { ProductView } from "@/components/product/ProductView";
 import { getAppearance } from "@/lib/appearance";
-import { getCategory, getProduct, getTopCategoryPaths, resolvePath } from "@/lib/catalog";
+import { getCategory, getPage, getProduct, getTopCategoryPaths, resolvePath } from "@/lib/catalog";
 import { readServerEnv } from "@/lib/env";
 import { pageMetadata } from "@/lib/seo";
 import { safeHref } from "@/lib/url";
 
 /**
- * Every root-level store URL (owner decision D-3): /product-name/,
+ * Every root-level store URL (owner decision D-3): /product-name/, /page-name/,
  * /category/, /category/sub/, /category/sub/child/. GET /resolve says which
  * one it is, or that it moved (301) or does not exist (404).
  */
@@ -32,6 +33,7 @@ export async function generateStaticParams(): Promise<{ path: string[] }[]> {
 type Target =
   | { kind: "category"; data: NonNullable<Awaited<ReturnType<typeof getCategory>>> }
   | { kind: "product"; data: NonNullable<Awaited<ReturnType<typeof getProduct>>> }
+  | { kind: "page"; data: NonNullable<Awaited<ReturnType<typeof getPage>>> }
   | { kind: "redirect"; to: string; permanent: boolean }
   | null;
 
@@ -52,6 +54,10 @@ async function load(segments: string[]): Promise<Target> {
     const data = await getCategory(resolved.path);
     return data && { kind: "category", data };
   }
+  if (resolved.type === "page") {
+    const data = await getPage(resolved.slug);
+    return data && { kind: "page", data };
+  }
   const data = await getProduct(resolved.slug);
   return data && { kind: "product", data };
 }
@@ -60,7 +66,8 @@ export async function generateMetadata({ params }: PageProps<"/[...path]">): Pro
   const target = await load((await params).path);
   if (target === null || target.kind === "redirect") return { robots: { index: false, follow: false } };
   const { siteIndexable, siteUrl } = readServerEnv();
-  const image = target.kind === "product" ? (target.data.images[0]?.url ?? null) : (target.data.image?.url ?? null);
+  const image =
+    target.kind === "product" ? (target.data.images[0]?.url ?? null) : target.kind === "category" ? (target.data.image?.url ?? null) : null;
   return pageMetadata(target.data.seo, { siteIndexable, siteUrl, path: target.data.url, image });
 }
 
@@ -75,6 +82,9 @@ export default async function CatalogPage({ params }: PageProps<"/[...path]">) {
 
   if (target.kind === "product") {
     return <ProductView product={target.data} siteUrl={siteUrl} />;
+  }
+  if (target.kind === "page") {
+    return <ContentPageView page={target.data} siteUrl={siteUrl} />;
   }
   const appearance = await getAppearance();
   return (

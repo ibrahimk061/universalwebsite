@@ -227,14 +227,17 @@ Resolves any storefront path (root-level product/page/category, or a 2–3 segme
 - category: `{ "data": { "type": "category", "path": "baby/clothing", "id": 7 } }`
 - redirect: `{ "data": { "type": "redirect", "redirect_to": "/baby-care/clothing/", "status": 301 } }` (hit counter incremented)
 - product: `{ "data": { "type": "product", "slug": "cotton-romper", "id": 41 } }` (published products with an active variant only)
-- page: added with P1-9.
+- page: `{ "data": { "type": "page", "slug": "delivery-policy", "id": 3 } }` (published pages only; drafts → 404) (built, P1-9e)
 Paths are matched without leading/trailing slashes and lower-cased. More than 3 segments → `404`.
 Root-level URLs are the owner's choice (2026-12-13), so the storefront calls this for every root path that is not a fixed route. Unknown path → `404`.
 
-### `GET /pages/{slug}`, `GET /settings/public` (store name, currency, support phone, WhatsApp link). Homepage data comes from `GET /sections?page=home`.
+### `GET /pages/{slug}` (built, P1-9e)
+A published content page (delivery, returns, privacy, terms, about …): `{ id, title, slug, url, body_html (sanitised), updated_at, seo { title, description, canonical, robots, og_title, og_description }, faqs [{ question, answer_html }] }`. Drafts and unknown slugs → `404`. Page text is written by the store in Content → Pages; nothing is generated.
+
+### `GET /settings/public` (store name, currency, support phone, WhatsApp link). Homepage data comes from `GET /sections?page=home`.
 
 ### `GET /sitemap` (built, P1-9b)
-Used by the storefront's `/sitemap.xml`: `{ "data": { "categories": [{ "url": "/baby/", "updated_at": "…" }], "products": [{ "url": "/cotton-romper/", "updated_at": "…" }] } }`. Visible categories and published products with an active variant only; pages whose SEO robots contains `noindex` are left out; max 45,000 products. `Cache-Control: public, max-age=300`.
+Used by the storefront's `/sitemap.xml`: `{ "data": { "categories": [{ "url": "/baby/", "updated_at": "…" }], "products": [{ "url": "/cotton-romper/", "updated_at": "…" }], "pages": [{ "url": "/delivery-policy/", "updated_at": "…" }] } }`. Visible categories, published pages and published products with an active variant only; pages whose SEO robots contains `noindex` are left out; max 45,000 products. `Cache-Control: public, max-age=300`.
 
 ---
 

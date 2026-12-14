@@ -6,7 +6,7 @@ import type { Appearance, Section } from "@/lib/api/types";
 import { readServerEnv } from "@/lib/env";
 
 /** Cache tags Laravel may revalidate through POST /api/revalidate/. */
-export const CACHE_TAGS = ["appearance", "products", "categories", "shipping"] as const;
+export const CACHE_TAGS = ["appearance", "products", "categories", "shipping", "pages"] as const;
 export type CacheTag = (typeof CACHE_TAGS)[number];
 
 /**

@@ -121,6 +121,7 @@ export type Seo = {
 export type ResolvedPath =
   | { type: "category"; path: string; id: number }
   | { type: "product"; slug: string; id: number }
+  | { type: "page"; slug: string; id: number }
   | { type: "redirect"; redirect_to: string; status: number };
 
 export type ListingFilters = {
@@ -195,6 +196,18 @@ export type Paginated<T> = { data: T[]; meta: PageMeta & Record<string, unknown>
 export type SitemapData = {
   categories: { url: string; updated_at: string | null }[];
   products: { url: string; updated_at: string | null }[];
+  pages: { url: string; updated_at: string | null }[];
+};
+
+export type ContentPage = {
+  id: number;
+  title: string;
+  slug: string;
+  url: string;
+  body_html: string;
+  updated_at: string | null;
+  seo: Seo;
+  faqs: { question: string; answer_html: string }[];
 };
 
 // ---- Cart, checkout, orders (docs/API_CONTRACT.md §3–5) ----
