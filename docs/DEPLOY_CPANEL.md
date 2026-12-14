@@ -1,0 +1,167 @@
+# Deploying on cPanel (staging, then live)
+
+Owner decision D-11 (2026-12-14): the store runs on cPanel hosting. This guide sets up one
+store. Do staging first; repeat for live with new domains, a new database and new secrets.
+
+Requirements (checked on the owner's hosting 2026-12-14): **Select PHP Version** with PHP 8.3,
+**Setup Node.js App** with Node 22 (pick 22.x; 20.9+ also runs Next 16), MySQL, Cron Jobs,
+AutoSSL. Redis is not needed.
+
+## 1. Layout
+
+| Part | Address (example) | Folder (outside `public_html`) |
+| --- | --- | --- |
+| Storefront (Next.js, Node app) | `https://shop.example.com` | `~/store/storefront` |
+| API + admin (Laravel) | `https://api.shop.example.com` (admin at `/admin`) | `~/store/api` (document root `~/store/api/public`) |
+
+Keep the code outside `public_html` so only `public/` is reachable from the web.
+
+## 2. One-time setup
+
+1. **Subdomains** (cPanel → Domains): create the storefront domain and the API domain. Set the
+   API domain's document root to `store/api/public`.
+2. **SSL**: cPanel → SSL/TLS Status → Run AutoSSL for both. Continue only when both show a
+   valid certificate.
+3. **PHP** (Select PHP Version): 8.3, with extensions `bcmath, ctype, curl, fileinfo, gd,
+   intl, mbstring, openssl, pdo_mysql, sodium, tokenizer, xml, zip`. Options:
+   `memory_limit` 256M, `upload_max_filesize` and `post_max_size` at least the media library
+   limit.
+4. **Database** (MySQL Database Wizard): a database, a user with a long random password,
+   ALL PRIVILEGES on that database only. Note the full names (cPanel prefixes them).
+5. **Mail**: create e.g. `no-reply@example.com` (Email Accounts) for password-reset emails.
+
+## 3. Build the packages
+
+GitHub → Actions → **Release build** → Run workflow. Inputs:
+
+- `site_url`: `https://shop.example.com`
+- `api_base_url`: `https://api.shop.example.com/api/v1`
+- `store_name`: the store name
+- `site_indexable`: `false` for staging, `true` only for the live store
+
+When it finishes, download `backend-release` and `storefront-release` from the run page.
+They hold no secrets; the `.env` lives only on the server.
+
+## 4. API and admin (Laravel)
+
+1. File Manager → upload `backend-release.zip` to `~/store/api` → Extract.
+2. Create `~/store/api/.env` (permissions 600) from `.env.example`, changing:
+
+   ```dotenv
+   APP_NAME="Store name"
+   APP_ENV=production          # staging: production too, so errors stay hidden
+   APP_DEBUG=false
+   APP_URL=https://api.shop.example.com
+   LOG_LEVEL=warning
+   DB_CONNECTION=mysql
+   DB_HOST=localhost
+   DB_DATABASE=cpuser_store
+   DB_USERNAME=cpuser_store
+   DB_PASSWORD=...
+   SESSION_DRIVER=database
+   SESSION_SECURE_COOKIE=true
+   CACHE_STORE=database
+   QUEUE_CONNECTION=sync       # no queued jobs yet; switch to database + a worker cron when added
+   FILESYSTEM_DISK=local
+   MAIL_MAILER=smtp
+   MAIL_SCHEME=smtps
+   MAIL_HOST=mail.example.com
+   MAIL_PORT=465
+   MAIL_USERNAME=no-reply@example.com
+   MAIL_PASSWORD=...
+   MAIL_FROM_ADDRESS=no-reply@example.com
+   STOREFRONT_URL=https://shop.example.com
+   STOREFRONT_REVALIDATE_URL=https://shop.example.com/api/revalidate/
+   STOREFRONT_SECRET=...       # openssl rand -hex 32; the SAME value goes in the Node app
+   ```
+
+   Remove the `REDIS_*` lines. Never commit this file or paste it into chat.
+3. Terminal (cPanel → Advanced → Terminal), run `php -v` first and make sure it says 8.3:
+
+   ```bash
+   cd ~/store/api
+   php artisan key:generate --force
+   php artisan migrate --force
+   php artisan storage:link
+   php artisan optimize
+   php artisan filament:optimize
+   php artisan store:create-owner
+   ```
+
+   If `php -v` shows another version, use the full path, e.g. `/opt/alt/php83/usr/bin/php`.
+4. Cron Jobs → every minute:
+
+   ```
+   cd ~/store/api && php artisan schedule:run >> /dev/null 2>&1
+   ```
+
+5. Check: `https://api.shop.example.com/api/v1/appearance` returns JSON, and
+   `https://api.shop.example.com/admin` shows the sign-in page. Sign in as the owner and turn
+   on two-factor authentication.
+
+## 5. Storefront (Node app)
+
+1. Upload `storefront-release.zip` to `~/store/storefront` → Extract (you should see
+   `server.js`, `.next`, `node_modules`, `package.json`).
+2. Setup Node.js App → Create Application:
+   - Node.js version: 22.x
+   - Application mode: Production
+   - Application root: `store/storefront`
+   - Application URL: the storefront domain
+   - Application startup file: `server.js`
+   - Environment variables:
+
+     | Name | Value |
+     | --- | --- |
+     | `API_BASE_URL` | `https://api.shop.example.com/api/v1` |
+     | `SITE_URL` | `https://shop.example.com` |
+     | `STORE_NAME` | store name |
+     | `SITE_INDEXABLE` | `false` (staging) |
+     | `STOREFRONT_SECRET` | same value as Laravel |
+     | `CLIENT_IP_HEADER` | `x-forwarded-for` (see below) |
+
+   Do **not** click "Run NPM Install": the package already has its `node_modules`.
+3. Create → Start. Open the storefront address.
+4. In the admin, Appearance → Publish once: the storefront should change within seconds
+   (this proves the shared secret and revalidation work).
+
+`CLIENT_IP_HEADER`: rate limits and fraud checks need the shopper's IP. Behind cPanel's
+Apache/Passenger the visitor IP usually arrives in `x-forwarded-for` (the last entry, added by
+Apache, is used). Verify it: place a test order and check that the order's IP in the admin is
+your own public IP. If it shows the server's IP or nothing, every shopper would share one rate
+limit, so fix the header name before launch.
+
+## 6. Updating
+
+1. Run **Release build** again for the new commit.
+2. API: upload and extract `backend-release.zip` over `~/store/api` (it contains no `.env` or
+   uploads, so those stay), then in Terminal:
+   `php artisan down && php artisan migrate --force && php artisan optimize && php artisan filament:optimize && php artisan up`.
+   Take a database backup first.
+3. Storefront: Setup Node.js App → Stop, delete the old `.next` and `node_modules` folders,
+   extract the new zip, Start.
+
+## 7. Backups and restore test (before launch)
+
+- Use the hosting's backup tool (e.g. Backuply/JetBackup) for daily database and home
+  directory backups, kept off the server.
+- What must be backed up: the database, `~/store/api/.env`, `~/store/api/storage/app`
+  (uploaded media). Everything else can be rebuilt from GitHub.
+- Restore test: restore last night's database into a new empty database, point a copy of
+  staging at it and check orders and products appear. Record the date in the release
+  checklist.
+
+## 8. Release checklist (staging)
+
+- [ ] Both domains on HTTPS with valid certificates
+- [ ] `APP_DEBUG=false`; an error page shows no stack trace
+- [ ] `.env` is 600 and not reachable from the web (`https://api…/.env` returns 404/403)
+- [ ] Owner account has 2FA
+- [ ] Cron runs (`php artisan schedule:list` shows next run times)
+- [ ] Password reset email arrives
+- [ ] Test order: place, see it in admin, confirm, cancel
+- [ ] Order shows the shopper's IP
+- [ ] Appearance Publish updates the storefront
+- [ ] Media upload works and images show on the storefront
+- [ ] Staging is `noindex` (`/robots.txt` disallows everything)
+- [ ] Backup taken and restore tested

@@ -21,6 +21,9 @@ function imagePatterns(): URL[] {
 }
 
 const nextConfig: NextConfig = {
+  // Release builds for cPanel / plain Node hosting (docs/DEPLOY_CPANEL.md): a self-contained
+  // server.js with only the node_modules it needs. Local dev and CI keep the normal build.
+  output: process.env.NEXT_OUTPUT === "standalone" ? "standalone" : undefined,
   cacheComponents: true,
   partialPrefetching: true,
   // Store URLs end with "/" (docs/API_CONTRACT.md: /baby/, /cotton-romper/).

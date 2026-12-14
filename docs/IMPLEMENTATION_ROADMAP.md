@@ -133,6 +133,7 @@ Delivered in parts: **P1-3a** slugs, redirects, categories (admin + public API),
 - **Do:** staging environment, backups + restore test, error monitoring, uptime check, queue worker + scheduler, HTTPS/HSTS/CORS, release checklist from blueprint §22.
 - **Acceptance:** `release-readiness` checklist all pass or explicitly accepted by owner; restore test done; no critical/high findings open.
 - **Depends on:** P1-1…P1-9, **D-11**.
+- **D-11:** cPanel (PHP 8.3, Setup Node.js App with Node 22, MySQL, cron, no Redis). **Built (P1-10a):** `Release build` GitHub Actions workflow (manual run) producing a Laravel package (production dependencies, Filament assets, no `.env`/tests) and a standalone Next.js package (`NEXT_OUTPUT=standalone`, runs as `server.js` under Passenger); `docs/DEPLOY_CPANEL.md` (layout, `.env`, artisan steps, cron, Node app settings, updates, backups and restore test, staging checklist). Still to do: the actual staging install with the owner, error monitoring, uptime check, mail/SMS provider and media storage decisions.
 
 ### P1-11 Analytics & marketing tracking
 - **Do:** everything in `docs/TRACKING.md`: tracking settings (GTM, GA4, Meta Pixel, Conversions API token, verification codes), GTM and direct modes, shared event builder, the full GA4 e-commerce dataLayer + matching Meta Pixel events, purchase-once guard, server-side Meta Conversions API with de-duplication, Consent Mode support.
