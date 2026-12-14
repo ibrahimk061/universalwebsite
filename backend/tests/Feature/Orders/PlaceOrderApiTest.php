@@ -277,4 +277,32 @@ class PlaceOrderApiTest extends TestCase
         $this->req('GET', "/api/v1/orders/{$ref}", [], ['Authorization' => 'Bearer '.$bearer])->assertOk();
         $this->req('GET', "/api/v1/orders/{$ref}", [], ['Authorization' => 'Bearer '.$otherBearer])->assertNotFound();
     }
+
+    public function test_my_orders_lists_only_own_orders_newest_first(): void
+    {
+        $customer = User::factory()->create();
+        $bearer = $customer->createToken('web', [CustomerAuthService::TOKEN_ABILITY])->plainTextToken;
+        $other = User::factory()->create();
+        $otherBearer = $other->createToken('web', [CustomerAuthService::TOKEN_ABILITY])->plainTextToken;
+
+        $this->cartWith($this->variant('M-1', 50000), 1, $bearer);
+        $first = $this->place(null, $this->payload(58500), null, $bearer)->assertCreated()->json('data.reference');
+        $this->travel(1)->minutes();
+        $this->cartWith($this->variant('M-2', 50000), 2, $bearer);
+        $second = $this->place(null, $this->payload(111000), null, $bearer)->assertCreated()->json('data.reference');
+        $this->cartWith($this->variant('M-3', 50000), 1);
+        $guestToken = $this->cartWith($this->variant('M-4', 50000), 1);
+        $this->place($guestToken, $this->payload(58500))->assertCreated();
+
+        $this->req('GET', '/api/v1/me/orders', [], ['Authorization' => 'Bearer '.$bearer])->assertOk()
+            ->assertJsonCount(2, 'data')
+            ->assertJsonPath('data.0.reference', $second)
+            ->assertJsonPath('data.0.item_count', 1)
+            ->assertJsonPath('data.0.total.amount', 111000)
+            ->assertJsonPath('data.0.can_cancel', true)
+            ->assertJsonPath('data.1.reference', $first)
+            ->assertJsonPath('meta.total', 2);
+        $this->req('GET', '/api/v1/me/orders', [], ['Authorization' => 'Bearer '.$otherBearer])->assertOk()->assertJsonCount(0, 'data');
+        $this->req('GET', '/api/v1/me/orders')->assertUnauthorized();
+    }
 }

@@ -263,3 +263,24 @@ export type OrderView = {
 };
 
 export type ApiErrorEnvelope = { error: { code: string; message: string; fields?: Record<string, string[]>; details?: Record<string, unknown> } };
+
+// ---- Customer account (docs/API_CONTRACT.md §7) ----
+
+export type Customer = {
+  id: number;
+  name: string;
+  phone: string;
+  phone_verified: boolean;
+  email: string | null;
+  email_verified: boolean;
+  created_at: string;
+};
+
+export type MyOrder = {
+  reference: string;
+  status: string;
+  placed_at: string;
+  item_count: number;
+  total: Money;
+  can_cancel: boolean;
+};

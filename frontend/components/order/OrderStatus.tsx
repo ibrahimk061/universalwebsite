@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import type { OrderView } from "@/lib/api/types";
 import { call } from "@/lib/cart-client";
 
-const STATUS: Record<string, string> = {
+export const STATUS: Record<string, string> = {
   pending: "Received, waiting for our call",
   confirmed: "Confirmed",
   on_hold: "On hold",
@@ -32,17 +32,19 @@ export function OrderStatus() {
   const [error, setError] = useState<string | null>(null);
   const [cancelling, setCancelling] = useState(false);
   const base = `/api/orders/${encodeURIComponent(reference)}/`;
+  // Signed-in customers open their orders from the account page without the link token.
+  const query = token === "" ? "" : `?t=${encodeURIComponent(token)}`;
 
   useEffect(() => {
-    call<OrderView>(`${base}?t=${encodeURIComponent(token)}`).then((r) =>
+    call<OrderView>(`${base}${query}`).then((r) =>
       r.ok ? setOrder(r.data) : setError(r.status === 404 ? "We couldn’t find this order. Please check the link." : r.error.message),
     );
-  }, [base, token]);
+  }, [base, query]);
 
   const cancel = async () => {
     if (!window.confirm("Cancel this order?")) return;
     setCancelling(true);
-    const r = await call<OrderView>(`${base}cancel/?t=${encodeURIComponent(token)}`, { method: "POST", body: {} });
+    const r = await call<OrderView>(`${base}cancel/${query}`, { method: "POST", body: {} });
     setCancelling(false);
     if (r.ok) setOrder(r.data);
     else setError(r.error.message);
