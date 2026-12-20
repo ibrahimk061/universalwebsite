@@ -26,6 +26,7 @@ final class Sections
         'dual_promo' => ['Two promo banners', ['default']],
         'marquee' => ['Scrolling text', ['default']],
         'product_grid' => ['Products (featured, new, category, sale, hand-picked)', ['grid', 'carousel']],
+        'deal_countdown' => ['Deal countdown (sales with an end date)', ['grid', 'carousel']],
         'category_showcase' => ['Category showcase', ['circles', 'tiles']],
         'brand_showcase' => ['Brand logos', ['strip', 'grid']],
         'service_cards' => ['Service cards', ['default']],
@@ -101,6 +102,7 @@ final class Sections
             'dual_promo' => ['tiles' => self::tiles((array) ($d['tiles'] ?? []), 2, 2, "{$field}.tiles")],
             'marquee' => self::marquee($d, $field),
             'product_grid' => self::productGrid($d, $field),
+            'deal_countdown' => self::deals($d, $field),
             'category_showcase' => self::categories($d, $field),
             'brand_showcase' => self::brands($d, $field),
             'service_cards' => self::serviceCards($d, $field),
@@ -206,6 +208,33 @@ final class Sections
         }
 
         return $out;
+    }
+
+    /**
+     * Products whose sale has a real end time; each card counts down to it.
+     * "sale" picks them automatically (ending soonest first); "manual" lets
+     * staff choose, but products without a dated sale are still left out.
+     *
+     * @param  array<string, mixed>  $d
+     * @return array<string, mixed>
+     */
+    private static function deals(array $d, string $field): array
+    {
+        $source = Fields::oneOf($d['source'] ?? null, ['sale' => 'Every dated sale', 'manual' => 'Hand-picked'], "{$field}.source", 'sale');
+        $limit = (int) ($d['limit'] ?? 8);
+        if ($limit < 4 || $limit > 12) {
+            throw new AppearanceRuleViolation('Show between 4 and 12 products.', "{$field}.limit");
+        }
+        $ids = [];
+        if ($source === 'manual') {
+            $ids = Fields::ids((array) ($d['product_ids'] ?? []));
+            Fields::count($ids, 1, 12, "{$field}.product_ids", 'products');
+            if (Product::query()->whereIn('id', $ids)->count() !== count($ids)) {
+                throw new AppearanceRuleViolation('Some chosen products no longer exist.', "{$field}.product_ids");
+            }
+        }
+
+        return ['source' => $source, 'limit' => $limit, 'product_ids' => $ids, 'view_all_link' => Fields::url($d['view_all_link'] ?? null, "{$field}.view_all_link")];
     }
 
     /**

@@ -125,6 +125,7 @@ Enabled, in-schedule sections of the published version (or the draft with `?prev
 | `dual_promo` | `tiles` (2) |
 | `marquee` | `messages[]`, `link` (respect `prefers-reduced-motion`) |
 | `product_grid` | `source` (`featured|latest|sale|category|manual`), `products[]` (normal card shape; published only; hand-picked order kept), `view_all_link` |
+| `deal_countdown` | `products[ProductCard]` whose running sale has a real end (`price.sale_ends_at`), soonest first; `source` `sale` (all) or `manual` (picked, still filtered); variants `grid`, `carousel`; dropped when none qualify. The storefront counts down per card |
 | `category_showcase` | `categories[{id, name, url, image}]` (visible only) |
 | `brand_showcase` | `brands[{id, name, link, logo{url, alt}}]` in staff order; variants `strip`, `grid`; only active brands with a logo; section dropped when none qualify |
 | `service_cards` | `cards[{icon, title, text}]` |

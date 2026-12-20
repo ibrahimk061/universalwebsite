@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { ProductCard } from "@/components/product/ProductCard";
+import { Countdown } from "@/components/sections/Countdown";
 import { Scroller } from "@/components/sections/Scroller";
 import { FaqAccordion } from "@/components/ui/FaqAccordion";
 import { Icon } from "@/components/ui/Icon";
@@ -33,7 +34,7 @@ export function Sections({ sections, cardStyle }: { sections: Section[]; cardSty
             <h2 id={`s-${section.id}`} className="font-display text-2xl font-extrabold md:text-3xl">
               {section.title}
             </h2>
-            {section.type === "product_grid" && section.view_all_link && (
+            {(section.type === "product_grid" || section.type === "deal_countdown") && section.view_all_link && (
               <SmartLink href={section.view_all_link} className="shrink-0 font-semibold text-primary hover:underline">
                 View all
               </SmartLink>
@@ -54,6 +55,7 @@ function sectionLabel(type: Section["type"]): string {
       dual_promo: "Promotions",
       marquee: "Announcements",
       product_grid: "Products",
+      deal_countdown: "Deals ending soon",
       category_showcase: "Shop by category",
       brand_showcase: "Our brands",
       service_cards: "Why shop with us",
@@ -101,6 +103,27 @@ function renderSection(section: Section, opts: { priority: boolean; cardStyle: s
           ))}
         </ul>
       );
+    case "deal_countdown": {
+      const deal = (p: (typeof section.products)[number]) => (
+        <div className="flex h-full flex-col gap-2">
+          {p.price?.sale_ends_at && <Countdown endsAt={p.price.sale_ends_at} />}
+          <ProductCard product={p} variant={opts.cardStyle} />
+        </div>
+      );
+      return section.variant === "carousel" ? (
+        <Scroller label={section.title ?? "Deals ending soon"} itemClass="w-[46%] sm:w-[31%] lg:w-[23.5%]">
+          {section.products.map((p) => (
+            <div key={p.id}>{deal(p)}</div>
+          ))}
+        </Scroller>
+      ) : (
+        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:gap-5 lg:grid-cols-4">
+          {section.products.map((p) => (
+            <li key={p.id}>{deal(p)}</li>
+          ))}
+        </ul>
+      );
+    }
     case "category_showcase":
       return <Categories section={section} />;
     case "brand_showcase":

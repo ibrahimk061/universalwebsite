@@ -158,6 +158,17 @@ class SectionsPage extends AppearancePage
                 TextInput::make('limit')->label('How many')->numeric()->integer()->minValue(4)->maxValue(24)->default(8)->required(),
                 TextInput::make('view_all_link')->label('"View all" link (optional)')->maxLength(500),
             ],
+            'deal_countdown' => [
+                Select::make('source')->options(['sale' => 'Every product with a dated sale', 'manual' => 'Hand-picked'])->required()->default('sale')->live()
+                    ->helperText('Only products whose sale has an end date are shown, soonest first. Set sale dates on the product variants.'),
+                Select::make('product_ids')->label('Products')->multiple()->searchable()
+                    ->getSearchResultsUsing(fn (string $search) => Product::query()->where('name', 'like', '%'.$search.'%')->limit(50)->pluck('name', 'id')->all())
+                    ->getOptionLabelsUsing(fn (array $values) => Product::query()->whereIn('id', $values)->pluck('name', 'id')->all())
+                    ->maxItems(12)
+                    ->visible(fn (Get $get) => $get('source') === 'manual')->required(fn (Get $get) => $get('source') === 'manual'),
+                TextInput::make('limit')->label('How many')->numeric()->integer()->minValue(4)->maxValue(12)->default(8)->required(),
+                TextInput::make('view_all_link')->label('"View all" link (optional)')->maxLength(500),
+            ],
             'category_showcase' => [
                 Select::make('category_ids')->label('Categories (in this order)')->multiple()->required()->maxItems(12)
                     ->options(fn () => Category::query()->orderBy('path')->pluck('path', 'id')->all())->searchable(),

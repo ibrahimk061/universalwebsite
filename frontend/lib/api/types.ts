@@ -96,6 +96,7 @@ export type Section = SectionBase &
     | { type: "dual_promo"; tiles: Tile[] }
     | { type: "marquee"; messages: string[]; link: string | null }
     | { type: "product_grid"; source: string; products: ProductCard[]; view_all_link: string | null }
+    | { type: "deal_countdown"; products: ProductCard[]; view_all_link: string | null }
     | { type: "category_showcase"; categories: { id: number; name: string; url: string; image: Image | null }[] }
     | { type: "brand_showcase"; brands: { id: number; name: string; link: string | null; logo: { url: string; alt: string } | null }[] }
     | { type: "service_cards"; cards: { icon: string; title: string; text: string | null }[] }
