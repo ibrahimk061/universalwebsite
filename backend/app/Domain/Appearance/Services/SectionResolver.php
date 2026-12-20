@@ -115,6 +115,20 @@ final class SectionResolver
                 }, $d['category_ids'])));
 
                 return $items === [] ? null : ['categories' => $items];
+            case 'category_tabs':
+                // Hidden categories and categories with no products are dropped; one tab left still renders.
+                $tabs = [];
+                foreach ($d['category_ids'] as $id) {
+                    $category = $this->visibleCategory((int) $id);
+                    $products = $category === null ? [] : $this->listing->query(['category' => $category])
+                        ->with(ProductListing::cardRelations())->limit((int) $d['limit'])->get()
+                        ->map(fn (Product $p) => ProductPayload::card($p))->all();
+                    if ($products !== []) {
+                        $tabs[] = ['id' => $category->id, 'name' => $category->name, 'url' => $category->url(), 'products' => $products];
+                    }
+                }
+
+                return $tabs === [] ? null : ['tabs' => $tabs];
             case 'brand_showcase':
                 // Only active brands that have a logo: a text-only tile would look broken in a logo strip.
                 $brands = Brand::query()->where('is_active', true)->whereNotNull('logo_path')
