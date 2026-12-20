@@ -18,7 +18,10 @@ use App\Domain\Routing\Services\SlugRegistry;
 use App\Domain\Shipping\Models\ShippingClass;
 use App\Domain\Tax\Models\VatRate;
 use App\Models\User;
+use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
+use Throwable;
 
 /**
  * All product and variant changes. Enforces: one variant for simple products
@@ -38,7 +41,7 @@ final class ProductService
         'weight_grams', 'length_mm', 'width_mm', 'height_mm', 'shipping_class_id',
     ];
 
-    private const VARIANT_FIELDS = ['sku', 'barcode', 'regular_price', 'sale_price', 'cost_price', 'stock_status', 'weight_grams', 'is_active', 'sort_order'];
+    private const VARIANT_FIELDS = ['sku', 'barcode', 'regular_price', 'sale_price', 'sale_starts_at', 'sale_ends_at', 'cost_price', 'stock_status', 'weight_grams', 'is_active', 'sort_order'];
 
     public function __construct(
         private readonly SlugRegistry $slugs,
@@ -227,6 +230,47 @@ final class ProductService
         });
     }
 
+    private function saleTime(mixed $value, string $field): ?CarbonImmutable
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+        if ($value instanceof CarbonInterface) {
+            return CarbonImmutable::instance($value)->utc();
+        }
+        try {
+            return CarbonImmutable::parse((string) $value)->utc();
+        } catch (Throwable) {
+            throw new ProductRuleViolation('Enter a valid date and time.', $field);
+        }
+    }
+
+    /**
+     * Products whose stored price range no longer matches their prices right
+     * now because a scheduled sale started or ended. Run every minute by the
+     * scheduler; returns how many products changed.
+     */
+    public function refreshScheduledSalePrices(): int
+    {
+        $changed = 0;
+        Product::query()
+            ->whereHas('variants', fn ($q) => $q->where(fn ($q) => $q->whereNotNull('sale_starts_at')->orWhereNotNull('sale_ends_at')))
+            ->with(['variants' => fn ($q) => $q->where('is_active', true)])
+            ->chunkById(200, function ($products) use (&$changed) {
+                foreach ($products as $product) {
+                    $prices = $product->variants->map(fn (ProductVariant $v) => $v->currentPrice());
+                    $min = $prices->isEmpty() ? null : $prices->min();
+                    $max = $prices->isEmpty() ? null : $prices->max();
+                    if ($product->min_price !== $min || $product->max_price !== $max) {
+                        $product->forceFill(['min_price' => $min, 'max_price' => $max])->saveQuietly();
+                        $changed++;
+                    }
+                }
+            });
+
+        return $changed;
+    }
+
     public function refreshPriceRange(Product $product): void
     {
         $prices = $product->variants()->where('is_active', true)->get()
@@ -287,8 +331,20 @@ final class ProductService
             $data[$field] = (int) $data[$field];
         }
 
-        foreach (['regular_price', 'sale_price'] as $field) {
-            if (array_key_exists($field, $data) && ($variant->exists ? $variant->{$field} !== $data[$field] : $data[$field] !== null)) {
+        foreach (['sale_starts_at', 'sale_ends_at'] as $field) {
+            if (array_key_exists($field, $data)) {
+                $data[$field] = $this->saleTime($data[$field], $field);
+            }
+        }
+
+        foreach (['regular_price', 'sale_price', 'sale_starts_at', 'sale_ends_at'] as $field) {
+            if (! array_key_exists($field, $data)) {
+                continue;
+            }
+            $old = $variant->exists ? $variant->{$field} : null;
+            $new = $data[$field];
+            $same = $old instanceof CarbonInterface && $new instanceof CarbonInterface ? $old->equalTo($new) : $old === $new;
+            if (! $same) {
                 $this->authorize($actor, Permission::PricesManage, $field);
             }
         }
@@ -321,6 +377,12 @@ final class ProductService
         }
         if ($variant->sale_price !== null && ($variant->sale_price <= 0 || $variant->sale_price >= $variant->regular_price)) {
             throw new ProductRuleViolation('The sale price must be above zero and lower than the regular price.', 'sale_price');
+        }
+        if ($variant->sale_price === null && ($variant->sale_starts_at !== null || $variant->sale_ends_at !== null)) {
+            throw new ProductRuleViolation('Set a sale price before giving the sale dates.', 'sale_price');
+        }
+        if ($variant->sale_starts_at !== null && $variant->sale_ends_at !== null && $variant->sale_ends_at->lessThanOrEqualTo($variant->sale_starts_at)) {
+            throw new ProductRuleViolation('The sale must end after it starts.', 'sale_ends_at');
         }
         if ($variant->cost_price !== null && $variant->cost_price < 0) {
             throw new ProductRuleViolation('Cost price cannot be negative.', 'cost_price');

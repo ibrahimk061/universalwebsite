@@ -60,7 +60,7 @@ final class ProductPayload
 
     /**
      * @param  Collection<int, ProductVariant>  $variants
-     * @return array{min: array<string, mixed>, max: array<string, mixed>, regular_min: array<string, mixed>, on_sale: bool}|null
+     * @return array{min: array<string, mixed>, max: array<string, mixed>, regular_min: array<string, mixed>, on_sale: bool, sale_ends_at: string|null}|null
      */
     public static function priceRange(Collection $variants): ?array
     {
@@ -68,13 +68,18 @@ final class ProductPayload
             return null;
         }
 
-        $current = $variants->map(fn (ProductVariant $v) => $v->currentPrice());
+        $now = now();
+        $current = $variants->map(fn (ProductVariant $v) => $v->currentPrice($now));
+        $onSale = $variants->filter(fn (ProductVariant $v) => $v->saleActive($now));
+        // Soonest real end of a running sale, for "ends in" labels; null when no running sale has an end.
+        $endsAt = $onSale->pluck('sale_ends_at')->filter()->sort()->first();
 
         return [
             'min' => Money::toArray((int) $current->min()),
             'max' => Money::toArray((int) $current->max()),
             'regular_min' => Money::toArray((int) $variants->min('regular_price')),
-            'on_sale' => $variants->contains(fn (ProductVariant $v) => $v->sale_price !== null),
+            'on_sale' => $onSale->isNotEmpty(),
+            'sale_ends_at' => $endsAt?->toIso8601ZuluString(),
         ];
     }
 

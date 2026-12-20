@@ -10,6 +10,7 @@ const v = (id: number, size: string, colour: string, inStock = true): ProductVar
   label: `${size} / ${colour}`,
   price: money(100000),
   regular_price: money(100000),
+  sale_ends_at: null,
   availability: inStock ? "in_stock" : "out_of_stock",
   max_qty: 5,
   image_id: null,

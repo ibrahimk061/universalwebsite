@@ -13,12 +13,10 @@ use App\Domain\Appearance\Support\Widgets;
 use App\Domain\Identity\Enums\Permission;
 use App\Domain\Media\Models\Media;
 use App\Models\User;
+use App\Support\Storefront\StorefrontRevalidator;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Log;
-use Throwable;
 
 /**
  * Store appearance with draft → publish (docs/THEME_SYSTEM.md §2.2).
@@ -467,19 +465,9 @@ final class AppearanceService
         $this->revalidateStorefront();
     }
 
-    /** Best effort: the storefront also revalidates on a timer, so a failure here only delays the change. */
     private function revalidateStorefront(): void
     {
-        $url = config('store.revalidate_url');
-        $secret = self::storefrontSecret();
-        if (! is_string($url) || $url === '' || $secret === null) {
-            return;
-        }
-        try {
-            Http::timeout(3)->withHeaders(['X-Revalidate-Secret' => $secret])->post($url, ['tags' => ['appearance']]);
-        } catch (Throwable $e) {
-            Log::warning('Storefront revalidation failed after appearance publish', ['error' => $e->getMessage()]);
-        }
+        app(StorefrontRevalidator::class)->revalidate(['appearance'], 'appearance publish');
     }
 
     private function log(User $actor, AppearanceVersion $subject, string $description): void
