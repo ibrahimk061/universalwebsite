@@ -24,6 +24,8 @@ export function ProductView({ product, siteUrl }: { product: ProductDetail; site
       url,
       price: decimalPrice(v.price.amount),
       priceCurrency: v.price.currency,
+      // Only a real scheduled end (owner decision 2026-12-20: scheduled sales).
+      priceValidUntil: v.sale_ends_at ? v.sale_ends_at.slice(0, 10) : undefined,
       availability: v.availability === "in_stock" ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
       priceSpecification: {
         "@type": "UnitPriceSpecification",

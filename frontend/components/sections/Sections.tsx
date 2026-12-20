@@ -1,11 +1,12 @@
 import type { ReactNode } from "react";
 import { ProductCard } from "@/components/product/ProductCard";
 import { Scroller } from "@/components/sections/Scroller";
+import { Tabs } from "@/components/sections/Tabs";
 import { FaqAccordion } from "@/components/ui/FaqAccordion";
 import { Icon } from "@/components/ui/Icon";
 import { SmartLink } from "@/components/ui/SmartLink";
 import { ArtDirectedImage, StoreImage } from "@/components/ui/StoreImage";
-import type { OfferBanner, Section, Tile } from "@/lib/api/types";
+import type { OfferBanner, ProductCard as Card, Section, Tile } from "@/lib/api/types";
 import { videoEmbedUrl } from "@/lib/url";
 
 type Of<T extends Section["type"]> = Extract<Section, { type: T }>;
@@ -56,6 +57,7 @@ function sectionLabel(type: Section["type"]): string {
       marquee: "Announcements",
       product_grid: "Products",
       category_showcase: "Shop by category",
+      category_tabs: "Products by category",
       brand_showcase: "Our brands",
       service_cards: "Why shop with us",
       testimonials: "Customer reviews",
@@ -89,20 +91,23 @@ function renderSection(section: Section, opts: { priority: boolean; cardStyle: s
     case "marquee":
       return <Marquee section={section} />;
     case "product_grid":
-      return section.variant === "carousel" ? (
-        <Scroller label={section.title ?? "Products"} itemClass="w-[46%] sm:w-[31%] lg:w-[23.5%]">
-          {section.products.map((p) => (
-            <ProductCard key={p.id} product={p} variant={opts.cardStyle} />
+      return <ProductList products={section.products} carousel={section.variant === "carousel"} label={section.title ?? "Products"} cardStyle={opts.cardStyle} />;
+    case "category_tabs":
+      return (
+        <Tabs
+          id={`t-${section.id}`}
+          labels={section.tabs.map((tab) => tab.name)}
+          panels={section.tabs.map((tab) => (
+            <div key={tab.id}>
+              <ProductList products={tab.products} carousel={section.variant === "carousel"} label={tab.name} cardStyle={opts.cardStyle} />
+              <p className="mt-4 text-center">
+                <SmartLink href={tab.url} className="font-semibold text-primary hover:underline">
+                  View all {tab.name}
+                </SmartLink>
+              </p>
+            </div>
           ))}
-        </Scroller>
-      ) : (
-        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:gap-5 lg:grid-cols-4">
-          {section.products.map((p) => (
-            <li key={p.id}>
-              <ProductCard product={p} variant={opts.cardStyle} />
-            </li>
-          ))}
-        </ul>
+        />
       );
     case "category_showcase":
       return <Categories section={section} />;
@@ -367,32 +372,117 @@ function Brands({ section }: { section: Of<"brand_showcase"> }) {
   );
 }
 
-function Categories({ section }: { section: Of<"category_showcase"> }) {
-  const circles = section.variant === "circles";
-  return (
-    <ul className={circles ? "flex flex-wrap justify-center gap-4 md:gap-8" : "grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6"}>
-      {section.categories.map((category) => (
-        <li key={category.id} className={circles ? "w-24 md:w-32" : ""}>
-          <SmartLink href={category.url} className="group flex flex-col items-center gap-2 text-center">
-            <span
-              className={`relative block w-full overflow-hidden bg-primary-soft ${circles ? "aspect-square rounded-full" : "aspect-[4/5] rounded-crd"}`}
-            >
-              {category.image ? (
-                <StoreImage
-                  image={{ ...category.image, width: null, height: null }}
-                  sizes={circles ? "128px" : "(min-width: 1024px) 16vw, 50vw"}
-                  className="transition-transform duration-300 group-hover:scale-105"
-                />
-              ) : (
-                <span className="absolute inset-0 flex items-center justify-center font-display text-3xl font-extrabold text-primary">
-                  {category.name.slice(0, 1)}
-                </span>
-              )}
-            </span>
-            <span className="font-semibold group-hover:text-primary">{category.name}</span>
-          </SmartLink>
+function ProductList({ products, carousel, label, cardStyle }: { products: Card[]; carousel: boolean; label: string; cardStyle: string }) {
+  return carousel ? (
+    <Scroller label={label} itemClass="w-[46%] sm:w-[31%] lg:w-[23.5%]">
+      {products.map((p) => (
+        <ProductCard key={p.id} product={p} variant={cardStyle} />
+      ))}
+    </Scroller>
+  ) : (
+    <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:gap-5 lg:grid-cols-4">
+      {products.map((p) => (
+        <li key={p.id}>
+          <ProductCard product={p} variant={cardStyle} />
         </li>
       ))}
     </ul>
+  );
+}
+
+function Categories({ section }: { section: Of<"category_showcase"> }) {
+  const items = section.categories;
+  switch (section.variant) {
+    case "cards":
+      return (
+        <ul className="grid gap-3 sm:grid-cols-2 md:gap-5 lg:grid-cols-4">
+          {items.map((category) => (
+            <li key={category.id}>
+              <SmartLink href={category.url} className="group flex items-center gap-4 rounded-crd bg-surface p-3 shadow-sm ring-1 ring-line hover:ring-primary">
+                <CategoryImage category={category} className="size-20 shrink-0 rounded-crd" sizes="80px" />
+                <span>
+                  <span className="block font-bold group-hover:text-primary">{category.name}</span>
+                  <span className="mt-1 inline-flex items-center gap-1 text-sm text-muted">
+                    Shop now <Icon name="chevron-right" className="size-4" />
+                  </span>
+                </span>
+              </SmartLink>
+            </li>
+          ))}
+        </ul>
+      );
+    case "carousel":
+      return (
+        <Scroller label={section.title ?? "Shop by category"} itemClass="w-[30%] sm:w-[22%] lg:w-[14%]">
+          {items.map((category) => (
+            <CategoryLink key={category.id} category={category} imageClass="aspect-square rounded-full" sizes="160px" />
+          ))}
+        </Scroller>
+      );
+    case "mosaic":
+      // First category gets the large tile; with an odd number of smaller tiles the last one is wide so no gap is left. Names sit on a dark gradient so white text stays readable on any photo.
+      return (
+        <ul className="grid auto-rows-[9rem] grid-cols-2 gap-3 md:auto-rows-[12rem] md:grid-cols-4 md:gap-5">
+          {items.map((category, i) => (
+            <li key={category.id} className={i === 0 ? "col-span-2 row-span-2" : i === items.length - 1 && items.length % 2 === 0 ? "col-span-2" : ""}>
+              <SmartLink href={category.url} className="group relative block h-full overflow-hidden rounded-crd">
+                <CategoryImage category={category} className="size-full" sizes={i === 0 ? "(min-width: 768px) 50vw, 100vw" : "(min-width: 768px) 25vw, 50vw"} />
+                <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 to-transparent p-4 pt-10">
+                  <span className={`block font-display font-extrabold text-white ${i === 0 ? "text-2xl md:text-3xl" : "text-lg"}`}>{category.name}</span>
+                </span>
+              </SmartLink>
+            </li>
+          ))}
+        </ul>
+      );
+    case "tiles":
+      return (
+        <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
+          {items.map((category) => (
+            <li key={category.id}>
+              <CategoryLink category={category} imageClass="aspect-[4/5] rounded-crd" sizes="(min-width: 1024px) 16vw, 50vw" />
+            </li>
+          ))}
+        </ul>
+      );
+    default:
+      return (
+        <ul className="flex flex-wrap justify-center gap-4 md:gap-8">
+          {items.map((category) => (
+            <li key={category.id} className="w-24 md:w-32">
+              <CategoryLink category={category} imageClass="aspect-square rounded-full" sizes="128px" />
+            </li>
+          ))}
+        </ul>
+      );
+  }
+}
+
+type CategoryItem = Of<"category_showcase">["categories"][number];
+
+function CategoryLink({ category, imageClass, sizes }: { category: CategoryItem; imageClass: string; sizes: string }) {
+  return (
+    <SmartLink href={category.url} className="group flex flex-col items-center gap-2 text-center">
+      <CategoryImage category={category} className={`w-full ${imageClass}`} sizes={sizes} />
+      <span className="font-semibold group-hover:text-primary">{category.name}</span>
+    </SmartLink>
+  );
+}
+
+function CategoryImage({ category, className, sizes }: { category: CategoryItem; className: string; sizes: string }) {
+  return (
+    <span className={`relative block overflow-hidden bg-primary-soft ${className}`}>
+      {category.image ? (
+        <StoreImage
+          image={{ ...category.image, width: null, height: null }}
+          sizes={sizes}
+          className="transition-transform duration-300 group-hover:scale-105"
+        />
+      ) : (
+        <span aria-hidden="true" className="absolute inset-0 flex items-center justify-center font-display text-3xl font-extrabold text-primary">
+          {category.name.slice(0, 1)}
+        </span>
+      )}
+    </span>
   );
 }

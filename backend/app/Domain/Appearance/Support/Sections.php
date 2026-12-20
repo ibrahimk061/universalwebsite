@@ -27,7 +27,8 @@ final class Sections
         'offer_banners' => ['Offer banners (2 to 4, several layouts)', ['row', 'feature', 'wide-narrow']],
         'marquee' => ['Scrolling text', ['default']],
         'product_grid' => ['Products (featured, new, category, sale, hand-picked)', ['grid', 'carousel']],
-        'category_showcase' => ['Category showcase', ['circles', 'tiles']],
+        'category_showcase' => ['Category showcase', ['circles', 'tiles', 'cards', 'carousel', 'mosaic']],
+        'category_tabs' => ['Products by category (tabs)', ['grid', 'carousel']],
         'brand_showcase' => ['Brand logos', ['strip', 'grid']],
         'service_cards' => ['Service cards', ['default']],
         'testimonials' => ['Customer reviews', ['default']],
@@ -104,6 +105,7 @@ final class Sections
             'marquee' => self::marquee($d, $field),
             'product_grid' => self::productGrid($d, $field),
             'category_showcase' => self::categories($d, $field),
+            'category_tabs' => self::categoryTabs($d, $field),
             'brand_showcase' => self::brands($d, $field),
             'service_cards' => self::serviceCards($d, $field),
             'testimonials' => self::testimonials($d, $field),
@@ -259,6 +261,27 @@ final class Sections
         }
 
         return ['category_ids' => $ids];
+    }
+
+    /**
+     * One tab per category, each showing that category's newest products.
+     *
+     * @param  array<string, mixed>  $d
+     * @return array<string, mixed>
+     */
+    private static function categoryTabs(array $d, string $field): array
+    {
+        $ids = Fields::ids((array) ($d['category_ids'] ?? []));
+        Fields::count($ids, 2, 6, "{$field}.category_ids", 'categories');
+        if (Category::query()->whereIn('id', $ids)->count() !== count($ids)) {
+            throw new AppearanceRuleViolation('Some chosen categories no longer exist.', "{$field}.category_ids");
+        }
+        $limit = (int) ($d['limit'] ?? 8);
+        if ($limit < 4 || $limit > 12) {
+            throw new AppearanceRuleViolation('Show between 4 and 12 products per tab.', "{$field}.limit");
+        }
+
+        return ['category_ids' => $ids, 'limit' => $limit];
     }
 
     /**

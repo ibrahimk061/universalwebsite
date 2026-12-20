@@ -48,6 +48,8 @@ final class ProductFormData
                     'regular_price' => MoneyInput::toPaisa($form['variant_regular_price'] ?? null),
                     'sale_price' => MoneyInput::toPaisa($form['variant_sale_price'] ?? null),
                     'barcode' => ($form['variant_barcode'] ?? null) ?: null,
+                    'sale_starts_at' => ($form['variant_sale_starts_at'] ?? null) ?: null,
+                    'sale_ends_at' => ($form['variant_sale_ends_at'] ?? null) ?: null,
                 ];
                 if (array_key_exists('variant_cost_price', $form)) {
                     $variant['cost_price'] = MoneyInput::toPaisa($form['variant_cost_price']);
@@ -67,7 +69,7 @@ final class ProductFormData
     public static function toValidation(ProductRuleViolation $e, bool $creating): ValidationException
     {
         $field = $e->field;
-        if ($creating && in_array($field, ['sku', 'regular_price', 'sale_price', 'cost_price'], true)) {
+        if ($creating && in_array($field, ['sku', 'regular_price', 'sale_price', 'sale_starts_at', 'sale_ends_at', 'cost_price'], true)) {
             $field = 'variant_'.$field;
         }
         if ($field === 'permission') {

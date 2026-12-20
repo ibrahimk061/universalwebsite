@@ -14,7 +14,8 @@ export type ProductCard = {
   name: string;
   type: "simple" | "variable" | "bundle";
   image: (Image & { id?: number; variant_id?: number | null }) | null;
-  price: { min: Money; max: Money; regular_min: Money; on_sale: boolean };
+  /** sale_ends_at: soonest real end of a running sale (ISO, UTC), null when none is scheduled. */
+  price: { min: Money; max: Money; regular_min: Money; on_sale: boolean; sale_ends_at: string | null };
   availability: "in_stock" | "out_of_stock";
   brand: { name: string; slug: string } | null;
 };
@@ -99,6 +100,7 @@ export type Section = SectionBase &
     | { type: "marquee"; messages: string[]; link: string | null }
     | { type: "product_grid"; source: string; products: ProductCard[]; view_all_link: string | null }
     | { type: "category_showcase"; categories: { id: number; name: string; url: string; image: Image | null }[] }
+    | { type: "category_tabs"; tabs: { id: number; name: string; url: string; products: ProductCard[] }[] }
     | { type: "brand_showcase"; brands: { id: number; name: string; link: string | null; logo: { url: string; alt: string } | null }[] }
     | { type: "service_cards"; cards: { icon: string; title: string; text: string | null }[] }
     | { type: "testimonials"; items: { name: string; location: string | null; quote: string }[] }
@@ -166,6 +168,8 @@ export type ProductVariant = {
   label: string | null;
   price: Money;
   regular_price: Money;
+  /** When this variant's running sale ends (ISO, UTC); null if not on sale or no end is set. */
+  sale_ends_at: string | null;
   availability: "in_stock" | "out_of_stock";
   max_qty: number;
   image_id: number | null;

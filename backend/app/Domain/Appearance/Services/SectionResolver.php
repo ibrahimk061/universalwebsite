@@ -6,6 +6,7 @@ use App\Domain\Appearance\Support\Fields;
 use App\Domain\Catalog\Models\Brand;
 use App\Domain\Catalog\Models\Category;
 use App\Domain\Catalog\Models\Product;
+use App\Domain\Catalog\Models\ProductVariant;
 use App\Domain\Catalog\Queries\CategoryTree;
 use App\Domain\Catalog\Queries\ProductListing;
 use App\Domain\Media\Models\Media;
@@ -121,6 +122,20 @@ final class SectionResolver
                 }, $d['category_ids'])));
 
                 return $items === [] ? null : ['categories' => $items];
+            case 'category_tabs':
+                // Hidden categories and categories with no products are dropped; one tab left still renders.
+                $tabs = [];
+                foreach ($d['category_ids'] as $id) {
+                    $category = $this->visibleCategory((int) $id);
+                    $products = $category === null ? [] : $this->listing->query(['category' => $category])
+                        ->with(ProductListing::cardRelations())->limit((int) $d['limit'])->get()
+                        ->map(fn (Product $p) => ProductPayload::card($p))->all();
+                    if ($products !== []) {
+                        $tabs[] = ['id' => $category->id, 'name' => $category->name, 'url' => $category->url(), 'products' => $products];
+                    }
+                }
+
+                return $tabs === [] ? null : ['tabs' => $tabs];
             case 'brand_showcase':
                 // Only active brands that have a logo: a text-only tile would look broken in a logo strip.
                 $brands = Brand::query()->where('is_active', true)->whereNotNull('logo_path')
@@ -163,7 +178,7 @@ final class SectionResolver
             'category' => ($category = $this->visibleCategory((int) $d['category_id'])) === null
                 ? null : $this->listing->query(['category' => $category]),
             'featured' => $this->listing->query([])->where('is_featured', true),
-            'sale' => $this->listing->query([])->whereHas('variants', fn (Builder $v) => $v->where('is_active', true)->whereNotNull('sale_price')),
+            'sale' => $this->listing->query([])->whereHas('variants', fn (Builder $v) => ProductVariant::whereSaleActive($v->where('is_active', true))),
             'manual' => $this->listing->query([])->whereIn('id', $d['product_ids']),
             default => $this->listing->query([]),
         };
