@@ -4,7 +4,7 @@
     "version": "1.0.0",
     "description": "Soft, friendly and clean: warm rose and denim blue on a blush background, rounded cards and a gentle sans-serif.",
     "industries": ["baby", "kids", "mother"],
-    "header_styles": ["classic", "centered-logo"],
+    "header_styles": ["classic", "centered-logo", "inline"],
     "menu_styles": ["dropdown", "mega", "drawer"],
     "product_card_styles": ["soft", "compact"],
     "footer_styles": ["columns", "minimal"],

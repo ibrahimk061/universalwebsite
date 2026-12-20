@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { CartBadge } from "@/components/cart/CartBadge";
 import { DesktopNav } from "@/components/layout/DesktopNav";
 import { MobileNav } from "@/components/layout/MobileNav";
@@ -8,7 +9,11 @@ import { SmartLink } from "@/components/ui/SmartLink";
 import { ArtDirectedImage } from "@/components/ui/StoreImage";
 import type { Appearance } from "@/lib/api/types";
 
-/** Store header: logo, search, account/cart and the primary menu (Appearance → Design + Menus). */
+/**
+ * Store header (Appearance → Design + Menus). Layouts: classic (logo, search,
+ * icons; menu row below), centered-logo, inline (logo, menu and icons on one
+ * line). Optional brand/dark colour for the logo row and a sticky header.
+ */
 export function Header({
   appearance,
   storeName,
@@ -20,7 +25,7 @@ export function Header({
   const primary = appearance?.menus.primary;
   const menuStyle = primary?.style ?? design?.menu_style ?? "mega";
   const mobileItems = appearance?.menus.mobile?.items ?? primary?.items ?? [];
-  const centered = design?.header_style === "centered-logo";
+  const style = design?.header_style ?? "classic";
   const ctas = appearance?.menus.header_cta?.items ?? [];
 
   const logo = (
@@ -46,7 +51,12 @@ export function Header({
     </Link>
   );
 
-  const search = <SearchBox />;
+  // Search keeps the page colours even inside a coloured header row.
+  const search = (
+    <div className="hdr-reset w-full">
+      <SearchBox />
+    </div>
+  );
 
   const actions = (
     <div className="flex items-center gap-1">
@@ -68,42 +78,57 @@ export function Header({
     </div>
   );
 
+  const hasMenu = primary !== undefined && primary.items.length > 0 && menuStyle !== "drawer";
+  const nav = (inlineNav: boolean) =>
+    hasMenu ? (
+      <DesktopNav items={primary.items} style={menuStyle === "dropdown" ? "dropdown" : "mega"} label="Main" inline={inlineNav} />
+    ) : null;
+
+  let row: ReactNode;
+  if (style === "centered-logo") {
+    row = (
+      <>
+        <div className="hidden flex-1 md:block">{search}</div>
+        <div className="flex flex-1 justify-center">{logo}</div>
+        <div className="flex flex-1 justify-end">{actions}</div>
+      </>
+    );
+  } else if (style === "inline") {
+    // Logo, menu and icons on one line; the search box joins them on wide screens only.
+    row = (
+      <>
+        {logo}
+        <div className="hidden min-w-0 flex-1 justify-center md:flex">{nav(true)}</div>
+        <div className="hidden w-64 shrink-0 xl:block">{search}</div>
+        <div className="ml-auto md:ml-0">{actions}</div>
+      </>
+    );
+  } else {
+    row = (
+      <>
+        {logo}
+        <div className="hidden flex-1 justify-center md:flex">{search}</div>
+        <div className="ml-auto md:ml-0">{actions}</div>
+      </>
+    );
+  }
+
   return (
-    <header className="border-b border-line bg-surface">
-      <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-3 md:gap-6">
-        <MobileNav
-          items={mobileItems}
-          storeName={storeName}
-          alwaysVisible={menuStyle === "drawer"}
-        />
-        {centered ? (
-          <>
-            <div className="hidden flex-1 md:block">{search}</div>
-            <div className="flex flex-1 justify-center">{logo}</div>
-            <div className="flex flex-1 justify-end">{actions}</div>
-          </>
-        ) : (
-          <>
-            {logo}
-            <div className="hidden flex-1 justify-center md:flex">{search}</div>
-            <div className="ml-auto md:ml-0">{actions}</div>
-          </>
-        )}
+    <header className={`hdr-tokens ${design?.header_sticky ? "sticky top-0 z-40 shadow-sm" : ""}`}>
+      <div className={`${HEADER_COLOR[design?.header_color ?? "light"] ?? ""} border-b border-line bg-surface`}>
+        <div className={`mx-auto flex max-w-7xl items-center gap-3 px-4 py-3 md:gap-6 ${style === "inline" ? "relative" : ""}`}>
+          <MobileNav items={mobileItems} storeName={storeName} alwaysVisible={menuStyle === "drawer"} />
+          {row}
+        </div>
+        <div className={`px-4 pb-3 ${style === "inline" ? "xl:hidden" : "md:hidden"}`}>{search}</div>
       </div>
-      <div className="px-4 pb-3 md:hidden">{search}</div>
-      {primary !== undefined &&
-        primary.items.length > 0 &&
-        menuStyle !== "drawer" && (
-          <div className="hidden border-t border-line md:block">
-            <div className="mx-auto max-w-7xl px-4 py-1">
-              <DesktopNav
-                items={primary.items}
-                style={menuStyle === "dropdown" ? "dropdown" : "mega"}
-                label="Main"
-              />
-            </div>
-          </div>
-        )}
+      {style !== "inline" && hasMenu && (
+        <div className="hidden border-b border-line bg-surface md:block">
+          <div className="mx-auto max-w-7xl px-4 py-1">{nav(false)}</div>
+        </div>
+      )}
     </header>
   );
 }
+
+const HEADER_COLOR: Record<string, string> = { light: "", primary: "hdr-primary", dark: "hdr-dark" };

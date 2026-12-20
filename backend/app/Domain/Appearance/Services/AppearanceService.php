@@ -46,6 +46,9 @@ final class AppearanceService
         'product_card_style' => 'product_card_styles',
     ];
 
+    /** Colour of the header's logo row; both coloured options reuse colours whose white-text contrast is checked. */
+    public const HEADER_COLORS = ['light' => 'Light', 'primary' => 'Brand colour (primary)', 'dark' => 'Dark (secondary colour)'];
+
     private const VERIFICATION_KEYS = ['google', 'bing', 'facebook', 'pinterest'];
 
     public function __construct(private readonly ThemeRegistry $themes) {}
@@ -130,7 +133,8 @@ final class AppearanceService
             ? $data['theme'] : $this->themes->defaultId();
         $defaults = (array) ($this->themes->find($themeId)['default_design'] ?? []);
         $design = array_replace_recursive($defaults, (array) ($data['design'] ?? []));
-        $design += ['logo_media_id' => null, 'mobile_logo_media_id' => null, 'favicon_media_id' => null];
+        $design += ['logo_media_id' => null, 'mobile_logo_media_id' => null, 'favicon_media_id' => null,
+            'header_color' => 'light', 'header_sticky' => false];
 
         return [
             'schema' => 1,
@@ -180,6 +184,8 @@ final class AppearanceService
         foreach (self::STYLE_KEYS as $key => $manifestKey) {
             $design[$key] = $this->oneOf($input[$key] ?? null, $this->themes->options($themeId, $manifestKey), $key);
         }
+        $design['header_color'] = $this->oneOf($input['header_color'] ?? 'light', self::HEADER_COLORS, 'header_color');
+        $design['header_sticky'] = (bool) ($input['header_sticky'] ?? false);
         foreach (['logo_media_id', 'mobile_logo_media_id', 'favicon_media_id'] as $key) {
             $design[$key] = $this->imageId($input[$key] ?? null, $key);
         }
@@ -274,6 +280,7 @@ final class AppearanceService
                     'logo_media_id' => $data['design']['logo_media_id'],
                     'mobile_logo_media_id' => $data['design']['mobile_logo_media_id'],
                     'favicon_media_id' => $data['design']['favicon_media_id'],
+                    'header_sticky' => $data['design']['header_sticky'],
                 ]);
             } else {
                 foreach (self::STYLE_KEYS as $key => $manifestKey) {

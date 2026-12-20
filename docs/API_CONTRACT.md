@@ -96,7 +96,7 @@ The store's **published** appearance (`Cache-Control: public, max-age=60`; Next.
     "design": { "colors": { "primary": "#B83E70", "secondary": "…", "accent": "…", "background": "…", "surface": "…",
                             "text": "…", "muted": "…", "success": "…", "warning": "…", "danger": "…" },
                 "fonts": { "heading": "Nunito", "body": "Nunito" }, "radius": "rounded", "button_style": "solid",
-                "header_style": "classic", "menu_style": "mega", "footer_style": "columns", "product_card_style": "soft",
+                "header_style": "classic", "header_color": "light", "header_sticky": false, "menu_style": "mega", "footer_style": "columns", "product_card_style": "soft",
                 "logo": { "url": "…", "alt": "…", "width": 240, "height": 80 }, "mobile_logo": null, "favicon": null },
     "custom_css": null,
     "verification": { "google": "…" },

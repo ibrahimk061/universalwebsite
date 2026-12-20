@@ -48,6 +48,8 @@ class AppearanceController extends Controller
                 'radius' => $design['radius'],
                 'button_style' => $design['button_style'],
                 'header_style' => $design['header_style'],
+                'header_color' => $design['header_color'],
+                'header_sticky' => (bool) $design['header_sticky'],
                 'menu_style' => $design['menu_style'],
                 'footer_style' => $design['footer_style'],
                 'product_card_style' => $design['product_card_style'],

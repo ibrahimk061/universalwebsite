@@ -60,6 +60,8 @@ export type Design = {
   radius: string;
   button_style: string;
   header_style: string;
+  header_color: "light" | "primary" | "dark";
+  header_sticky: boolean;
   menu_style: string;
   footer_style: string;
   product_card_style: string;
