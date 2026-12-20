@@ -55,6 +55,7 @@ function sectionLabel(type: Section["type"]): string {
       marquee: "Announcements",
       product_grid: "Products",
       category_showcase: "Shop by category",
+      brand_showcase: "Our brands",
       service_cards: "Why shop with us",
       testimonials: "Customer reviews",
       video: "Video",
@@ -102,6 +103,8 @@ function renderSection(section: Section, opts: { priority: boolean; cardStyle: s
       );
     case "category_showcase":
       return <Categories section={section} />;
+    case "brand_showcase":
+      return <Brands section={section} />;
     case "service_cards":
       return (
         <ul className="grid grid-cols-2 gap-3 md:gap-5 lg:grid-cols-4">
@@ -251,6 +254,47 @@ function Marquee({ section }: { section: Of<"marquee"> }) {
         </ul>
       </SmartLink>
     </div>
+  );
+}
+
+function Brands({ section }: { section: Of<"brand_showcase"> }) {
+  const strip = section.variant === "strip";
+  return (
+    <ul
+      className={
+        strip
+          ? "flex flex-wrap items-center justify-center gap-x-8 gap-y-4 md:gap-x-12"
+          : "grid grid-cols-3 gap-3 sm:grid-cols-4 md:gap-5 lg:grid-cols-6"
+      }
+    >
+      {section.brands.map((brand) => {
+        const logo = brand.logo ? (
+          <StoreImage
+            image={{ ...brand.logo, width: null, height: null }}
+            sizes="160px"
+            contain
+          />
+        ) : null;
+        const box = (
+          <span
+            className={`relative block ${strip ? "h-12 w-28 md:h-14 md:w-36" : "aspect-[3/2] w-full rounded-crd bg-surface ring-1 ring-line"} ${strip ? "" : "p-3"}`}
+          >
+            <span className="relative block size-full">{logo}</span>
+          </span>
+        );
+        return (
+          <li key={brand.id} className={strip ? "" : "min-w-0"}>
+            {brand.link ? (
+              <SmartLink href={brand.link} className="block opacity-90 transition-opacity hover:opacity-100" aria-label={brand.name}>
+                {box}
+              </SmartLink>
+            ) : (
+              box
+            )}
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 

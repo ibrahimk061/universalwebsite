@@ -3,6 +3,7 @@
 namespace App\Domain\Appearance\Support;
 
 use App\Domain\Appearance\Exceptions\AppearanceRuleViolation;
+use App\Domain\Catalog\Models\Brand;
 use App\Domain\Catalog\Models\Category;
 use App\Domain\Catalog\Models\Product;
 use App\Support\Html\RichText;
@@ -26,6 +27,7 @@ final class Sections
         'marquee' => ['Scrolling text', ['default']],
         'product_grid' => ['Products (featured, new, category, sale, hand-picked)', ['grid', 'carousel']],
         'category_showcase' => ['Category showcase', ['circles', 'tiles']],
+        'brand_showcase' => ['Brand logos', ['strip', 'grid']],
         'service_cards' => ['Service cards', ['default']],
         'testimonials' => ['Customer reviews', ['default']],
         'video' => ['Video', ['default']],
@@ -100,6 +102,7 @@ final class Sections
             'marquee' => self::marquee($d, $field),
             'product_grid' => self::productGrid($d, $field),
             'category_showcase' => self::categories($d, $field),
+            'brand_showcase' => self::brands($d, $field),
             'service_cards' => self::serviceCards($d, $field),
             'testimonials' => self::testimonials($d, $field),
             'video' => self::video($d, $field),
@@ -218,6 +221,33 @@ final class Sections
         }
 
         return ['category_ids' => $ids];
+    }
+
+    /**
+     * Brand logos in the staff's order, each with an optional link (brands have
+     * no page of their own, so staff point it at a filtered category or search).
+     *
+     * @param  array<string, mixed>  $d
+     * @return array<string, mixed>
+     */
+    private static function brands(array $d, string $field): array
+    {
+        $items = array_values((array) ($d['items'] ?? []));
+        Fields::count($items, 1, 24, "{$field}.items", 'brands');
+        $out = [];
+        foreach ($items as $i => $item) {
+            $item = (array) $item;
+            $id = (int) ($item['brand_id'] ?? 0);
+            if ($id <= 0 || in_array($id, array_column($out, 'brand_id'), true)) {
+                throw new AppearanceRuleViolation('Choose each brand once.', "{$field}.items.{$i}.brand_id");
+            }
+            $out[] = ['brand_id' => $id, 'link' => Fields::url($item['link'] ?? null, "{$field}.items.{$i}.link")];
+        }
+        if (Brand::query()->whereIn('id', array_column($out, 'brand_id'))->count() !== count($out)) {
+            throw new AppearanceRuleViolation('Some chosen brands no longer exist.', "{$field}.items");
+        }
+
+        return ['items' => $out];
     }
 
     /**

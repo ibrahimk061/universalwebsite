@@ -3,6 +3,7 @@
 namespace App\Filament\Pages\Appearance;
 
 use App\Domain\Appearance\Support\Sections;
+use App\Domain\Catalog\Models\Brand;
 use App\Domain\Catalog\Models\Category;
 use App\Domain\Catalog\Models\Product;
 use App\Domain\Media\Models\Media;
@@ -160,6 +161,16 @@ class SectionsPage extends AppearancePage
             'category_showcase' => [
                 Select::make('category_ids')->label('Categories (in this order)')->multiple()->required()->maxItems(12)
                     ->options(fn () => Category::query()->orderBy('path')->pluck('path', 'id')->all())->searchable(),
+            ],
+            'brand_showcase' => [
+                Repeater::make('items')->label('Brands (in this order)')
+                    ->helperText('Only brands with a logo and marked active are shown. Add logos under Catalog → Brands.')
+                    ->schema([
+                        Select::make('brand_id')->label('Brand')->required()->searchable()->distinct()
+                            ->options(fn () => Brand::query()->orderBy('name')->pluck('name', 'id')->all()),
+                        TextInput::make('link')->label('Link (optional)')->maxLength(500)
+                            ->helperText('e.g. a category page filtered by this brand'),
+                    ])->columns(2)->minItems(1)->maxItems(24)->defaultItems(1)->reorderable(),
             ],
             'service_cards' => [
                 Repeater::make('cards')->schema([
