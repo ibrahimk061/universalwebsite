@@ -53,6 +53,58 @@ class AppearanceServiceTest extends TestCase
         $this->assertSame(21.0, Contrast::ratio('#000000', '#FFFFFF'));
     }
 
+    /**
+     * Every installed theme (docs/THEME_SYSTEM.md §1) must ship accessible colours and only
+     * fonts and styles the storefront can render.
+     */
+    public function test_every_installed_theme_is_valid_and_accessible(): void
+    {
+        // Variants the shared storefront components implement.
+        $supported = [
+            'header_styles' => ['classic', 'centered-logo'],
+            'menu_styles' => ['dropdown', 'mega', 'drawer'],
+            'product_card_styles' => ['soft', 'compact'],
+            'footer_styles' => ['columns', 'minimal'],
+        ];
+        $defaults = ['header_styles' => 'header_style', 'menu_styles' => 'menu_style',
+            'product_card_styles' => 'product_card_style', 'footer_styles' => 'footer_style'];
+
+        $themes = app(ThemeRegistry::class)->all();
+        $this->assertArrayHasKey('baby', $themes);
+        $this->assertArrayHasKey('electronics', $themes);
+
+        foreach ($themes as $id => $theme) {
+            $design = $theme['default_design'];
+            $this->assertSame([], AppearanceService::contrastIssues($design['colors']), "Theme {$id} colours");
+            foreach (['heading', 'body'] as $slot) {
+                $this->assertArrayHasKey($design['fonts'][$slot], ThemeRegistry::FONTS, "Theme {$id} {$slot} font");
+            }
+            $this->assertArrayHasKey($design['radius'], ThemeRegistry::RADII, "Theme {$id} radius");
+            $this->assertArrayHasKey($design['button_style'], ThemeRegistry::BUTTON_STYLES, "Theme {$id} button");
+            foreach ($supported as $key => $allowed) {
+                $this->assertNotEmpty($theme[$key], "Theme {$id} {$key}");
+                $this->assertSame([], array_values(array_diff($theme[$key], $allowed)), "Theme {$id} {$key} not implemented by the storefront");
+                $this->assertContains($design[$defaults[$key]], $theme[$key], "Theme {$id} default {$defaults[$key]}");
+            }
+        }
+    }
+
+    public function test_switching_to_electronics_with_its_preset_publishes_its_look_and_keeps_a_backup(): void
+    {
+        $manager = $this->staff(StaffRole::Manager);
+
+        $this->service->activateTheme('electronics', true, $manager);
+        $this->getJson('/api/v1/appearance')->assertJsonPath('data.theme', 'baby');
+
+        $this->service->publish($manager, 'Electronics');
+        $this->getJson('/api/v1/appearance')->assertOk()
+            ->assertJsonPath('data.theme', 'electronics')
+            ->assertJsonPath('data.design.colors.primary', '#1D4ED8')
+            ->assertJsonPath('data.design.fonts.heading', 'Inter')
+            ->assertJsonPath('data.design.product_card_style', 'compact');
+        $this->assertTrue(AppearanceVersion::query()->where('status', AppearanceVersion::BACKUP)->exists());
+    }
+
     public function test_fresh_install_serves_theme_defaults_without_a_published_version(): void
     {
         $this->getJson('/api/v1/appearance')->assertOk()

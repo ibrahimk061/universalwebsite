@@ -17,7 +17,7 @@ database, admin, domain and active theme. Multi-store tenancy in one install sta
 | Theme | Industry | Example defaults (proposal; final look comes from design work) |
 |---|---|---|
 | `baby` | Baby, mother & kids (BUBELLE) | soft pastels, rounded corners, friendly sans font |
-| `electronics` | Electronics | dark/neutral with strong accent, dense product grid, spec-focused cards |
+| `electronics` | Electronics | **Built (Phase 2A):** cobalt `#1D4ED8` + amber accent on cool grey, Inter, small radius, compact cards by default, mega menu. Original palette by Claude; passes WCAG AA (tested for every theme) |
 | `clothing` | Fashion & clothing | large imagery, minimal chrome, size/colour swatches prominent |
 | `books` | Books | serif headings, author/publisher on cards, list views |
 | `gadgets` | Gadgets & accessories | bright accent, deal/countdown sections, comparison-friendly cards |

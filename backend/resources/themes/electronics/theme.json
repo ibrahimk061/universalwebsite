@@ -1,0 +1,33 @@
+{
+    "id": "electronics",
+    "name": "Electronics",
+    "version": "1.0.0",
+    "description": "Crisp and technical: cobalt blue with an amber accent on a cool grey background, slightly rounded corners, compact cards that fit more products per row and a clean sans-serif.",
+    "industries": ["electronics", "computers", "phones", "appliances"],
+    "header_styles": ["classic", "centered-logo"],
+    "menu_styles": ["mega", "dropdown", "drawer"],
+    "product_card_styles": ["compact", "soft"],
+    "footer_styles": ["columns", "minimal"],
+    "fonts": ["Inter", "Noto Sans Bengali"],
+    "default_design": {
+        "colors": {
+            "primary": "#1D4ED8",
+            "secondary": "#0F172A",
+            "accent": "#F59E0B",
+            "background": "#F3F4F6",
+            "surface": "#FFFFFF",
+            "text": "#111827",
+            "muted": "#4B5563",
+            "success": "#047857",
+            "warning": "#92400E",
+            "danger": "#B91C1C"
+        },
+        "fonts": { "heading": "Inter", "body": "Inter" },
+        "radius": "small",
+        "button_style": "solid",
+        "header_style": "classic",
+        "menu_style": "mega",
+        "footer_style": "columns",
+        "product_card_style": "compact"
+    }
+}
