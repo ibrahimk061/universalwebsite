@@ -122,22 +122,7 @@ function renderSection(section: Section, opts: { priority: boolean; cardStyle: s
         </ul>
       );
     case "testimonials":
-      // Real customer quotes typed in by staff. No star ratings: those need genuine review data (CLAUDE.md §7).
-      return (
-        <ul className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {section.items.map((item, i) => (
-            <li key={i}>
-              <figure className="h-full rounded-crd bg-surface p-6 shadow-sm ring-1 ring-line">
-                <blockquote className="text-foreground">“{item.quote}”</blockquote>
-                <figcaption className="mt-4 text-sm">
-                  <span className="font-bold">{item.name}</span>
-                  {item.location && <span className="text-muted">, {item.location}</span>}
-                </figcaption>
-              </figure>
-            </li>
-          ))}
-        </ul>
-      );
+      return <Testimonials section={section} />;
     case "video": {
       const src = videoEmbedUrl(section.url);
       return src === null ? null : (
@@ -232,6 +217,66 @@ function PromoTile({ tile, sizes, priority = false, fill = false }: { tile: Tile
         </span>
       )}
     </SmartLink>
+  );
+}
+
+// Real customer quotes typed in by staff. No star ratings: those need genuine review data (CLAUDE.md §7).
+function Testimonials({ section }: { section: Of<"testimonials"> }) {
+  // In the carousel the cards get wider side padding so the previous/next buttons never cover the words.
+  const card = (item: Of<"testimonials">["items"][number], padded = false) => (
+    <figure className={`h-full rounded-crd bg-surface py-6 shadow-sm ring-1 ring-line ${padded ? "px-6 md:px-14" : "px-6"}`}>
+      <QuoteMark className="text-5xl" />
+      <blockquote className="text-foreground">{item.quote}</blockquote>
+      <figcaption className="mt-4 text-sm">
+        <span className="font-bold">{item.name}</span>
+        {item.location && <span className="text-muted">, {item.location}</span>}
+      </figcaption>
+    </figure>
+  );
+  if (section.variant === "quote") {
+    // One large quote per slide, centred; visitors move between them (no autoplay).
+    return (
+      <div className="rounded-crd bg-primary-soft px-4 py-10 md:px-16 md:py-14">
+        <Scroller label={section.title ?? "Customer reviews"} itemClass="w-full">
+          {section.items.map((item, i) => (
+            <figure key={i} className="mx-auto max-w-3xl px-6 text-center md:px-12">
+              <QuoteMark className="text-7xl" />
+              <blockquote className="font-display text-xl font-bold leading-relaxed md:text-3xl">{item.quote}</blockquote>
+              <figcaption className="mt-5">
+                <span className="font-bold">{item.name}</span>
+                {item.location && <span className="text-muted">, {item.location}</span>}
+              </figcaption>
+            </figure>
+          ))}
+        </Scroller>
+      </div>
+    );
+  }
+  if (section.variant === "carousel") {
+    return (
+      <Scroller label={section.title ?? "Customer reviews"} itemClass="w-[85%] sm:w-[48%] lg:w-[32%]">
+        {section.items.map((item, i) => (
+          <div key={i} className="h-full">
+            {card(item, true)}
+          </div>
+        ))}
+      </Scroller>
+    );
+  }
+  return (
+    <ul className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+      {section.items.map((item, i) => (
+        <li key={i}>{card(item)}</li>
+      ))}
+    </ul>
+  );
+}
+
+function QuoteMark({ className }: { className: string }) {
+  return (
+    <span aria-hidden="true" className={`block h-[0.5em] font-display font-extrabold leading-none text-primary ${className}`}>
+      “
+    </span>
   );
 }
 

@@ -124,7 +124,7 @@ From the reference screenshot plus the blueprint §5.1:
 | Category + products | one category with tabs or grid of its products |
 | Offer section | offer cards linking to sale/offer pages |
 | Service cards | icon + title + text (e.g. delivery, returns, support) |
-| Testimonials | **genuine** customer quotes entered by staff; never generated |
+| Testimonials (built) | **genuine** customer quotes entered by staff, never generated; styles: cards grid, carousel, large quote slider; no star ratings |
 | Newsletter signup | form (rate-limited) |
 | Video / embed | YouTube/Vimeo URL only (allow-listed hosts), lazy-loaded |
 | SEO rich text | sanitised rich text (same allow-list as category content) |
