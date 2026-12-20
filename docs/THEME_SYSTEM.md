@@ -120,6 +120,7 @@ From the reference screenshot plus the blueprint §5.1:
 | New arrival | latest products, limit |
 | Today's best deal | selected sale products; countdown only if a real sale end time exists |
 | Category showcase | selected categories with images |
+| Brand logos (built) | selected brands' logos as a strip or grid, optional link each; inactive or logo-less brands hidden |
 | Category + products | one category with tabs or grid of its products |
 | Offer section | offer cards linking to sale/offer pages |
 | Service cards | icon + title + text (e.g. delivery, returns, support) |

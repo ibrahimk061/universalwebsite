@@ -126,6 +126,7 @@ Enabled, in-schedule sections of the published version (or the draft with `?prev
 | `marquee` | `messages[]`, `link` (respect `prefers-reduced-motion`) |
 | `product_grid` | `source` (`featured|latest|sale|category|manual`), `products[]` (normal card shape; published only; hand-picked order kept), `view_all_link` |
 | `category_showcase` | `categories[{id, name, url, image}]` (visible only) |
+| `brand_showcase` | `brands[{id, name, link, logo{url, alt}}]` in staff order; variants `strip`, `grid`; only active brands with a logo; section dropped when none qualify |
 | `service_cards` | `cards[{icon, title, text}]` |
 | `testimonials` | `items[{name, location, quote}]` (real customer quotes entered by staff) |
 | `video` | `url` (https YouTube/Vimeo only) |

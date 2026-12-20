@@ -4,6 +4,7 @@ namespace Tests\Feature\Appearance;
 
 use App\Domain\Appearance\Exceptions\AppearanceRuleViolation;
 use App\Domain\Appearance\Services\AppearanceService;
+use App\Domain\Catalog\Models\Brand;
 use App\Domain\Catalog\Models\Category;
 use App\Domain\Catalog\Services\CategoryService;
 use App\Domain\Catalog\Services\ProductService;
@@ -129,6 +130,10 @@ class SectionsBannersTest extends TestCase
             [$this->section('marquee', ['messages' => ['x'], 'link' => 'javascript:alert(1)'])],
             [$this->section('rich_text', ['html' => '<p>x</p>', 'starts_at' => '2026-12-20 10:00', 'ends_at' => '2026-12-20 09:00'])],
             [$this->section('testimonials', ['items' => [['name' => 'A']]])],
+            [$this->section('brand_showcase', ['items' => []])],
+            [$this->section('brand_showcase', ['items' => [['brand_id' => 999]]])],
+            [$this->section('brand_showcase', ['items' => [['brand_id' => $this->brand('Dup')->id], ['brand_id' => Brand::query()->value('id')]]])],
+            [$this->section('brand_showcase', ['items' => [['brand_id' => Brand::query()->value('id'), 'link' => 'javascript:alert(1)']]])],
             [$this->section('nope', [])],
         ] as $bad) {
             try {
@@ -139,6 +144,44 @@ class SectionsBannersTest extends TestCase
         }
         $this->service->saveSections([$this->section('video', ['url' => 'https://www.youtube.com/watch?v=abc'])], $this->owner);
         $this->assertCount(1, $this->service->draftData()['sections']);
+    }
+
+    private function brand(string $name, ?string $logo = 'brands/logo.png', bool $active = true): Brand
+    {
+        $brand = new Brand;
+        $brand->forceFill(['name' => $name, 'slug' => Str::slug($name), 'logo_path' => $logo, 'is_active' => $active])->save();
+
+        return $brand;
+    }
+
+    public function test_brand_logos_resolve_in_order_and_skip_brands_without_a_logo_or_inactive(): void
+    {
+        $a = $this->brand('Alpha');
+        $b = $this->brand('Beta');
+        $noLogo = $this->brand('Gamma', null);
+        $inactive = $this->brand('Delta', 'brands/d.png', false);
+
+        $this->service->saveSections([
+            $this->section('brand_showcase', ['title' => 'Our brands', 'variant' => 'grid', 'items' => [
+                ['brand_id' => $b->id, 'link' => '/baby/?brand=beta'],
+                ['brand_id' => $noLogo->id],
+                ['brand_id' => $inactive->id],
+                ['brand_id' => $a->id],
+            ]]),
+            $this->section('brand_showcase', ['items' => [['brand_id' => $noLogo->id]]]),
+        ], $this->owner);
+        $this->service->publish($this->owner);
+
+        $this->getJson('/api/v1/sections?page=home')->assertOk()
+            ->assertJsonCount(1, 'data') // a section whose brands all lack a logo is left out
+            ->assertJsonPath('data.0.type', 'brand_showcase')
+            ->assertJsonPath('data.0.variant', 'grid')
+            ->assertJsonCount(2, 'data.0.brands')
+            ->assertJsonPath('data.0.brands.0.name', 'Beta')
+            ->assertJsonPath('data.0.brands.0.link', '/baby/?brand=beta')
+            ->assertJsonPath('data.0.brands.0.logo.alt', 'Beta')
+            ->assertJsonPath('data.0.brands.1.name', 'Alpha')
+            ->assertJsonPath('data.0.brands.1.link', null);
     }
 
     public function test_banners_are_validated_scheduled_and_resolved(): void

@@ -10,11 +10,14 @@ export function StoreImage({
   sizes,
   priority = false,
   className = "",
+  contain = false,
 }: {
   image: ApiImage;
   sizes: string;
   priority?: boolean;
   className?: string;
+  /** Fit the whole image inside its box (logos) instead of cropping to fill it. */
+  contain?: boolean;
 }) {
   if (image.width && image.height) {
     return (
@@ -40,7 +43,7 @@ export function StoreImage({
       preload={priority}
       fetchPriority={priority ? "high" : undefined}
       loading={priority ? "eager" : "lazy"}
-      className={`object-cover ${className}`}
+      className={`${contain ? "object-contain" : "object-cover"} ${className}`}
     />
   );
 }

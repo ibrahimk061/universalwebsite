@@ -3,6 +3,7 @@
 namespace App\Domain\Appearance\Services;
 
 use App\Domain\Appearance\Support\Fields;
+use App\Domain\Catalog\Models\Brand;
 use App\Domain\Catalog\Models\Category;
 use App\Domain\Catalog\Models\Product;
 use App\Domain\Catalog\Queries\CategoryTree;
@@ -114,6 +115,20 @@ final class SectionResolver
                 }, $d['category_ids'])));
 
                 return $items === [] ? null : ['categories' => $items];
+            case 'brand_showcase':
+                // Only active brands that have a logo: a text-only tile would look broken in a logo strip.
+                $brands = Brand::query()->where('is_active', true)->whereNotNull('logo_path')
+                    ->whereIn('id', array_column($d['items'], 'brand_id'))->get()->keyBy('id');
+                $items = array_values(array_filter(array_map(function (array $item) use ($brands) {
+                    $b = $brands->get($item['brand_id']);
+
+                    return $b === null ? null : [
+                        'id' => $b->id, 'name' => $b->name, 'link' => $item['link'],
+                        'logo' => ImagePayload::from($b->logo_path, $b->name),
+                    ];
+                }, $d['items'])));
+
+                return $items === [] ? null : ['brands' => $items];
             case 'marquee':
                 return ['messages' => $d['messages'], 'link' => $d['link']];
             case 'service_cards':
