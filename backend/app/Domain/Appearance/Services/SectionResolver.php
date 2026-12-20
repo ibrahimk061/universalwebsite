@@ -6,6 +6,7 @@ use App\Domain\Appearance\Support\Fields;
 use App\Domain\Catalog\Models\Brand;
 use App\Domain\Catalog\Models\Category;
 use App\Domain\Catalog\Models\Product;
+use App\Domain\Catalog\Models\ProductVariant;
 use App\Domain\Catalog\Queries\CategoryTree;
 use App\Domain\Catalog\Queries\ProductListing;
 use App\Domain\Media\Models\Media;
@@ -157,7 +158,7 @@ final class SectionResolver
             'category' => ($category = $this->visibleCategory((int) $d['category_id'])) === null
                 ? null : $this->listing->query(['category' => $category]),
             'featured' => $this->listing->query([])->where('is_featured', true),
-            'sale' => $this->listing->query([])->whereHas('variants', fn (Builder $v) => $v->where('is_active', true)->whereNotNull('sale_price')),
+            'sale' => $this->listing->query([])->whereHas('variants', fn (Builder $v) => ProductVariant::whereSaleActive($v->where('is_active', true))),
             'manual' => $this->listing->query([])->whereIn('id', $d['product_ids']),
             default => $this->listing->query([]),
         };

@@ -19,6 +19,7 @@ use App\Domain\Tax\Models\VatRate;
 use App\Filament\Resources\Categories\Schemas\CategoryForm;
 use App\Filament\Support\MediaOptions;
 use App\Filament\Support\MoneyInput;
+use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\RichEditor;
 use Filament\Forms\Components\Select;
@@ -93,6 +94,10 @@ class ProductForm
                         MoneyInput::make('variant_regular_price', 'Regular price')->required(),
                         MoneyInput::make('variant_sale_price', 'Sale price')
                             ->helperText('Optional. Must be lower than the regular price.'),
+                        DateTimePicker::make('variant_sale_starts_at')->label('Sale starts')->timezone((string) config('store.display_timezone'))->seconds(false)
+                            ->helperText('Optional. Empty = the sale price applies now.'),
+                        DateTimePicker::make('variant_sale_ends_at')->label('Sale ends')->timezone((string) config('store.display_timezone'))->seconds(false)
+                            ->helperText('Optional. Empty = until you remove the sale price.'),
                         MoneyInput::make('variant_cost_price', 'Cost price')
                             ->visible(fn () => auth()->user()?->can(Permission::PricesViewCost->value) ?? false)
                             ->helperText('Only visible to the owner.'),

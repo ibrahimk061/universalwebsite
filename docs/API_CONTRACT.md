@@ -175,7 +175,7 @@ Product card shape:
   "name": "Premium Cotton Baby Romper",
   "type": "variable",
   "image": { "url": "…", "alt": "…", "width": 800, "height": 800 },
-  "price": { "min": {…money}, "max": {…money}, "regular_min": {…money}, "on_sale": true },
+  "price": { "min": {…money}, "max": {…money}, "regular_min": {…money}, "on_sale": true, "sale_ends_at": "2026-12-24T12:00:00Z" },  // on_sale = a sale is running now; sale_ends_at = soonest real end of a running sale or null; variants in the product detail carry their own sale_ends_at
   "availability": "in_stock",
   "brand": { "name": "…", "slug": "…" }
 }

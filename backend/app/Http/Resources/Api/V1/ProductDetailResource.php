@@ -61,6 +61,7 @@ class ProductDetailResource extends JsonResource
                 'label' => $v->attributeValues->pluck('label')->implode(' / ') ?: null,
                 'price' => Money::toArray($v->currentPrice()),
                 'regular_price' => Money::toArray($v->regular_price),
+                'sale_ends_at' => $v->saleActive() ? $v->sale_ends_at?->toIso8601ZuluString() : null,
                 'availability' => $v->stock_status->value,
                 // Business settings → max quantity per item (owner decision 2026-12-13).
                 'max_qty' => $maxQty,
