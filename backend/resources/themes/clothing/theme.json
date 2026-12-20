@@ -1,0 +1,58 @@
+{
+    "id": "clothing",
+    "name": "Clothing & Fashion",
+    "version": "1.0.0",
+    "description": "Quiet and editorial: warm stone and rust on an off-white background, square corners, a serif for headings and plenty of room for large product photos.",
+    "industries": [
+        "fashion",
+        "clothing",
+        "shoes",
+        "accessories"
+    ],
+    "header_styles": [
+        "centered-logo",
+        "classic"
+    ],
+    "menu_styles": [
+        "mega",
+        "dropdown",
+        "drawer"
+    ],
+    "product_card_styles": [
+        "soft",
+        "compact"
+    ],
+    "footer_styles": [
+        "minimal",
+        "columns"
+    ],
+    "fonts": [
+        "Lora",
+        "Inter",
+        "Hind Siliguri"
+    ],
+    "default_design": {
+        "colors": {
+            "primary": "#292524",
+            "secondary": "#9A3412",
+            "accent": "#E7D3BE",
+            "background": "#FAFAF9",
+            "surface": "#FFFFFF",
+            "text": "#1C1917",
+            "muted": "#57534E",
+            "success": "#166534",
+            "warning": "#92400E",
+            "danger": "#B91C1C"
+        },
+        "fonts": {
+            "heading": "Lora",
+            "body": "Inter"
+        },
+        "radius": "none",
+        "button_style": "solid",
+        "header_style": "centered-logo",
+        "menu_style": "mega",
+        "footer_style": "minimal",
+        "product_card_style": "soft"
+    }
+}
