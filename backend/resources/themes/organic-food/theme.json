@@ -1,0 +1,56 @@
+{
+    "id": "organic-food",
+    "name": "Organic Food",
+    "version": "1.0.0",
+    "description": "Fresh and natural: leaf green and earthy brown with a honey accent on a pale sage background, rounded corners and compact cards for quick grocery shopping.",
+    "industries": [
+        "organic food",
+        "grocery",
+        "natural products"
+    ],
+    "header_styles": [
+        "classic",
+        "centered-logo"
+    ],
+    "menu_styles": [
+        "dropdown",
+        "mega",
+        "drawer"
+    ],
+    "product_card_styles": [
+        "compact",
+        "soft"
+    ],
+    "footer_styles": [
+        "columns",
+        "minimal"
+    ],
+    "fonts": [
+        "Nunito",
+        "Hind Siliguri"
+    ],
+    "default_design": {
+        "colors": {
+            "primary": "#2F6B3A",
+            "secondary": "#7A4E2D",
+            "accent": "#F2C14E",
+            "background": "#F7F9F2",
+            "surface": "#FFFFFF",
+            "text": "#1F2A1F",
+            "muted": "#4F5B4C",
+            "success": "#2E7D32",
+            "warning": "#8A5A00",
+            "danger": "#B3261E"
+        },
+        "fonts": {
+            "heading": "Nunito",
+            "body": "Nunito"
+        },
+        "radius": "rounded",
+        "button_style": "solid",
+        "header_style": "classic",
+        "menu_style": "dropdown",
+        "footer_style": "columns",
+        "product_card_style": "compact"
+    }
+}

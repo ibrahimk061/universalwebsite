@@ -18,10 +18,10 @@ database, admin, domain and active theme. Multi-store tenancy in one install sta
 |---|---|---|
 | `baby` | Baby, mother & kids (BUBELLE) | soft pastels, rounded corners, friendly sans font |
 | `electronics` | Electronics | **Built (Phase 2A):** cobalt `#1D4ED8` + amber accent on cool grey, Inter, small radius, compact cards by default, mega menu. Original palette by Claude; passes WCAG AA (tested for every theme) |
-| `clothing` | Fashion & clothing | large imagery, minimal chrome, size/colour swatches prominent |
-| `books` | Books | serif headings, author/publisher on cards, list views |
-| `gadgets` | Gadgets & accessories | bright accent, deal/countdown sections, comparison-friendly cards |
-| `organic-food` | Organic food & grocery | natural greens, weight/pack size on cards, quick add-to-cart |
+| `clothing` | Fashion & clothing | **Built (Phase 2A):** stone `#292524` + rust, sand accent on off-white, Lora headings + Inter body, square corners, centred logo, minimal footer |
+| `books` | Books | **Built (Phase 2A):** oxblood `#7A2E2E` + slate on paper `#FBF7F0`, Merriweather headings + Lora body, compact cards, dropdown menu |
+| `gadgets` | Gadgets & accessories | **Built (Phase 2A):** violet `#6D28D9` + teal, yellow accent, Poppins, rounded soft cards, mega menu |
+| `organic-food` | Organic food & grocery | **Built (Phase 2A):** leaf green `#2F6B3A` + earth brown, honey accent on pale sage, Nunito, compact cards, dropdown menu |
 
 ### 1.1 What a theme is
 

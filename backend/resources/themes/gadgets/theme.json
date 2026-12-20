@@ -1,0 +1,57 @@
+{
+    "id": "gadgets",
+    "name": "Gadgets",
+    "version": "1.0.0",
+    "description": "Bright and playful: violet and teal with a sunny yellow accent on a cool white background, rounded cards and a geometric sans-serif that suits deals and new arrivals.",
+    "industries": [
+        "gadgets",
+        "accessories",
+        "smart home",
+        "mobile accessories"
+    ],
+    "header_styles": [
+        "classic",
+        "centered-logo"
+    ],
+    "menu_styles": [
+        "mega",
+        "dropdown",
+        "drawer"
+    ],
+    "product_card_styles": [
+        "soft",
+        "compact"
+    ],
+    "footer_styles": [
+        "columns",
+        "minimal"
+    ],
+    "fonts": [
+        "Poppins",
+        "Hind Siliguri"
+    ],
+    "default_design": {
+        "colors": {
+            "primary": "#6D28D9",
+            "secondary": "#0E7490",
+            "accent": "#FDE047",
+            "background": "#F8FAFC",
+            "surface": "#FFFFFF",
+            "text": "#0F172A",
+            "muted": "#475569",
+            "success": "#047857",
+            "warning": "#92400E",
+            "danger": "#B91C1C"
+        },
+        "fonts": {
+            "heading": "Poppins",
+            "body": "Poppins"
+        },
+        "radius": "rounded",
+        "button_style": "solid",
+        "header_style": "classic",
+        "menu_style": "mega",
+        "footer_style": "columns",
+        "product_card_style": "soft"
+    }
+}

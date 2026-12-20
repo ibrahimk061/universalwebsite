@@ -1,0 +1,57 @@
+{
+    "id": "books",
+    "name": "Books",
+    "version": "1.0.0",
+    "description": "Calm and bookish: oxblood and slate on a paper-coloured background, serif type throughout and compact cards that suit long lists of titles.",
+    "industries": [
+        "books",
+        "stationery",
+        "education"
+    ],
+    "header_styles": [
+        "classic",
+        "centered-logo"
+    ],
+    "menu_styles": [
+        "dropdown",
+        "mega",
+        "drawer"
+    ],
+    "product_card_styles": [
+        "compact",
+        "soft"
+    ],
+    "footer_styles": [
+        "columns",
+        "minimal"
+    ],
+    "fonts": [
+        "Merriweather",
+        "Lora",
+        "Noto Sans Bengali"
+    ],
+    "default_design": {
+        "colors": {
+            "primary": "#7A2E2E",
+            "secondary": "#2F4858",
+            "accent": "#E0B04B",
+            "background": "#FBF7F0",
+            "surface": "#FFFFFF",
+            "text": "#2B2118",
+            "muted": "#5E5247",
+            "success": "#2E6B3F",
+            "warning": "#8A5A00",
+            "danger": "#B3261E"
+        },
+        "fonts": {
+            "heading": "Merriweather",
+            "body": "Lora"
+        },
+        "radius": "small",
+        "button_style": "solid",
+        "header_style": "classic",
+        "menu_style": "dropdown",
+        "footer_style": "columns",
+        "product_card_style": "compact"
+    }
+}
