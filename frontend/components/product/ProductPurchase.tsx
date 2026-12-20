@@ -6,6 +6,8 @@ import { StoreImage } from "@/components/ui/StoreImage";
 import type { ProductDetail } from "@/lib/api/types";
 import { choose, matchVariant, valueState, type Selection } from "@/lib/variants";
 
+const SALE_END = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Dhaka" });
+
 type Props = Pick<ProductDetail, "name" | "images" | "attributes" | "variants" | "price" | "vat" | "availability">;
 
 /**
@@ -28,6 +30,7 @@ export function ProductPurchase({ product, heading }: { product: Props; heading:
   const active = product.images.find((i) => i.id === imageId) ?? product.images[0] ?? null;
   const price = variant?.price ?? product.price.min;
   const regular = variant ? variant.regular_price : product.price.regular_min;
+  const saleEndsAt = variant ? variant.sale_ends_at : product.price.sale_ends_at;
   const range = variant === null && product.price.min.amount !== product.price.max.amount;
   const availability = variant?.availability ?? product.availability;
   const vatRate = Number(product.vat.rate);
@@ -84,6 +87,11 @@ export function ProductPurchase({ product, heading }: { product: Props; heading:
               </span>
             )}
           </p>
+          {saleEndsAt && regular.amount > price.amount && (
+            <p className="mt-1 text-sm font-semibold text-primary">
+              Sale price until <time dateTime={saleEndsAt}>{SALE_END.format(new Date(saleEndsAt))}</time>
+            </p>
+          )}
           {vatRate > 0 && <p className="mt-1 text-sm text-muted">Price excludes VAT ({product.vat.rate}%), added at checkout.</p>}
         </div>
 

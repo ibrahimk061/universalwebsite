@@ -125,7 +125,8 @@ Enabled, in-schedule sections of the published version (or the draft with `?prev
 | `dual_promo` | `tiles` (2) |
 | `marquee` | `messages[]`, `link` (respect `prefers-reduced-motion`) |
 | `product_grid` | `source` (`featured|latest|sale|category|manual`), `products[]` (normal card shape; published only; hand-picked order kept), `view_all_link` |
-| `category_showcase` | `categories[{id, name, url, image}]` (visible only) |
+| `category_showcase` | `categories[{id, name, url, image}]` (visible only); variants `circles`, `tiles`, `cards`, `carousel`, `mosaic` |
+| `category_tabs` | `tabs[{id, name, url, products[ProductCard]}]` in staff order; variants `grid`, `carousel`; hidden or empty categories dropped; section dropped when no tab is left |
 | `brand_showcase` | `brands[{id, name, link, logo{url, alt}}]` in staff order; variants `strip`, `grid`; only active brands with a logo; section dropped when none qualify |
 | `service_cards` | `cards[{icon, title, text}]` |
 | `testimonials` | `items[{name, location, quote}]` (real customer quotes entered by staff); variants `default` (cards grid), `carousel`, `quote` (one large quote per slide) |
@@ -175,7 +176,7 @@ Product card shape:
   "name": "Premium Cotton Baby Romper",
   "type": "variable",
   "image": { "url": "…", "alt": "…", "width": 800, "height": 800 },
-  "price": { "min": {…money}, "max": {…money}, "regular_min": {…money}, "on_sale": true },
+  "price": { "min": {…money}, "max": {…money}, "regular_min": {…money}, "on_sale": true, "sale_ends_at": "2026-12-24T12:00:00Z" },  // on_sale = a sale is running now; sale_ends_at = soonest real end of a running sale or null; variants in the product detail carry their own sale_ends_at
   "availability": "in_stock",
   "brand": { "name": "…", "slug": "…" }
 }

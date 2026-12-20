@@ -135,6 +135,11 @@ class SectionsBannersTest extends TestCase
             [$this->section('brand_showcase', ['items' => [['brand_id' => $this->brand('Dup')->id], ['brand_id' => Brand::query()->value('id')]]])],
             [$this->section('brand_showcase', ['items' => [['brand_id' => Brand::query()->value('id'), 'link' => 'javascript:alert(1)']]])],
             [$this->section('testimonials', ['variant' => 'marquee', 'items' => [['name' => 'A', 'quote' => 'Good']]])],
+            [$this->section('category_tabs', ['category_ids' => [$this->baby->id]])],
+            [$this->section('category_tabs', ['category_ids' => [$this->baby->id, 999]])],
+            [$this->section('category_tabs', ['category_ids' => [$this->baby->id, $this->baby->id]])],
+            [$this->section('category_tabs', ['category_ids' => [$this->baby->id, Category::query()->where('id', '!=', $this->baby->id)->value('id') ?? 998], 'limit' => 20])],
+            [$this->section('category_showcase', ['variant' => 'spiral', 'category_ids' => [$this->baby->id]])],
             [$this->section('nope', [])],
         ] as $bad) {
             try {
@@ -187,6 +192,40 @@ class SectionsBannersTest extends TestCase
             ->assertJsonPath('data.0.brands.0.logo.alt', 'Beta')
             ->assertJsonPath('data.0.brands.1.name', 'Alpha')
             ->assertJsonPath('data.0.brands.1.link', null);
+    }
+
+    public function test_category_tabs_resolve_one_tab_per_visible_category_with_products(): void
+    {
+        $toys = app(CategoryService::class)->create(['name' => 'Toys']);
+        $empty = app(CategoryService::class)->create(['name' => 'Empty']);
+        $hidden = app(CategoryService::class)->create(['name' => 'Hidden', 'is_active' => false]);
+        foreach (['A1', 'A2', 'A3', 'A4', 'A5'] as $code) {
+            $this->product($code);
+        }
+        $this->product('T1', ['category_ids' => [$toys->id]]);
+        $this->product('H1', ['category_ids' => [$hidden->id]]);
+        $this->product('D1', ['category_ids' => [$toys->id], 'status' => 'draft']);
+
+        $this->service->saveSections([
+            $this->section('category_tabs', ['title' => 'Shop by category', 'variant' => 'carousel', 'limit' => 4,
+                'category_ids' => [$toys->id, $empty->id, $hidden->id, $this->baby->id]]),
+            $this->section('category_tabs', ['category_ids' => [$empty->id, $hidden->id]]),
+            $this->section('category_showcase', ['variant' => 'mosaic', 'category_ids' => [$this->baby->id, $toys->id]]),
+        ], $this->owner);
+        $this->service->publish($this->owner);
+
+        $this->getJson('/api/v1/sections?page=home')->assertOk()
+            ->assertJsonCount(2, 'data') // the tabs section with nothing to show is left out
+            ->assertJsonPath('data.0.type', 'category_tabs')
+            ->assertJsonPath('data.0.variant', 'carousel')
+            ->assertJsonCount(2, 'data.0.tabs')       // empty and hidden categories dropped, order kept
+            ->assertJsonPath('data.0.tabs.0.name', 'Toys')
+            ->assertJsonPath('data.0.tabs.0.url', '/toys/')
+            ->assertJsonCount(1, 'data.0.tabs.0.products') // draft product not shown
+            ->assertJsonPath('data.0.tabs.1.name', 'Baby')
+            ->assertJsonCount(4, 'data.0.tabs.1.products') // per-tab limit
+            ->assertJsonPath('data.1.variant', 'mosaic')
+            ->assertJsonCount(2, 'data.1.categories');
     }
 
     public function test_banners_are_validated_scheduled_and_resolved(): void

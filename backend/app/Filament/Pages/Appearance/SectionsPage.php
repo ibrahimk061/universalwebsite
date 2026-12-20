@@ -162,6 +162,12 @@ class SectionsPage extends AppearancePage
                 Select::make('category_ids')->label('Categories (in this order)')->multiple()->required()->maxItems(12)
                     ->options(fn () => Category::query()->orderBy('path')->pluck('path', 'id')->all())->searchable(),
             ],
+            'category_tabs' => [
+                Select::make('category_ids')->label('Categories, one tab each (in this order)')->multiple()->required()
+                    ->minItems(2)->maxItems(6)
+                    ->options(fn () => Category::query()->orderBy('path')->pluck('path', 'id')->all())->searchable(),
+                TextInput::make('limit')->label('Products per tab')->numeric()->integer()->minValue(4)->maxValue(12)->default(8)->required(),
+            ],
             'brand_showcase' => [
                 Repeater::make('items')->label('Brands (in this order)')
                     ->helperText('Only brands with a logo and marked active are shown. Add logos under Catalog → Brands.')

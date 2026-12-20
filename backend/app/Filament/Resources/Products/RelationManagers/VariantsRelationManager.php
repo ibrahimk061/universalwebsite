@@ -18,6 +18,7 @@ use App\Support\Money\Money;
 use Filament\Actions\Action;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\CheckboxList;
+use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
@@ -50,6 +51,10 @@ class VariantsRelationManager extends RelationManager
             TextInput::make('barcode')->maxLength(64),
             MoneyInput::make('regular_price', 'Regular price')->required(),
             MoneyInput::make('sale_price', 'Sale price'),
+            DateTimePicker::make('sale_starts_at')->label('Sale starts')->timezone((string) config('store.display_timezone'))->seconds(false)
+                ->helperText('Optional. Empty = the sale price applies now.'),
+            DateTimePicker::make('sale_ends_at')->label('Sale ends')->timezone((string) config('store.display_timezone'))->seconds(false)
+                ->helperText('Optional. Empty = until you remove the sale price.'),
             MoneyInput::make('cost_price', 'Cost price')->visible($canCost),
             Select::make('stock_status')->options(ProductForm::enumOptions(StockStatus::cases()))->required(),
             TextInput::make('weight_grams')->label('Weight (g)')->numeric()->integer()->minValue(0),
@@ -69,7 +74,8 @@ class VariantsRelationManager extends RelationManager
                         ->map(fn (AttributeValue $value) => $value->attribute->name.': '.$value->label)
                         ->implode(' / ') ?: '—'),
                 TextColumn::make('regular_price')->label('Regular')->formatStateUsing(fn (int $state) => Money::format($state)),
-                TextColumn::make('sale_price')->label('Sale')->formatStateUsing(fn (?int $state) => $state === null ? '—' : Money::format($state)),
+                TextColumn::make('sale_price')->label('Sale')->formatStateUsing(fn (?int $state) => $state === null ? '—' : Money::format($state))
+                    ->description(fn (ProductVariant $record) => self::saleSchedule($record)),
                 TextColumn::make('stock_status')->label('Stock')->badge()
                     ->formatStateUsing(fn (StockStatus $state) => $state->label())
                     ->color(fn (StockStatus $state) => $state === StockStatus::InStock ? 'success' : 'danger'),
@@ -167,5 +173,19 @@ class VariantsRelationManager extends RelationManager
                     ->title(count($result->createdSkus).' variants created'.($result->skippedExisting > 0 ? ", {$result->skippedExisting} already existed" : ''))
                     ->send();
             });
+    }
+
+    /** Short note under the sale price: when it runs, or that it has ended. */
+    private static function saleSchedule(ProductVariant $v): ?string
+    {
+        if ($v->sale_price === null) {
+            return null;
+        }
+        $tz = (string) config('store.display_timezone');
+        if ($v->saleActive()) {
+            return $v->sale_ends_at ? 'until '.$v->sale_ends_at->setTimezone($tz)->format('j M, g:i A') : null;
+        }
+
+        return $v->sale_starts_at?->isFuture() ? 'from '.$v->sale_starts_at->setTimezone($tz)->format('j M, g:i A') : 'ended';
     }
 }
