@@ -89,6 +89,7 @@ They hold no secrets; the `.env` lives only on the server.
    ```
 
    If `php -v` shows another version, use the full path, e.g. `/opt/alt/php83/usr/bin/php`.
+   No Terminal? See §4.1.
 4. Cron Jobs → every minute:
 
    ```
@@ -98,6 +99,27 @@ They hold no secrets; the `.env` lives only on the server.
 5. Check: `https://api.shop.example.com/api/v1/appearance` returns JSON, and
    `https://api.shop.example.com/admin` shows the sign-in page. Sign in as the owner and turn
    on two-factor authentication.
+
+### 4.1 Without Terminal or SSH (cron one-shots)
+
+Some hosts hide Terminal. Each command can run once through **Cron Jobs**: add the job with
+the "Once Per Minute" setting, wait two minutes, read the output file in File Manager, then
+**delete the job**. Never leave a one-shot job in place.
+
+| Step | Cron command |
+| --- | --- |
+| Check PHP | `php -v > ~/store/out-php.txt 2>&1` (must say 8.3; otherwise use `/opt/alt/php83/usr/bin/php` below) |
+| Shared secret | `openssl rand -hex 32 > ~/store/secret.txt` (copy into both `.env` and the Node app, then delete the file) |
+| Install | `cd ~/store/api && php artisan key:generate --force > ~/store/out-1.txt 2>&1 && php artisan migrate --force >> ~/store/out-1.txt 2>&1 && php artisan storage:link >> ~/store/out-1.txt 2>&1 && php artisan optimize >> ~/store/out-1.txt 2>&1 && php artisan filament:optimize >> ~/store/out-1.txt 2>&1` |
+| Owner | Create `~/store/owner-password.txt` holding only the password (12+ characters, letters and numbers), then: `cd ~/store/api && php artisan store:create-owner --name="Owner Name" --email=owner@example.com --password-file=/home/USER/store/owner-password.txt > ~/store/out-2.txt 2>&1` (the command deletes the password file, success or not) |
+
+`key:generate` only runs safely once: running it again changes `APP_KEY` and breaks
+encrypted settings (integration keys) and sessions. Delete that job right after it runs.
+
+If `storage:link` fails because `symlink()` is disabled, use
+`ln -s ~/store/api/storage/app/public ~/store/api/public/storage` as a one-shot instead.
+
+Delete the `out-*.txt` files when done.
 
 ## 5. Storefront (Node app)
 
