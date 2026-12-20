@@ -119,10 +119,10 @@ From the reference screenshot plus the blueprint §5.1:
 | Featured products | manual / category / featured / latest / best-selling, limit |
 | New arrival | latest products, limit |
 | Today's best deal | selected sale products; countdown only if a real sale end time exists |
-| Category showcase | selected categories with images |
 | Deal countdown (built) | products whose sale has a real end date, soonest first, each with an "Ends in" countdown; never shown without a real end (no fake urgency) |
+| Category showcase (built) | selected categories with images; styles `circles`, `tiles`, `cards`, `carousel`, `mosaic` (first category large, names on a dark gradient) |
 | Brand logos (built) | selected brands' logos as a strip or grid, optional link each; inactive or logo-less brands hidden |
-| Category + products | one category with tabs or grid of its products |
+| Products by category, tabs (built) | 2 to 6 categories, one tab each with its newest products (4 to 12), grid or slider; all panels server-rendered; empty or hidden categories dropped |
 | Offer section | offer cards linking to sale/offer pages |
 | Service cards | icon + title + text (e.g. delivery, returns, support) |
 | Testimonials | **genuine** customer quotes entered by staff; never generated |
