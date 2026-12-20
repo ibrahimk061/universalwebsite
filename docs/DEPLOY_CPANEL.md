@@ -23,7 +23,9 @@ Keep the code outside `public_html` so only `public/` is reachable from the web.
 2. **SSL**: cPanel → SSL/TLS Status → Run AutoSSL for both. Continue only when both show a
    valid certificate.
 3. **PHP** (Select PHP Version): 8.3, with extensions `bcmath, ctype, curl, fileinfo, gd,
-   intl, mbstring, openssl, pdo_mysql, sodium, tokenizer, xml, zip`. Options:
+   intl, mbstring, openssl, pdo_mysql, sodium, tokenizer, xml, zip, dom, simplexml, xmlreader,
+   xmlwriter, iconv` (without `dom` the admin panel and the rich-text sanitiser fail with
+   "Class DOMDocument not found"). Options:
    `memory_limit` 256M, `upload_max_filesize` and `post_max_size` at least the media library
    limit.
 4. **Database** (MySQL Database Wizard): a database, a user with a long random password,
@@ -102,19 +104,25 @@ They hold no secrets; the `.env` lives only on the server.
 
 ### 4.1 Without Terminal or SSH (cron one-shots)
 
+On CloudLinux hosts the plain `php` in cron is often the web (cgi-fcgi) binary: it prints
+`Content-type` headers and console-only commands (e.g. `icons:cache`, `sanctum:prune-expired`)
+are missing. Use the CLI binary everywhere, e.g. `/opt/alt/php83/usr/bin/php` (replace `php` in
+the commands below and in the scheduler job).
+
 Some hosts hide Terminal. Each command can run once through **Cron Jobs**: add the job with
 the "Once Per Minute" setting, wait two minutes, read the output file in File Manager, then
 **delete the job**. Never leave a one-shot job in place.
 
 | Step | Cron command |
 | --- | --- |
-| Check PHP | `php -v > ~/store/out-php.txt 2>&1` (must say 8.3; otherwise use `/opt/alt/php83/usr/bin/php` below) |
+| Check PHP | `/opt/alt/php83/usr/bin/php -v > ~/store/out-php.txt 2>&1` (must say 8.3 and `(cli)`) |
 | Shared secret | `openssl rand -hex 32 > ~/store/secret.txt` (copy into both `.env` and the Node app, then delete the file) |
-| Install | `cd ~/store/api && php artisan key:generate --force > ~/store/out-1.txt 2>&1 && php artisan migrate --force >> ~/store/out-1.txt 2>&1 && php artisan storage:link >> ~/store/out-1.txt 2>&1 && php artisan optimize >> ~/store/out-1.txt 2>&1 && php artisan filament:optimize >> ~/store/out-1.txt 2>&1` |
+| Install | `cd ~/store/api && (grep -q '^APP_KEY=base64' .env \|\| php artisan key:generate --force) > ~/store/out-1.txt 2>&1 && php artisan migrate --force >> ~/store/out-1.txt 2>&1 && php artisan storage:link >> ~/store/out-1.txt 2>&1 && php artisan optimize >> ~/store/out-1.txt 2>&1 && php artisan filament:optimize >> ~/store/out-1.txt 2>&1` |
 | Owner | Create `~/store/owner-password.txt` holding only the password (12+ characters, letters and numbers), then: `cd ~/store/api && php artisan store:create-owner --name="Owner Name" --email=owner@example.com --password-file=/home/USER/store/owner-password.txt > ~/store/out-2.txt 2>&1` (the command deletes the password file, success or not) |
 
-`key:generate` only runs safely once: running it again changes `APP_KEY` and breaks
-encrypted settings (integration keys) and sessions. Delete that job right after it runs.
+`key:generate` must only ever run once: running it again changes `APP_KEY` and breaks
+encrypted settings (integration keys) and sessions. The `grep` guard above skips it when a key
+exists; still delete the job right after it runs.
 
 If `storage:link` fails because `symlink()` is disabled, use
 `ln -s ~/store/api/storage/app/public ~/store/api/public/storage` as a one-shot instead.
@@ -124,7 +132,10 @@ Delete the `out-*.txt` files when done.
 ## 5. Storefront (Node app)
 
 1. Upload `storefront-release.zip` to `~/store/storefront` → Extract (you should see
-   `server.js`, `.next`, `node_modules`, `package.json`).
+   `server.js`, `.next`, `node_modules`, `package.json`; turn on "Show hidden files").
+   On CloudLinux, Setup Node.js App refuses an app root that already has `node_modules`
+   (it makes its own symlink there). Move the folder one level up to `~/store/node_modules`:
+   Node finds it by walking up parent folders.
 2. Setup Node.js App → Create Application:
    - Node.js version: 22.x
    - Application mode: Production
@@ -144,8 +155,9 @@ Delete the `out-*.txt` files when done.
 
    Do **not** click "Run NPM Install": the package already has its `node_modules`.
 3. Create → Start. Open the storefront address.
-4. In the admin, Appearance → Publish once: the storefront should change within seconds
-   (this proves the shared secret and revalidation work).
+4. In the admin, change something (e.g. add a Scrolling text section), Save draft, then
+   Publish: the storefront should change within seconds (this proves the shared secret and
+   revalidation work). Publish stays disabled until a draft has been saved.
 
 `CLIENT_IP_HEADER`: rate limits and fraud checks need the shopper's IP. Behind cPanel's
 Apache/Passenger the visitor IP usually arrives in `x-forwarded-for` (the last entry, added by
@@ -160,8 +172,8 @@ limit, so fix the header name before launch.
    uploads, so those stay), then in Terminal:
    `php artisan down && php artisan migrate --force && php artisan optimize && php artisan filament:optimize && php artisan up`.
    Take a database backup first.
-3. Storefront: Setup Node.js App → Stop, delete the old `.next` and `node_modules` folders,
-   extract the new zip, Start.
+3. Storefront: Setup Node.js App → Stop, delete the old `.next` folder and `~/store/node_modules`,
+   extract the new zip, move its `node_modules` up to `~/store/` again, Start.
 
 ## 7. Backups and restore test (before launch)
 
