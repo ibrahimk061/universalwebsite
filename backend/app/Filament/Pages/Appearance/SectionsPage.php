@@ -140,6 +140,17 @@ class SectionsPage extends AppearancePage
                 TextInput::make('link')->maxLength(500),
             ],
             'dual_promo' => [$this->tiles(2, 2)],
+            'offer_banners' => [
+                Repeater::make('items')->label('Banners')
+                    ->helperText('Row: 2 to 4 equal banners. Feature: exactly 3 (one large, two stacked). Wide-narrow: exactly 2.')
+                    ->schema([
+                        $this->image('image_media_id', 'Image', true),
+                        TextInput::make('link')->required()->maxLength(500)->placeholder('/offers/'),
+                        TextInput::make('heading')->maxLength(60),
+                        TextInput::make('text')->maxLength(120),
+                        TextInput::make('cta_label')->label('Button text')->maxLength(30),
+                    ])->columns(2)->minItems(2)->maxItems(4)->defaultItems(2)->reorderable()->collapsible(),
+            ],
             'marquee' => [
                 Repeater::make('messages')->simple(TextInput::make('text')->required()->maxLength(120))
                     ->minItems(1)->maxItems(10)->defaultItems(1),

@@ -119,6 +119,7 @@ From the reference screenshot plus the blueprint §5.1:
 | Featured products | manual / category / featured / latest / best-selling, limit |
 | New arrival | latest products, limit |
 | Today's best deal | selected sale products; countdown only if a real sale end time exists |
+| Offer banners (built) | 2 to 4 image banners with optional heading, text and button; layouts: equal row, feature (one large + two stacked), wide + narrow |
 | Category showcase | selected categories with images |
 | Brand logos (built) | selected brands' logos as a strip or grid, optional link each; inactive or logo-less brands hidden |
 | Category + products | one category with tabs or grid of its products |

@@ -125,6 +125,7 @@ Enabled, in-schedule sections of the published version (or the draft with `?prev
 | `dual_promo` | `tiles` (2) |
 | `marquee` | `messages[]`, `link` (respect `prefers-reduced-motion`) |
 | `product_grid` | `source` (`featured|latest|sale|category|manual`), `products[]` (normal card shape; published only; hand-picked order kept), `view_all_link` |
+| `offer_banners` | `items[{image, heading, text, cta_label, link}]`; variants `row` (2-4 equal), `feature` (exactly 3: one large + two stacked), `wide-narrow` (exactly 2); image alt is empty when a heading is shown |
 | `category_showcase` | `categories[{id, name, url, image}]` (visible only) |
 | `brand_showcase` | `brands[{id, name, link, logo{url, alt}}]` in staff order; variants `strip`, `grid`; only active brands with a logo; section dropped when none qualify |
 | `service_cards` | `cards[{icon, title, text}]` |

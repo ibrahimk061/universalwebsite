@@ -120,6 +120,7 @@ class SectionsBannersTest extends TestCase
 
     public function test_section_validation(): void
     {
+        $img = $this->image()->id;
         foreach ([
             [$this->section('hero_slider', ['slides' => []])],
             [$this->section('hero_slider', ['slides' => [['image_media_id' => 999]]])],
@@ -134,6 +135,10 @@ class SectionsBannersTest extends TestCase
             [$this->section('brand_showcase', ['items' => [['brand_id' => 999]]])],
             [$this->section('brand_showcase', ['items' => [['brand_id' => $this->brand('Dup')->id], ['brand_id' => Brand::query()->value('id')]]])],
             [$this->section('brand_showcase', ['items' => [['brand_id' => Brand::query()->value('id'), 'link' => 'javascript:alert(1)']]])],
+            [$this->section('offer_banners', ['variant' => 'feature', 'items' => [['image_media_id' => $img, 'link' => '/a/'], ['image_media_id' => $img, 'link' => '/b/']]])],
+            [$this->section('offer_banners', ['variant' => 'row', 'items' => [['image_media_id' => $img, 'link' => '/a/']]])],
+            [$this->section('offer_banners', ['items' => [['image_media_id' => $img, 'link' => '/a/'], ['image_media_id' => $img]]])],
+            [$this->section('offer_banners', ['items' => [['image_media_id' => $img, 'link' => '/a/'], ['image_media_id' => $img, 'link' => 'javascript:alert(1)']]])],
             [$this->section('nope', [])],
         ] as $bad) {
             try {
@@ -182,6 +187,30 @@ class SectionsBannersTest extends TestCase
             ->assertJsonPath('data.0.brands.0.logo.alt', 'Beta')
             ->assertJsonPath('data.0.brands.1.name', 'Alpha')
             ->assertJsonPath('data.0.brands.1.link', null);
+    }
+
+    public function test_offer_banners_resolve_in_each_layout(): void
+    {
+        $img = $this->image();
+        $item = fn (?string $heading) => ['image_media_id' => $img->id, 'link' => '/offers/', 'heading' => $heading, 'text' => 'Up to 20% off', 'cta_label' => 'Shop now'];
+        $this->service->saveSections([
+            $this->section('offer_banners', ['variant' => 'feature', 'items' => [$item('Winter sale'), $item(null), $item(null)]]),
+            $this->section('offer_banners', ['variant' => 'row', 'items' => [$item('A'), $item('B'), $item('C'), $item('D')]]),
+            $this->section('offer_banners', ['variant' => 'wide-narrow', 'items' => [$item('A'), $item('B')]]),
+        ], $this->owner);
+        $this->service->publish($this->owner);
+
+        $this->getJson('/api/v1/sections?page=home')->assertOk()
+            ->assertJsonCount(3, 'data')
+            ->assertJsonPath('data.0.variant', 'feature')
+            ->assertJsonCount(3, 'data.0.items')
+            ->assertJsonPath('data.0.items.0.heading', 'Winter sale')
+            ->assertJsonPath('data.0.items.0.image.alt', '')      // heading carries the meaning
+            ->assertJsonPath('data.0.items.1.image.alt', 'Hero')  // no heading: media alt text
+            ->assertJsonPath('data.0.items.0.cta_label', 'Shop now')
+            ->assertJsonPath('data.0.items.0.link', '/offers/')
+            ->assertJsonCount(4, 'data.1.items')
+            ->assertJsonPath('data.2.variant', 'wide-narrow');
     }
 
     public function test_banners_are_validated_scheduled_and_resolved(): void
