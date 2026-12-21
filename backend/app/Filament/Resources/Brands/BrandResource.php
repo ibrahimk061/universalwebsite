@@ -4,11 +4,11 @@ namespace App\Filament\Resources\Brands;
 
 use App\Domain\Catalog\Models\Brand;
 use App\Filament\Resources\Brands\Pages\ManageBrands;
+use App\Filament\Support\MediaPicker;
 use App\Filament\Support\SlugField;
 use BackedEnum;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
-use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Resources\Resource;
@@ -37,9 +37,7 @@ class BrandResource extends Resource
         return $schema->components([
             SlugField::source('name'),
             SlugField::slug()->unique(ignoreRecord: true),
-            FileUpload::make('logo_path')->label('Logo')
-                ->image()->disk('public')->directory('brands')->visibility('public')
-                ->maxSize(1024)->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp']),
+            MediaPicker::path('logo_path')->label('Logo'),
             TextInput::make('sort_order')->numeric()->integer()->default(0),
             Toggle::make('is_active')->label('Visible on the store')->default(true),
         ])->columns(2);

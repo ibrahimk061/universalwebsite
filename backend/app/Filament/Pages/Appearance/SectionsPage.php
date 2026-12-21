@@ -6,15 +6,15 @@ use App\Domain\Appearance\Support\Sections;
 use App\Domain\Catalog\Models\Brand;
 use App\Domain\Catalog\Models\Category;
 use App\Domain\Catalog\Models\Product;
-use App\Domain\Media\Models\Media;
 use App\Filament\Resources\Categories\Schemas\CategoryForm;
-use App\Filament\Support\MediaOptions;
+use App\Filament\Support\MediaPicker;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Builder;
 use Filament\Forms\Components\Builder\Block;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\Hidden;
+use Filament\Forms\Components\ModalTableSelect;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\RichEditor;
 use Filament\Forms\Components\Select;
@@ -101,11 +101,9 @@ class SectionsPage extends AppearancePage
         ];
     }
 
-    private function image(string $name, string $label, bool $required = false): Select
+    private function image(string $name, string $label, bool $required = false): ModalTableSelect
     {
-        return Select::make($name)->label($label)->required($required)->searchable()->allowHtml()
-            ->options(fn () => MediaOptions::images(null))
-            ->getOptionLabelUsing(fn ($value) => ($m = Media::query()->find($value)) ? MediaOptions::label($m) : null);
+        return MediaPicker::make($name)->label($label)->required($required);
     }
 
     /** Optional promo banner shown beside the products (left on desktop, above on mobile). */

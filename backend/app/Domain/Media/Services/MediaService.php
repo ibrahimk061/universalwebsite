@@ -114,6 +114,12 @@ final class MediaService
         if (DB::table('product_images')->where('media_id', $media->id)->exists()) {
             throw new MediaRuleViolation('This image is used by a product. Remove it from the product first.');
         }
+        if (DB::table('categories')->where('image_path', $media->path)->exists()) {
+            throw new MediaRuleViolation('This image is used by a category. Choose another category image first.');
+        }
+        if (DB::table('brands')->where('logo_path', $media->path)->exists()) {
+            throw new MediaRuleViolation('This image is used as a brand logo. Choose another logo first.');
+        }
 
         DB::transaction(function () use ($media) {
             $media->delete();

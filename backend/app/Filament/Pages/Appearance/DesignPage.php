@@ -4,8 +4,7 @@ namespace App\Filament\Pages\Appearance;
 
 use App\Domain\Appearance\Services\AppearanceService;
 use App\Domain\Appearance\Services\ThemeRegistry;
-use App\Domain\Media\Models\Media;
-use App\Filament\Support\MediaOptions;
+use App\Filament\Support\MediaPicker;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Forms\Components\ColorPicker;
@@ -59,10 +58,7 @@ class DesignPage extends AppearancePage
             $colors[] = ColorPicker::make('colors.'.$key)->label($labels[$key])->hex()->required()
                 ->regex('/^#[0-9a-fA-F]{6}$/');
         }
-        $image = fn (string $name, string $label) => Select::make($name)->label($label)->searchable()->allowHtml()
-            ->options(fn () => MediaOptions::images(null))
-            ->getOptionLabelUsing(fn ($value) => ($m = Media::query()->find($value)) ? MediaOptions::label($m) : null)
-            ->helperText('Upload under Media → Media library first.');
+        $image = fn (string $name, string $label) => MediaPicker::make($name)->label($label);
 
         return $schema->components([
             Section::make('Colours')
