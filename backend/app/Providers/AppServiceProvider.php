@@ -16,6 +16,7 @@ use App\Domain\Media\Models\Media;
 use App\Domain\Media\Models\MediaFolder;
 use App\Domain\Orders\Models\BlockedPhone;
 use App\Domain\Orders\Models\Order;
+use App\Domain\Reviews\Models\ProductReview;
 use App\Domain\Shipping\Models\ShippingClass;
 use App\Domain\Shipping\Models\ShippingMethod;
 use App\Domain\Shipping\Models\ShippingZone;
@@ -29,6 +30,7 @@ use App\Policies\MediaPolicy;
 use App\Policies\OrderPolicy;
 use App\Policies\PagePolicy;
 use App\Policies\ProductPolicy;
+use App\Policies\ReviewPolicy;
 use App\Policies\SettingsPolicy;
 use App\Policies\ShippingPolicy;
 use App\Support\Phone\BangladeshPhone;
@@ -54,6 +56,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(Activity::class, ActivityPolicy::class);
         Gate::policy(Category::class, CategoryPolicy::class);
         Gate::policy(Page::class, PagePolicy::class);
+        Gate::policy(ProductReview::class, ReviewPolicy::class);
         Gate::policy(Product::class, ProductPolicy::class);
         Gate::policy(Media::class, MediaPolicy::class);
         Gate::policy(MediaFolder::class, MediaPolicy::class);
@@ -72,7 +75,7 @@ class AppServiceProvider extends ServiceProvider
         }
 
         // Short, stable type names in polymorphic columns (slugs, faqs, seo_metadata).
-        Relation::morphMap(['category' => Category::class, 'page' => Page::class, 'product' => Product::class, 'product_variant' => ProductVariant::class]);
+        Relation::morphMap(['category' => Category::class, 'page' => Page::class, 'product' => Product::class, 'product_variant' => ProductVariant::class, 'product_review' => ProductReview::class]);
 
         // Staff (and later customer) passwords. In production, also reject
         // passwords found in known data breaches.
@@ -117,5 +120,11 @@ class AppServiceProvider extends ServiceProvider
                 Limit::perHour(20)->by('orders-phone:'.sha1($phone)),
             ];
         });
+
+        // Review submissions: 10/min and 30/day per customer (spam).
+        RateLimiter::for('reviews', fn (Request $request) => [
+            Limit::perMinute(10)->by('reviews-min:'.$request->user()?->getAuthIdentifier()),
+            Limit::perDay(30)->by('reviews-day:'.$request->user()?->getAuthIdentifier()),
+        ]);
     }
 }

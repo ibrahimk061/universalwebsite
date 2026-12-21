@@ -47,6 +47,7 @@ enum StaffRole: string
             self::ContentEditor => [
                 Permission::CatalogView,
                 Permission::ContentManage,
+                Permission::ReviewsManage,
                 Permission::AppearanceManage,
             ],
         };

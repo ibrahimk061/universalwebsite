@@ -40,11 +40,13 @@ use Illuminate\Database\Eloquent\Relations\MorphOne;
  * @property bool $is_featured
  * @property int|null $min_price
  * @property int|null $max_price
+ * @property int $reviews_count
+ * @property string|null $rating_avg approved reviews only
  */
 class Product extends Model
 {
     /** Set only by ProductService. */
-    protected $guarded = ['id', 'type', 'slug', 'min_price', 'max_price', 'vat_rate_id'];
+    protected $guarded = ['id', 'type', 'slug', 'min_price', 'max_price', 'reviews_count', 'rating_avg', 'vat_rate_id'];
 
     protected $attributes = ['status' => 'draft', 'is_featured' => false];
 
@@ -57,6 +59,8 @@ class Product extends Model
             'key_features' => 'array',
             'min_price' => 'integer',
             'max_price' => 'integer',
+            'reviews_count' => 'integer',
+            'rating_avg' => 'decimal:2',
             'shipping_class_id' => 'integer',
             'vat_rate_id' => 'integer',
         ];
