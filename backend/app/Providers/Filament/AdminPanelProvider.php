@@ -14,6 +14,7 @@ use Filament\Pages\Dashboard;
 use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
+use Filament\Support\Enums\Width;
 use Filament\Widgets\AccountWidget;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
@@ -32,6 +33,8 @@ class AdminPanelProvider extends PanelProvider
             ->id('admin')
             ->path('admin')
             ->login()
+            // Full width: tables and the product editor use the whole screen (owner, 2026-12-21).
+            ->maxContentWidth(Width::Full)
             ->profile(isSimple: false)
             ->brandName(fn (): string => (string) config('store.name'))
             // Two-factor (authenticator app) for staff; mandatory for Owner and Manager.

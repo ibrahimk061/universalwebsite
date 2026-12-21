@@ -17,9 +17,14 @@ use App\Domain\Routing\Services\SlugRegistry;
 use App\Domain\Shipping\Models\ShippingClass;
 use App\Domain\Tax\Models\VatRate;
 use App\Filament\Resources\Categories\Schemas\CategoryForm;
+use App\Filament\Resources\Products\Pages\EditProduct;
+use App\Filament\Resources\Products\RelationManagers\VariantsRelationManager;
 use App\Filament\Support\MediaOptions;
+use App\Filament\Support\MediaPickerTable;
 use App\Filament\Support\MoneyInput;
+use Filament\Actions\Action;
 use Filament\Forms\Components\DateTimePicker;
+use Filament\Forms\Components\ModalTableSelect;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\RichEditor;
 use Filament\Forms\Components\Select;
@@ -28,11 +33,20 @@ use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Schemas\Components\Group;
+use Filament\Schemas\Components\Html;
+use Filament\Schemas\Components\Livewire;
+use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Tabs;
 use Filament\Schemas\Components\Tabs\Tab;
+use Filament\Schemas\Components\Text;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
+use Filament\Support\Enums\Width;
+use Filament\Support\Icons\Heroicon;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\HtmlString;
+use Illuminate\Support\Str;
 
 class ProductForm
 {
@@ -44,156 +58,155 @@ class ProductForm
             true,
         );
 
-        return $schema->components([
-            Tabs::make('Product')->columnSpanFull()->persistTabInQueryString()->tabs([
-                Tab::make('General')->columns(2)->schema([
-                    Select::make('type')->options(self::enumOptions(ProductType::cases()))
-                        ->required()->default(ProductType::Simple->value)->live()
-                        ->disabledOn('edit')->dehydrated(fn (string $operation) => $operation === 'create')
-                        ->helperText('Cannot be changed later.'),
-                    Select::make('status')->options(self::enumOptions(ProductStatus::cases()))
-                        ->required()->default(ProductStatus::Draft->value)
-                        ->helperText('Publishing needs a category and at least one active variant.'),
-                    TextInput::make('name')->required()->maxLength(191)
+        $editor = fn (string $name, string $label) => RichEditor::make($name)->label($label)
+            ->toolbarButtons(CategoryForm::TOOLBAR)->fileAttachments(false);
+
+        // Layout follows the owner's FlowTech product page (WooCommerce style): a main column
+        // with the content and a "Product data" box, and a sidebar with publish/images/taxonomy.
+        return $schema->columns(['default' => 1, 'lg' => 3, '2xl' => 4])->components([
+            Group::make()->columnSpan(['default' => 1, 'lg' => 2, '2xl' => 3])->schema([
+                Section::make()->schema([
+                    TextInput::make('name')->hiddenLabel()->placeholder('Product name')->required()->maxLength(191)
+                        ->extraInputAttributes(['class' => 'text-lg font-semibold'])
                         ->live(onBlur: true)
                         ->afterStateUpdated(function (Get $get, Set $set, ?string $state, string $operation) {
                             if ($operation === 'create' && blank($get('slug'))) {
                                 $set('slug', SlugRegistry::suggest((string) $state));
                             }
                         }),
-                    TextInput::make('slug')->label('URL slug')->required()->maxLength(SlugRegistry::MAX_LENGTH)
-                        ->regex(SlugRegistry::PATTERN)
-                        ->helperText('Product URL is /slug/. Changing it adds a 301 redirect.'),
-                    TextInput::make('product_code')->required()->maxLength(48)
-                        ->regex('/^[A-Za-z0-9][A-Za-z0-9\-_]*$/')
-                        ->helperText('Your internal code, e.g. BB-RMP-001. Generated SKUs start with it.'),
-                    Select::make('brand_id')->label('Brand')
-                        ->options(fn () => Brand::query()->orderBy('name')->pluck('name', 'id')->all())
-                        ->searchable(),
-                    Select::make('vat_rate_id')->label('VAT rate')
-                        ->options(fn () => VatRate::query()->where('is_active', true)->orderBy('sort_order')->get()
-                            ->mapWithKeys(fn (VatRate $r) => [$r->id => $r->label()])->all())
-                        ->placeholder('Store default')
-                        ->disabled(fn () => ! (auth()->user()?->can(Permission::PricesManage->value) ?? false))
-                        ->helperText('Prices are without VAT; this rate is added at checkout.'),
-                    Select::make('category_ids')->label('Categories')->multiple()
-                        ->options(fn () => self::categoryOptions())->searchable(),
-                    Select::make('primary_category_id')->label('Main category')
-                        ->options(fn () => self::categoryOptions())->searchable()
-                        ->helperText('Used for the breadcrumb and canonical URL.'),
-                    Toggle::make('is_featured')->label('Featured'),
-                    Toggle::make('is_returnable')->label('Returnable')->default(true)
-                        ->helperText('Off = "Not returnable": customers can’t ask to return it.'),
+                    TextInput::make('slug')->label('Permalink')->required()->maxLength(SlugRegistry::MAX_LENGTH)
+                        ->regex(SlugRegistry::PATTERN)->live(onBlur: true)
+                        ->prefix(rtrim((string) config('store.storefront_url'), '/').'/')->suffix('/')
+                        ->helperText('Changing it later adds a 301 redirect from the old address.'),
                 ]),
 
-                Tab::make('Price')->columns(2)
-                    ->visible(fn (Get $get, string $operation) => $operation === 'create'
-                        && $isType(ProductType::Simple, ProductType::Bundle)($get))
+                Section::make('Product description')->collapsible()->schema([
+                    $editor('description_html', 'Description')->hiddenLabel(),
+                ]),
+
+                Section::make('Frequently Asked Questions (FAQ)')->collapsible()
+                    ->description('Shown after the description on the product page, with FAQPage data for Google.')
                     ->schema([
-                        TextInput::make('variant_sku')->label('SKU')->maxLength(64)
-                            ->helperText('Leave empty to use the product code.'),
-                        TextInput::make('variant_barcode')->label('Barcode')->maxLength(64),
-                        MoneyInput::make('variant_regular_price', 'Regular price')->required(),
-                        MoneyInput::make('variant_sale_price', 'Sale price')
-                            ->helperText('Optional. Must be lower than the regular price.'),
-                        DateTimePicker::make('variant_sale_starts_at')->label('Sale starts')->timezone((string) config('store.display_timezone'))->seconds(false)
-                            ->helperText('Optional. Empty = the sale price applies now.'),
-                        DateTimePicker::make('variant_sale_ends_at')->label('Sale ends')->timezone((string) config('store.display_timezone'))->seconds(false)
-                            ->helperText('Optional. Empty = until you remove the sale price.'),
-                        MoneyInput::make('variant_cost_price', 'Cost price')
-                            ->visible(fn () => auth()->user()?->can(Permission::PricesViewCost->value) ?? false)
-                            ->helperText('Only visible to the owner.'),
+                        Repeater::make('faqs')->hiddenLabel()->relationship()
+                            ->defaultItems(0)->addActionLabel('Add FAQ')
+                            ->orderColumn('sort_order')->reorderable()->collapsible()
+                            ->itemLabel(fn (array $state): ?string => $state['question'] ?? null)
+                            ->schema([
+                                TextInput::make('question')->required()->maxLength(255),
+                                RichEditor::make('answer_html')->label('Answer')->required()
+                                    ->toolbarButtons([['bold', 'italic', 'link'], ['bulletList', 'orderedList']])->fileAttachments(false),
+                                Toggle::make('is_active')->label('Show')->default(true),
+                            ]),
                     ]),
 
-                Tab::make('Bundle contents')->visible($isType(ProductType::Bundle))->schema([
-                    Repeater::make('bundle_items')->label('What is inside')
-                        ->defaultItems(0)->addActionLabel('Add item')->columns(2)
-                        ->schema([
-                            Select::make('component_variant_id')->label('Product')
-                                ->options(fn () => self::componentOptions())->searchable()->required()->distinct(),
-                            TextInput::make('quantity')->numeric()->integer()->minValue(1)->maxValue(99)->default(1)->required(),
+                Section::make('Product data')->schema([
+                    Tabs::make('Product data')->vertical()->contained(false)->persistTabInQueryString('product-tab')->tabs([
+                        Tab::make('General')->icon(Heroicon::OutlinedCog6Tooth)->columns(2)->schema([
+                            Select::make('type')->label('Product type')->options(self::enumOptions(ProductType::cases()))
+                                ->required()->default(ProductType::Simple->value)->live()
+                                ->disabledOn('edit')->dehydrated(fn (string $operation) => $operation === 'create')
+                                ->helperText('Simple, variable (sizes/colours) or bundle. Cannot be changed later.'),
+                            Select::make('vat_rate_id')->label('VAT rate')
+                                ->options(fn () => VatRate::query()->where('is_active', true)->orderBy('sort_order')->get()
+                                    ->mapWithKeys(fn (VatRate $r) => [$r->id => $r->label()])->all())
+                                ->placeholder('Store default')
+                                ->disabled(fn () => ! (auth()->user()?->can(Permission::PricesManage->value) ?? false))
+                                ->helperText('Prices are without VAT; this rate is added at checkout.'),
+                            Group::make()->columnSpanFull()->columns(2)
+                                ->visible(fn (Get $get, string $operation) => $operation === 'create'
+                                    && $isType(ProductType::Simple, ProductType::Bundle)($get))
+                                ->schema([
+                                    MoneyInput::make('variant_regular_price', 'Regular price')->required(),
+                                    MoneyInput::make('variant_sale_price', 'Sale price')
+                                        ->helperText('Optional. Must be lower than the regular price.'),
+                                    DateTimePicker::make('variant_sale_starts_at')->label('Sale starts')->timezone((string) config('store.display_timezone'))->seconds(false)
+                                        ->helperText('Optional. Empty = the sale price applies now.'),
+                                    DateTimePicker::make('variant_sale_ends_at')->label('Sale ends')->timezone((string) config('store.display_timezone'))->seconds(false)
+                                        ->helperText('Optional. Empty = until you remove the sale price.'),
+                                    MoneyInput::make('variant_cost_price', 'Cost price')
+                                        ->visible(fn () => auth()->user()?->can(Permission::PricesViewCost->value) ?? false)
+                                        ->helperText('Only visible to the owner.'),
+                                ]),
+                            Text::make(fn (string $operation, Get $get) => $operation === 'edit'
+                                ? 'Prices, sale dates and stock are set per variant in the Variations tab.'
+                                : ($isType(ProductType::Variable)($get) ? 'Save the product, then add sizes/colours and their prices in the Variations tab.' : ''))
+                                ->columnSpanFull(),
                         ]),
-                ]),
 
-                Tab::make('Images')->schema([
-                    Repeater::make('images')->relationship()
-                        ->defaultItems(0)->addActionLabel('Add image from media library')
-                        ->orderColumn('sort_order')->reorderable()->collapsible()
-                        ->columns(2)
-                        ->helperText('Pick images from the media library (upload them under Media → Media library). The first image is the main image.')
-                        ->schema([
-                            Select::make('folder')->label('Folder')
-                                ->options(fn () => MediaOptions::folders(withNone: true))
-                                ->placeholder('All folders')->live()->dehydrated(false)
-                                ->afterStateHydrated(function (Select $component, Get $get) {
-                                    $folderId = Media::query()->whereKey($get('media_id'))->value('folder_id');
-                                    $component->state($folderId === null ? null : (string) $folderId);
-                                }),
-                            Select::make('media_id')->label('Image')->required()->searchable()->allowHtml()
-                                ->options(fn (Get $get) => MediaOptions::images($get('folder')))
-                                ->getOptionLabelUsing(fn ($value) => ($m = Media::query()->find($value)) ? MediaOptions::label($m) : null),
-                            TextInput::make('alt_text')->label('Alt text (optional)')->maxLength(191)
-                                ->helperText('Leave empty to use the image\'s default alt text.'),
-                            Select::make('variant_id')->label('Variant (optional)')
-                                // $record here is the repeater item; the product is the page's record.
-                                ->options(fn ($livewire) => ($product = method_exists($livewire, 'getRecord') ? $livewire->getRecord() : null) instanceof Product
-                                    ? $product->variants()->pluck('sku', 'id')->all()
-                                    : [])
-                                ->placeholder('All variants'),
+                        Tab::make('Inventory')->icon(Heroicon::OutlinedArchiveBox)->columns(2)->schema([
+                            TextInput::make('product_code')->required()->maxLength(48)
+                                ->regex('/^[A-Za-z0-9][A-Za-z0-9\-_]*$/')
+                                ->helperText('Your internal code, e.g. BB-RMP-001. Generated SKUs start with it.'),
+                            TextInput::make('variant_sku')->label('SKU')->maxLength(64)
+                                ->visibleOn('create')->helperText('Leave empty to use the product code.'),
+                            TextInput::make('variant_barcode')->label('Barcode')->maxLength(64)->visibleOn('create'),
+                            Text::make('Stock is a manual In stock / Out of stock per variant (no quantities). Change it in Variations or Catalog → Stock status.')
+                                ->columnSpanFull(),
                         ]),
-                ]),
 
-                Tab::make('Description')->schema([
-                    Textarea::make('short_description')->maxLength(500)->rows(2),
-                    RichEditor::make('description_html')->label('Description')
-                        ->toolbarButtons(CategoryForm::TOOLBAR)->fileAttachments(false),
-                    TagsInput::make('key_features')->placeholder('Add a feature and press Enter'),
-                    Textarea::make('care_instructions')->rows(3),
-                    TextInput::make('age_guidance')->maxLength(191)->placeholder('e.g. 0–6 months'),
-                ]),
-
-                Tab::make('Attributes')->schema([
-                    Select::make('descriptive_value_ids')->label('Product details')->multiple()
-                        ->options(fn () => self::descriptiveValueOptions())->searchable()
-                        ->helperText('Details like Material: Cotton. Variant attributes (size, colour) are set on the Variants table.'),
-                ]),
-
-                Tab::make('Page content')->schema([
-                    RichEditor::make('intro_html')->label('Top intro')->toolbarButtons(CategoryForm::TOOLBAR)->fileAttachments(false),
-                    RichEditor::make('bottom_content_html')->label('Bottom content')->toolbarButtons(CategoryForm::TOOLBAR)->fileAttachments(false),
-                    RichEditor::make('shipping_return_html')->label('Shipping & Return tab (optional)')
-                        ->helperText('Only if this product differs. Empty shows the store-wide page chosen in Settings → Business settings.')
-                        ->toolbarButtons(CategoryForm::TOOLBAR)->fileAttachments(false),
-                    RichEditor::make('warranty_html')->label('Warranty & After Sales Support tab (optional)')
-                        ->helperText('Write only the warranty the supplier really gives. Empty shows the store-wide page.')
-                        ->toolbarButtons(CategoryForm::TOOLBAR)->fileAttachments(false),
-                    Repeater::make('faqs')->label('FAQ')->relationship()
-                        ->defaultItems(0)->addActionLabel('Add question')
-                        ->orderColumn('sort_order')->reorderable()->collapsible()
-                        ->itemLabel(fn (array $state): ?string => $state['question'] ?? null)
-                        ->schema([
-                            TextInput::make('question')->required()->maxLength(255),
-                            RichEditor::make('answer_html')->label('Answer')->required()
-                                ->toolbarButtons([['bold', 'italic', 'link'], ['bulletList', 'orderedList']])->fileAttachments(false),
-                            Toggle::make('is_active')->label('Show')->default(true),
+                        Tab::make('Shipping')->icon(Heroicon::OutlinedTruck)->columns(4)->schema([
+                            Select::make('shipping_class_id')->label('Shipping class')->columnSpanFull()
+                                ->options(fn () => ShippingClass::query()->orderBy('name')->pluck('name', 'id')->all())
+                                ->placeholder('No class')
+                                ->helperText('Delivery options charged "per shipping class" use this class\'s rate.'),
+                            TextInput::make('weight_grams')->label('Weight (g)')->numeric()->integer()->minValue(0),
+                            TextInput::make('length_mm')->label('Length (mm)')->numeric()->integer()->minValue(0),
+                            TextInput::make('width_mm')->label('Width (mm)')->numeric()->integer()->minValue(0),
+                            TextInput::make('height_mm')->label('Height (mm)')->numeric()->integer()->minValue(0),
                         ]),
+
+                        Tab::make('Attributes')->icon(Heroicon::OutlinedSwatch)->schema([
+                            Select::make('descriptive_value_ids')->label('Product details')->multiple()
+                                ->options(fn () => self::descriptiveValueOptions())->searchable()
+                                ->helperText('Details shown in Specifications, like Material: Cotton. Sizes and colours that customers choose are set in Variations.'),
+                        ]),
+
+                        Tab::make('Variations')->icon(Heroicon::OutlinedSquares2x2)->schema([
+                            Text::make('Save the product first. Then generate variations from attributes (e.g. every Size × Colour) and set each one\'s SKU, price and stock here.')
+                                ->visibleOn('create'),
+                            Livewire::make(VariantsRelationManager::class, fn (?Model $record) => ['ownerRecord' => $record, 'pageClass' => EditProduct::class])
+                                ->key('product-variants')
+                                ->visible(fn (?Model $record) => $record !== null),
+                        ]),
+
+                        Tab::make('Bundle')->icon(Heroicon::OutlinedGift)->visible($isType(ProductType::Bundle))->schema([
+                            Repeater::make('bundle_items')->label('What is inside')
+                                ->defaultItems(0)->addActionLabel('Add item')->columns(2)
+                                ->schema([
+                                    Select::make('component_variant_id')->label('Product')
+                                        ->options(fn () => self::componentOptions())->searchable()->required()->distinct(),
+                                    TextInput::make('quantity')->numeric()->integer()->minValue(1)->maxValue(99)->default(1)->required(),
+                                ]),
+                        ]),
+
+                        Tab::make('Advanced')->icon(Heroicon::OutlinedAdjustmentsHorizontal)->schema([
+                            TagsInput::make('key_features')->placeholder('Add a feature and press Enter'),
+                            Textarea::make('care_instructions')->rows(3),
+                            TextInput::make('age_guidance')->maxLength(191)->placeholder('e.g. 0–6 months'),
+                            $editor('intro_html', 'Top intro (above the product details)'),
+                            $editor('bottom_content_html', 'Bottom content'),
+                            $editor('shipping_return_html', 'Shipping & Return tab (optional)')
+                                ->helperText('Only if this product differs. Empty shows the store-wide page chosen in Settings → Business settings.'),
+                            $editor('warranty_html', 'Warranty & After Sales Support tab (optional)')
+                                ->helperText('Write only the warranty the supplier really gives. Empty shows the store-wide page.'),
+                        ]),
+                    ]),
                 ]),
 
-                Tab::make('Shipping')->columns(4)->schema([
-                    Select::make('shipping_class_id')->label('Shipping class')->columnSpanFull()
-                        ->options(fn () => ShippingClass::query()->orderBy('name')->pluck('name', 'id')->all())
-                        ->placeholder('No class')
-                        ->helperText('Delivery options charged "per shipping class" use this class\'s rate.'),
-                    TextInput::make('weight_grams')->label('Weight (g)')->numeric()->integer()->minValue(0),
-                    TextInput::make('length_mm')->label('Length (mm)')->numeric()->integer()->minValue(0),
-                    TextInput::make('width_mm')->label('Width (mm)')->numeric()->integer()->minValue(0),
-                    TextInput::make('height_mm')->label('Height (mm)')->numeric()->integer()->minValue(0),
+                Section::make('Product short description')->collapsible()->schema([
+                    Textarea::make('short_description')->hiddenLabel()->maxLength(500)->rows(3)
+                        ->placeholder('One or two sentences shown near the price and in search results.'),
                 ]),
 
-                Tab::make('SEO')->schema([
-                    Group::make()->relationship('seo')->schema([
-                        TextInput::make('meta_title')->maxLength(191)->helperText('Leave empty to use the product name.'),
-                        Textarea::make('meta_description')->maxLength(320)->rows(3),
+                Section::make('SEO')->collapsible()->schema([
+                    Html::make(fn (Get $get) => self::serpPreview(
+                        (string) ($get('seo.meta_title') ?: $get('name')),
+                        (string) $get('slug'),
+                        (string) ($get('seo.meta_description') ?: $get('short_description')),
+                    )),
+                    Group::make()->relationship('seo')->statePath('seo')->schema([
+                        TextInput::make('meta_title')->maxLength(191)->live(onBlur: true)->helperText('Leave empty to use the product name. About 60 characters show in Google.'),
+                        Textarea::make('meta_description')->maxLength(320)->rows(3)->live(onBlur: true)->helperText('About 155 characters show in Google.'),
                         Select::make('robots')->options(array_combine(SeoMetadata::ROBOTS_OPTIONS, SeoMetadata::ROBOTS_OPTIONS))
                             ->placeholder('Default (index, follow)'),
                         TextInput::make('og_title')->label('Social title')->maxLength(191),
@@ -201,7 +214,98 @@ class ProductForm
                     ]),
                 ]),
             ]),
+
+            Group::make()->columnSpan(1)->schema([
+                Section::make('Publish')->schema([
+                    Select::make('status')->options(self::enumOptions(ProductStatus::cases()))
+                        ->required()->default(ProductStatus::Draft->value)
+                        ->helperText('Publishing needs a category and at least one active variant.'),
+                    Toggle::make('is_featured')->label('Featured'),
+                    Toggle::make('is_returnable')->label('Returnable')->default(true)
+                        ->helperText('Off = "Not returnable": customers can’t ask to return it.'),
+                ]),
+
+                Section::make('Product images')->description('The first image is the main image; the rest are the gallery.')
+                    ->schema([
+                        Repeater::make('images')->label('Images')->relationship()
+                            // Pick several images in the media library grid at once; each becomes an item.
+                            ->hintAction(Action::make('add_images')->label('Add images')->icon(Heroicon::OutlinedPhoto)
+                                ->modalHeading('Add images')->modalSubmitActionLabel('Add')
+                                ->schema([
+                                    ModalTableSelect::make('media_ids')->label('Images')->multiple()->required()
+                                        ->model(Media::class)
+                                        ->tableConfiguration(MediaPickerTable::class)
+                                        ->getOptionLabelsUsing(fn (array $values) => Media::query()->whereKey($values)->pluck('original_name', 'id')->all())
+                                        ->selectAction(fn (Action $action) => $action->label('Choose from media library')
+                                            ->modalHeading('Media library')->modalSubmitActionLabel('Add selected')->modalWidth(Width::SevenExtraLarge)),
+                                ])
+                                ->action(function (array $data, Repeater $component): void {
+                                    $items = $component->getRawState();
+                                    $have = array_map(fn ($i) => (int) ($i['media_id'] ?? 0), $items);
+                                    $new = [];
+                                    foreach ((array) $data['media_ids'] as $id) {
+                                        if (! in_array((int) $id, $have, true)) {
+                                            $uuid = $component->generateUuid() ?? (string) Str::uuid();
+                                            $items[$uuid] = [];
+                                            $new[$uuid] = (int) $id;
+                                        }
+                                    }
+                                    $component->rawState($items);
+                                    foreach ($new as $uuid => $id) {
+                                        $component->getChildSchema($uuid)->fill(['media_id' => $id]);
+                                    }
+                                    $component->callAfterStateUpdated();
+                                }))
+                            ->defaultItems(0)->addActionLabel('Add one image')
+
+                            ->orderColumn('sort_order')->reorderable()->collapsible()
+                            ->schema([
+                                ModalTableSelect::make('media_id')->label('Image')->required()
+                                    ->relationship('media', 'original_name')
+                                    ->tableConfiguration(MediaPickerTable::class)
+                                    ->getOptionLabelFromRecordUsing(fn (Media $record) => new HtmlString(MediaOptions::label($record)))
+                                    ->selectAction(fn (Action $action) => $action->label('Choose from media library')
+                                        ->modalHeading('Media library')->modalSubmitActionLabel('Use this image')->modalWidth(Width::SevenExtraLarge)),
+                                TextInput::make('alt_text')->label('Alt text (optional)')->maxLength(191),
+                                Select::make('variant_id')->label('Variant (optional)')
+                                    // $record here is the repeater item; the product is the page's record.
+                                    ->options(fn ($livewire) => ($product = method_exists($livewire, 'getRecord') ? $livewire->getRecord() : null) instanceof Product
+                                        ? $product->variants()->pluck('sku', 'id')->all()
+                                        : [])
+                                    ->placeholder('All variants'),
+                            ]),
+                    ]),
+
+                Section::make('Product categories')->schema([
+                    Select::make('category_ids')->label('Categories')->multiple()
+                        ->options(fn () => self::categoryOptions())->searchable(),
+                    Select::make('primary_category_id')->label('Main category')
+                        ->options(fn () => self::categoryOptions())->searchable()
+                        ->helperText('Used for the breadcrumb and canonical URL.'),
+                ]),
+
+                Section::make('Brand')->schema([
+                    Select::make('brand_id')->hiddenLabel()
+                        ->options(fn () => Brand::query()->orderBy('name')->pluck('name', 'id')->all())
+                        ->searchable()->placeholder('No brand'),
+                ]),
+            ]),
         ]);
+    }
+
+    /** Google result preview (escaped; same title/description rules as the storefront). */
+    private static function serpPreview(string $title, string $slug, string $description): HtmlString
+    {
+        $site = (string) config('store.name');
+        $url = rtrim((string) config('store.storefront_url'), '/').'/'.($slug !== '' ? $slug.'/' : '');
+        $title = Str::limit(trim($title) !== '' ? trim($title).' | '.$site : $site, 65);
+        $description = Str::limit(trim(strip_tags($description)), 160) ?: 'Add a meta description or short description.';
+
+        // Inline styles: the admin's CSS build doesn't include arbitrary utility classes.
+        return new HtmlString('<div aria-label="Google preview" style="border:1px solid rgba(128,128,128,.3);border-radius:.5rem;padding:.75rem 1rem;font-family:arial,sans-serif">'
+            .'<p style="font-size:.8rem;color:#4d5156;margin:0">'.e($url).'</p>'
+            .'<p style="font-size:1.15rem;color:#1a0dab;margin:.15rem 0">'.e($title).'</p>'
+            .'<p style="font-size:.85rem;color:#4d5156;margin:0">'.e($description).'</p></div>');
     }
 
     /**

@@ -10,6 +10,7 @@ use App\Domain\Catalog\Models\Product;
 use App\Domain\Catalog\Services\CategoryService;
 use App\Domain\Catalog\Services\ProductService;
 use App\Domain\Identity\Enums\StaffRole;
+use App\Domain\Media\Models\Media;
 use App\Filament\Resources\Products\Pages\CreateProduct;
 use App\Filament\Resources\Products\Pages\EditProduct;
 use App\Filament\Resources\Products\ProductResource;
@@ -135,6 +136,11 @@ class ProductAdminTest extends TestCase
         $variant->refresh();
         $this->assertSame(50000, $variant->regular_price);
         $this->assertSame(StockStatus::OutOfStock, $variant->stock_status);
+
+        // The variants table sits inside the edit form (Product data → Variations), with the Google preview below.
+        $this->get("/admin/products/{$tee->id}/edit")->assertOk()
+            ->assertSee('Product data')->assertSee('TEE-0-3M')->assertSee('Generate variants')
+            ->assertSee('Google preview', false);
     }
 
     public function test_edit_page_saves_general_fields_and_categories(): void
@@ -156,6 +162,27 @@ class ProductAdminTest extends TestCase
         $this->assertSame('Wooden Rattle', $product->name);
         $this->assertSame($other->id, $product->primary_category_id);
         $this->assertSame([$other->id], $product->categories()->pluck('categories.id')->all());
+    }
+
+    public function test_images_are_added_from_the_media_library_picker(): void
+    {
+        $owner = $this->signIn(StaffRole::Owner);
+        $product = app(ProductService::class)->create([
+            'type' => 'simple', 'name' => 'Rattle', 'product_code' => 'RTL', 'category_ids' => [$this->category->id],
+            'variant' => ['regular_price' => 30000],
+        ], $owner);
+        $media = collect(['a.jpg', 'b.jpg'])->map(fn ($name) => Media::query()->forceCreate([
+            'disk' => 'public', 'path' => 'media/'.$name, 'original_name' => $name, 'mime_type' => 'image/jpeg',
+            'size_bytes' => 1000, 'width' => 800, 'height' => 800,
+        ]));
+
+        Livewire::test(EditProduct::class, ['record' => $product->getRouteKey()])
+            ->callAction(TestAction::make('add_images')->schemaComponent('images'), ['media_ids' => $media->pluck('id')->all()])
+            ->assertHasNoFormErrors()
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $this->assertSame($media->pluck('id')->all(), $product->images()->orderBy('sort_order')->pluck('media_id')->all());
     }
 
     public function test_roles_without_catalog_manage_can_only_view(): void
