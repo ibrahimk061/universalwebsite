@@ -145,6 +145,8 @@ class SectionsBannersTest extends TestCase
             [$this->section('offer_banners', ['variant' => 'row', 'items' => [['image_media_id' => $img, 'link' => '/a/']]])],
             [$this->section('offer_banners', ['items' => [['image_media_id' => $img, 'link' => '/a/'], ['image_media_id' => $img]]])],
             [$this->section('offer_banners', ['items' => [['image_media_id' => $img, 'link' => '/a/'], ['image_media_id' => $img, 'link' => 'javascript:alert(1)']]])],
+            [$this->section('deal_countdown', ['source' => 'manual', 'product_ids' => []])],
+            [$this->section('deal_countdown', ['source' => 'sale', 'limit' => 50])],
             [$this->section('nope', [])],
         ] as $bad) {
             try {
@@ -255,6 +257,40 @@ class SectionsBannersTest extends TestCase
             ->assertJsonPath('data.0.items.0.link', '/offers/')
             ->assertJsonCount(4, 'data.1.items')
             ->assertJsonPath('data.2.variant', 'wide-narrow');
+    }
+
+    public function test_deal_countdown_shows_only_running_sales_with_a_real_end_soonest_first(): void
+    {
+        Carbon::setTestNow('2026-12-20 10:00:00');
+        $sale = fn (?string $ends, ?string $starts = null) => ['variant' => ['regular_price' => 50000, 'sale_price' => 40000, 'sale_starts_at' => $starts, 'sale_ends_at' => $ends]];
+        $later = $this->product('LATER', $sale('2026-12-23 00:00:00'));
+        $sooner = $this->product('SOON', $sale('2026-12-21 00:00:00'));
+        $openEnded = $this->product('OPEN', $sale(null));
+        $this->product('PLAIN');
+        $this->product('DRAFT', $sale('2026-12-21 00:00:00') + ['status' => 'draft']);
+        $this->product('FUTURE', $sale('2026-12-28 00:00:00', '2026-12-25 00:00:00'));
+        $this->product('ENDING', $sale('2026-12-20 12:00:00'));
+
+        $this->service->saveSections([
+            $this->section('deal_countdown', ['title' => 'Deals', 'source' => 'sale', 'limit' => 4]),
+            $this->section('deal_countdown', ['source' => 'manual', 'product_ids' => [$openEnded, $later], 'limit' => 4]),
+            $this->section('deal_countdown', ['source' => 'manual', 'product_ids' => [$openEnded], 'limit' => 4]),
+        ], $this->owner);
+        $this->service->publish($this->owner);
+
+        $names = fn ($r, int $i) => array_column($r->json("data.{$i}.products"), 'name');
+        $r = $this->getJson('/api/v1/sections?page=home')->assertOk()
+            ->assertJsonCount(2, 'data') // hand-picked section with only an open-ended sale is left out
+            ->assertJsonPath('data.0.type', 'deal_countdown')
+            ->assertJsonPath('data.0.products.0.price.sale_ends_at', '2026-12-20T12:00:00Z');
+        $this->assertSame(['Item ENDING', 'Item SOON', 'Item LATER'], $names($r, 0));
+        $this->assertSame(['Item LATER'], $names($r, 1));
+
+        // Once a sale ends it drops out (the scheduler revalidates the storefront then).
+        Carbon::setTestNow('2026-12-20 12:00:00');
+        $r = $this->getJson('/api/v1/sections?page=home')->assertOk();
+        $this->assertSame(['Item SOON', 'Item LATER'], $names($r, 0));
+        Carbon::setTestNow();
     }
 
     public function test_banners_are_validated_scheduled_and_resolved(): void

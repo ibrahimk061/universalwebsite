@@ -110,6 +110,10 @@ final class SectionResolver
                 $products = $this->products($d);
 
                 return $products === [] ? null : ['source' => $d['source'], 'products' => $products, 'view_all_link' => $d['view_all_link']];
+            case 'deal_countdown':
+                $products = $this->deals($d);
+
+                return $products === [] ? null : ['products' => $products, 'view_all_link' => $d['view_all_link']];
             case 'category_showcase':
                 $visible = $this->categories->visible();
                 $items = array_values(array_filter(array_map(function (int $id) use ($visible) {
@@ -192,6 +196,28 @@ final class SectionResolver
         }
 
         return $products->map(fn (Product $p) => ProductPayload::card($p))->all();
+    }
+
+    /**
+     * Published products with a running sale that has an end time, ending soonest first.
+     * Never shows a countdown without a real end (CLAUDE.md: no fake urgency).
+     *
+     * @param  array<string, mixed>  $d
+     * @return list<array<string, mixed>>
+     */
+    private function deals(array $d): array
+    {
+        $dated = fn (Builder $v) => ProductVariant::whereSaleActive($v->where('is_active', true))->whereNotNull('sale_ends_at');
+        $query = $this->listing->query([])->whereHas('variants', $dated)
+            ->reorder()
+            ->orderBy(ProductVariant::query()->selectRaw('min(sale_ends_at)')->whereColumn('product_id', 'products.id')->where($dated))
+            ->orderBy('products.id');
+        if ($d['source'] === 'manual') {
+            $query->whereIn('products.id', $d['product_ids']);
+        }
+
+        return $query->with(ProductListing::cardRelations())->limit((int) $d['limit'])->get()
+            ->map(fn (Product $p) => ProductPayload::card($p))->all();
     }
 
     private function visibleCategory(int $id): ?Category
