@@ -125,6 +125,12 @@ export function OrderStatus() {
               <dt>Subtotal</dt>
               <dd>{order.totals.subtotal.formatted}</dd>
             </div>
+            {order.totals.discount.amount > 0 && (
+              <div className="flex justify-between text-success">
+                <dt>Discount{order.coupon ? ` (${order.coupon})` : ""}</dt>
+                <dd>−{order.totals.discount.formatted}</dd>
+              </div>
+            )}
             <div className="flex justify-between">
               <dt>VAT</dt>
               <dd>{order.totals.vat.formatted}</dd>

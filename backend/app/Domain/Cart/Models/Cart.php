@@ -12,6 +12,7 @@ use Illuminate\Support\Carbon;
  * @property int $id
  * @property int|null $user_id
  * @property string|null $token_hash
+ * @property string|null $coupon_code applied coupon (one per cart, D-7); rechecked on every quote
  * @property Carbon|null $expires_at
  */
 class Cart extends Model

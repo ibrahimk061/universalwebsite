@@ -116,7 +116,8 @@ class OrderResource extends Resource
                 Grid::make(5)->schema([
                     TextEntry::make('subtotal_amount')->label('Subtotal')->formatStateUsing($money),
                     TextEntry::make('vat_amount')->label('VAT')->formatStateUsing($money),
-                    TextEntry::make('discount_amount')->label('Discount')->formatStateUsing($money),
+                    TextEntry::make('discount_amount')->label('Discount')->formatStateUsing($money)
+                        ->helperText(fn (Order $record) => $record->coupon_code ? 'Coupon '.$record->coupon_code : null),
                     TextEntry::make('shipping_amount')->label('Delivery')->formatStateUsing($money),
                     TextEntry::make('grand_total_amount')->label('Total to collect')->formatStateUsing($money)->weight('bold'),
                 ]),

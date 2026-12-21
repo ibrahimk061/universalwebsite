@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { CouponBox } from "@/components/cart/CouponBox";
 import { Summary } from "@/components/cart/Summary";
 import type { ApiErrorEnvelope, Cart, Customer, OrderView, ShippingArea, Totals } from "@/lib/api/types";
 import { announceCart, call, fieldError, isBdMobile } from "@/lib/cart-client";
@@ -136,7 +137,7 @@ export function CheckoutForm({ areas }: { areas: ShippingArea[] }) {
     setError(null);
     // COD is the only method for now; shipping tier = the chosen delivery option.
     const tier = cart.shipping_options?.find((o) => o.id === methodId)?.title;
-    const params = cartParams(cart.totals.total.currency, cart.items, cart.totals.total);
+    const params = { ...cartParams(cart.totals.total.currency, cart.items, cart.totals.total), ...(cart.coupon?.applied ? { coupon: cart.coupon.code } : {}) };
     track("add_shipping_info", { ...params, ...(tier ? { shipping_tier: tier } : {}) });
     track("add_payment_info", { ...params, payment_type: "cod" });
     const r = await call<OrderView>("/api/orders/", { method: "POST", body: payload, headers: { "Idempotency-Key": attempt.current.key } });
@@ -294,6 +295,14 @@ export function CheckoutForm({ areas }: { areas: ShippingArea[] }) {
             </li>
           ))}
         </ul>
+        <CouponBox
+          cart={cart}
+          onChange={(next) => {
+            setCart(next);
+            // The coupon reply has no address; price delivery again for the chosen one.
+            if (form.district) void quote(form.district, form.police_station, methodId);
+          }}
+        />
         <div aria-live="polite" aria-busy={quoting}>
           <Summary totals={cart.totals} shippingLabel={form.district ? "Choose an option" : "Choose your address"} />
         </div>
@@ -303,7 +312,7 @@ export function CheckoutForm({ areas }: { areas: ShippingArea[] }) {
             Some items need attention. <Link href="/cart/" className="underline">Review your cart</Link>
           </p>
         )}
-        <button type="submit" disabled={placing || quoting || !cart.valid_for_checkout} className="btn w-full disabled:cursor-not-allowed disabled:opacity-50">
+        <button type="submit" disabled={placing || quoting || !cart.valid_for_checkout || cart.coupon?.applied === false} className="btn w-full disabled:cursor-not-allowed disabled:opacity-50">
           {placing ? "Placing your order…" : `Place order (${cart.totals.total.formatted})`}
         </button>
         <p className="text-xs text-muted">We will call you to confirm your order before it is sent. You pay the delivery person.</p>

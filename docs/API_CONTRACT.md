@@ -290,9 +290,11 @@ Guest carts are identified by `X-Cart-Token`. The token (48 chars) is returned *
 | `POST` | `/cart/items` | `{ variant_id, quantity }` → adds to the line if it exists |
 | `PATCH` | `/cart/items/{id}` | `{ quantity }` |
 | `DELETE` | `/cart/items/{id}` | — |
-| `POST` | `/cart/coupon` | `{ code }` (Phase 2, **rules PENDING D-7**) |
+| `POST` | `/cart/coupon` | `{ code }` → re-priced cart; `422 fields.code` with the reason (not valid, not active yet, expired, minimum order, fully used, per-customer limit, not for these items / sale items). Rate limit `coupons`: 10/min per IP, 40/hour per cart. |
 | `DELETE` | `/cart/coupon` | — |
 | `POST` | `/cart/validate` | `{ district?, police_station?, shipping_method_id? }` → full quote with delivery options |
+
+**Coupons (built, D-7):** one per cart. `coupon` in the cart response is `{ code, applied, message, description, discount, free_shipping }` or `null`. `applied: false` means the cart changed and the coupon no longer qualifies (`message` says why); `POST /orders` then answers `409 coupon_invalid` until it is removed or the cart qualifies again. Each item has `discount` (its share); VAT is charged on the price after discount; `totals.total = subtotal − discount + vat + shipping`. Free-delivery coupons make `totals.shipping` 0. The per-customer limit counts the checkout phone number (and the signed-in customer's phone on cart quotes); orders that were cancelled don't count. Orders return `coupon` (the code) and `items[].discount`.
 
 Cart response:
 

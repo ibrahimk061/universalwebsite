@@ -6,6 +6,9 @@ use App\Domain\Cart\Models\Cart;
 use App\Domain\Cart\Models\CartItem;
 use App\Domain\Catalog\Enums\ProductStatus;
 use App\Domain\Catalog\Models\Product;
+use App\Domain\Promotions\Exceptions\CouponRuleViolation;
+use App\Domain\Promotions\Models\Coupon;
+use App\Domain\Promotions\Services\CouponCalculator;
 use App\Domain\Settings\Services\BusinessSettings;
 use App\Domain\Shipping\Services\ShippingCalculator;
 use App\Domain\Tax\Services\VatService;
@@ -23,9 +26,13 @@ final class CartQuoter
         private readonly VatService $vat,
         private readonly ShippingCalculator $shipping,
         private readonly BusinessSettings $settings,
+        private readonly CouponCalculator $coupons,
     ) {}
 
-    public function quote(Cart $cart, ?string $district = null, ?string $policeStation = null, ?int $shippingMethodId = null): CartQuote
+    /**
+     * @param  string|null  $phone  E.164, when known (signed-in customer or checkout): enables the per-customer coupon limit
+     */
+    public function quote(Cart $cart, ?string $district = null, ?string $policeStation = null, ?int $shippingMethodId = null, ?string $phone = null): CartQuote
     {
         $maxQty = $this->settings->maxQtyPerLine();
         $items = $cart->items()->with([
@@ -68,6 +75,29 @@ final class CartQuoter
             $lines[] = new CartLine($item, $variant, $item->quantity, $unit, $lineTotal, $rates[$product->id], $available ? $vatAmount : 0, $available, $notices);
         }
 
+        // Coupon (D-7): the discount is shared over matching lines; VAT is charged after it.
+        $coupon = null;
+        $couponError = null;
+        if ($cart->coupon_code !== null && $lines !== []) {
+            $model = Coupon::query()->where('code', $cart->coupon_code)->first();
+            try {
+                $coupon = $model === null
+                    ? throw new CouponRuleViolation('This coupon code is not valid.')
+                    : $this->coupons->evaluate($model, $lines, $subtotal, $phone);
+            } catch (CouponRuleViolation $e) {
+                $couponError = $e->getMessage();
+            }
+        }
+        if ($coupon !== null) {
+            $vatTotal = 0;
+            foreach ($lines as $i => $line) {
+                $share = $coupon->lineDiscounts[$i] ?? 0;
+                $vatAmount = $line->available ? VatService::vatOn($line->lineTotal - $share, $line->vatRateBp) : 0;
+                $vatTotal += $vatAmount;
+                $lines[$i] = new CartLine($line->item, $line->variant, $line->quantity, $line->unitPrice, $line->lineTotal, $line->vatRateBp, $vatAmount, $line->available, $line->notices, $share);
+            }
+        }
+
         $shippingQuote = null;
         $selected = null;
         if ($district !== null && $classByProduct !== []) {
@@ -78,6 +108,6 @@ final class CartQuoter
             }
         }
 
-        return new CartQuote($lines, $subtotal, $vatTotal, $shippingQuote, $selected, $maxQty);
+        return new CartQuote($lines, $subtotal, $vatTotal, $shippingQuote, $selected, $maxQty, $cart->coupon_code, $coupon, $couponError);
     }
 }

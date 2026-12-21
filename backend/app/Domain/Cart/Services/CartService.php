@@ -138,6 +138,10 @@ final class CartService
                     ]);
                 }
             }
+            if ($own->coupon_code === null && $guest->coupon_code !== null) {
+                $own->coupon_code = $guest->coupon_code;
+                $own->save();
+            }
             $guest->delete();
             $this->touch($own);
 

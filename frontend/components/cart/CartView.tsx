@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { CouponBox } from "@/components/cart/CouponBox";
 import { Summary } from "@/components/cart/Summary";
 import { StoreImage } from "@/components/ui/StoreImage";
 import type { Cart, CartItem } from "@/lib/api/types";
@@ -126,6 +127,7 @@ export function CartView() {
       </ul>
       <aside className="h-fit space-y-5 rounded-crd bg-surface p-5 ring-1 ring-line">
         <h2 className="font-display text-xl font-extrabold">Order summary</h2>
+        <CouponBox cart={cart} onChange={setCart} />
         <Summary totals={cart.totals} />
         {error && (
           <p role="alert" className="text-sm font-semibold text-danger">

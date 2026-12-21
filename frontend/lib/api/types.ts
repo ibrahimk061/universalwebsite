@@ -296,6 +296,8 @@ export type CartItem = {
   quantity: number;
   unit_price: Money;
   line_total: Money;
+  /** This line's share of the coupon discount (VAT is charged after it). */
+  discount?: Money;
   vat_rate: string;
   availability: "in_stock" | "out_of_stock";
   max_qty: number;
@@ -306,9 +308,12 @@ export type Totals = { subtotal: Money; vat: Money; discount: Money; shipping: M
 
 export type ShippingOption = { id: number; type: string; title: string; cost: Money; selected?: boolean };
 
+/** applied=false: kept on the cart but not applying now (message says why); checkout is refused until it's removed. */
+export type CartCoupon = { code: string; applied: boolean; message: string | null; description: string | null; discount: Money; free_shipping: boolean };
+
 export type Cart = {
   items: CartItem[];
-  coupon: unknown;
+  coupon: CartCoupon | null;
   totals: Totals;
   shipping_options: ShippingOption[] | null;
   valid_for_checkout: boolean;
@@ -324,6 +329,7 @@ export type OrderView = {
   payment_method: string;
   placed_at: string;
   can_cancel: boolean;
+  coupon?: string | null;
   tracking?: { purchase_sent: boolean; event_id: string };
   customer: { name: string; phone: string };
   address: { district: string; police_station: string; address_line: string | null; landmark: string | null } | null;

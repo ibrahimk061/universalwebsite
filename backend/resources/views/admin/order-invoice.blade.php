@@ -106,7 +106,7 @@
     @else
         <table class="totals">
             <tr><td>Subtotal (excl. VAT)</td><td class="num">{{ Money::format($order->subtotal_amount) }}</td></tr>
-            @if ($order->discount_amount > 0)<tr><td>Discount</td><td class="num">−{{ Money::format($order->discount_amount) }}</td></tr>@endif
+            @if ($order->discount_amount > 0)<tr><td>Discount{{ $order->coupon_code ? " (".$order->coupon_code.")" : "" }}</td><td class="num">−{{ Money::format($order->discount_amount) }}</td></tr>@endif
             <tr><td>VAT</td><td class="num">{{ Money::format($order->vat_amount) }}</td></tr>
             <tr><td>Delivery</td><td class="num">{{ Money::format($order->shipping_amount) }}</td></tr>
             <tr class="grand"><td>Total</td><td class="num">{{ Money::format($order->grand_total_amount) }}</td></tr>

@@ -11,6 +11,8 @@ use App\Domain\Catalog\Models\BundleItem;
 use App\Domain\Orders\Enums\OrderStatus;
 use App\Domain\Orders\Models\BlockedPhone;
 use App\Domain\Orders\Models\Order;
+use App\Domain\Promotions\Models\Coupon;
+use App\Domain\Promotions\Models\CouponRedemption;
 use App\Domain\Settings\Services\BusinessSettings;
 use App\Models\User;
 use App\Support\Api\ApiProblem;
@@ -51,12 +53,17 @@ final class OrderPlacementService
             $this->checkOpenOrderLimit($data->phone);
 
             return DB::transaction(function () use ($cart, $customer, $data) {
-                Cart::query()->whereKey($cart->id)->lockForUpdate()->first();
-                $quote = $this->quoter->quote($cart, $data->district, $data->policeStation, $data->shippingMethodId);
+                $locked = Cart::query()->whereKey($cart->id)->lockForUpdate()->first() ?? $cart;
+                // Lock the coupon too, so parallel orders can't pass its usage limit together.
+                if ($locked->coupon_code !== null) {
+                    Coupon::query()->where('code', $locked->coupon_code)->lockForUpdate()->first();
+                }
+                $quote = $this->quoter->quote($locked, $data->district, $data->policeStation, $data->shippingMethodId, $data->phone);
                 $this->assertOrderable($quote, $data);
 
                 $placed = $this->create($quote, $customer, $data);
                 $cart->items()->delete();
+                Cart::query()->whereKey($cart->id)->update(['coupon_code' => null]);
 
                 return $placed;
             });
@@ -89,6 +96,10 @@ final class OrderPlacementService
             )));
             throw new ApiProblem(409, 'item_unavailable', 'Some items in your cart are not available. Please review your cart.', ['variant_ids' => $blocked]);
         }
+        if ($quote->couponError !== null) {
+            // Never drop a coupon silently: the shopper sees why and removes it or changes the cart.
+            throw new ApiProblem(409, 'coupon_invalid', $quote->couponError, ['code' => $quote->couponCode]);
+        }
         if ($quote->selectedShipping === null) {
             throw new ApiProblem(409, 'shipping_unavailable', 'This delivery option is not available for your address.');
         }
@@ -97,7 +108,7 @@ final class OrderPlacementService
                 'totals' => [
                     'subtotal' => Money::toArray($quote->subtotal),
                     'vat' => Money::toArray($quote->vat),
-                    'discount' => Money::toArray(0),
+                    'discount' => Money::toArray($quote->discount()),
                     'shipping' => Money::toArray($quote->shippingAmount() ?? 0),
                     'total' => Money::toArray($quote->total()),
                 ],
@@ -121,7 +132,8 @@ final class OrderPlacementService
             'payment_method' => $data->paymentMethod,
             'currency' => (string) config('store.currency'),
             'subtotal_amount' => $quote->subtotal,
-            'discount_amount' => 0,
+            'discount_amount' => $quote->discount(),
+            'coupon_code' => $quote->coupon?->coupon->code,
             'vat_amount' => $quote->vat,
             'shipping_amount' => $quote->shippingAmount() ?? 0,
             'grand_total_amount' => $quote->total(),
@@ -148,11 +160,21 @@ final class OrderPlacementService
                     : $variant->attributeValues->mapWithKeys(fn ($v) => [$v->attribute->name => $v->label])->all(),
                 'unit_price_amount' => $line->unitPrice,
                 'quantity' => $line->quantity,
-                'discount_amount' => 0,
+                'discount_amount' => $line->discount,
                 'vat_rate_bp' => $line->vatRateBp,
                 'vat_amount' => $line->vatAmount,
                 'line_total_amount' => $line->lineTotal,
                 'bundle_components' => $product->type === ProductType::Bundle ? $this->bundleSnapshot($product->id) : null,
+            ]);
+        }
+
+        if ($quote->coupon !== null) {
+            CouponRedemption::query()->create([
+                'coupon_id' => $quote->coupon->coupon->id,
+                'order_id' => $order->id,
+                'user_id' => $customer?->id,
+                'phone' => $data->phone,
+                'discount_amount' => $quote->discount(),
             ]);
         }
 

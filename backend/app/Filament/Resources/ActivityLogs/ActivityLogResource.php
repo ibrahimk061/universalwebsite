@@ -50,7 +50,7 @@ class ActivityLogResource extends Resource
                     ->limit(80)->wrap()->toggleable(),
             ])
             ->filters([
-                SelectFilter::make('log_name')->label('Log')->options(['staff' => 'Staff', 'default' => 'Default']),
+                SelectFilter::make('log_name')->label('Log')->options(['staff' => 'Staff', 'promotions' => 'Coupons', 'default' => 'Default']),
             ])
             ->defaultSort('created_at', 'desc');
     }
