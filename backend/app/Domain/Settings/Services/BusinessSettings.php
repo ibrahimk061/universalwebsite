@@ -2,6 +2,7 @@
 
 namespace App\Domain\Settings\Services;
 
+use App\Domain\Content\Models\Page;
 use App\Domain\Identity\Enums\Permission;
 use App\Domain\Settings\Exceptions\SettingsRuleViolation;
 use App\Domain\Settings\Models\BusinessSetting;
@@ -22,10 +23,16 @@ final class BusinessSettings
     /** Max open (unfinished) COD orders per phone number. D-4, 2026-12-13. */
     public const MAX_OPEN_COD_ORDERS_PER_PHONE = 'max_open_cod_orders_per_phone';
 
+    /** Content page shown in every product's "Shipping & Return" tab (0 = none). Owner request 2026-12-21. */
+    public const PRODUCT_SHIPPING_PAGE = 'product_shipping_page_id';
+
+    /** Content page shown in every product's "Warranty & After Sales Support" tab (0 = none). */
+    public const PRODUCT_WARRANTY_PAGE = 'product_warranty_page_id';
+
     private const CACHE_KEY = 'business_settings.v1';
 
     /**
-     * @return array<string, array{label: string, help: string, default: int, min: int, max: int}>
+     * @return array<string, array{label: string, help: string, default: int, min: int, max: int, type?: 'page'}>
      */
     public static function definitions(): array
     {
@@ -39,6 +46,16 @@ final class BusinessSettings
                 'label' => 'Max open cash-on-delivery orders per phone',
                 'help' => 'A phone number with this many unfinished COD orders cannot place another until one is completed or cancelled.',
                 'default' => 3, 'min' => 1, 'max' => 50,
+            ],
+            self::PRODUCT_SHIPPING_PAGE => [
+                'label' => 'Product page "Shipping & Return" tab',
+                'help' => 'Published page whose text appears on every product (a product can override it). None hides the tab.',
+                'default' => 0, 'min' => 0, 'max' => 2_000_000_000, 'type' => 'page',
+            ],
+            self::PRODUCT_WARRANTY_PAGE => [
+                'label' => 'Product page "Warranty & After Sales Support" tab',
+                'help' => 'Published page whose text appears on every product (a product can override it). None hides the tab.',
+                'default' => 0, 'min' => 0, 'max' => 2_000_000_000, 'type' => 'page',
             ],
         ];
     }
@@ -59,6 +76,14 @@ final class BusinessSettings
     public function maxOpenCodOrdersPerPhone(): int
     {
         return $this->int(self::MAX_OPEN_COD_ORDERS_PER_PHONE);
+    }
+
+    /** The published page for a product tab setting, or null (none chosen, deleted or unpublished). */
+    public function page(string $key): ?Page
+    {
+        $id = $this->int($key);
+
+        return $id === 0 ? null : Page::query()->published()->find($id);
     }
 
     /** @return array<string, int> saved values merged over defaults */
@@ -88,7 +113,11 @@ final class BusinessSettings
             }
             $raw = $input[$key];
             $value = is_int($raw) ? $raw : (is_string($raw) && ctype_digit(trim($raw)) ? (int) trim($raw) : null);
-            if ($value === null || $value < $definition['min'] || $value > $definition['max']) {
+            if (($definition['type'] ?? null) === 'page') {
+                if ($value === null || ($value !== 0 && ! Page::query()->whereKey($value)->exists())) {
+                    throw new SettingsRuleViolation('Choose a page from the list.', $key);
+                }
+            } elseif ($value === null || $value < $definition['min'] || $value > $definition['max']) {
                 throw new SettingsRuleViolation("{$definition['label']} must be between {$definition['min']} and {$definition['max']}.", $key);
             }
             $clean[$key] = $value;
