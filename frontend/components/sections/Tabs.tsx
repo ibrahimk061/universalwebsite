@@ -7,7 +7,18 @@ import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
  * (inactive ones are `hidden`), so crawlers see all of them and switching
  * needs no extra request.
  */
-export function Tabs({ id, labels, panels }: { id: string; labels: string[]; panels: ReactNode[] }) {
+export function Tabs({
+  id,
+  labels,
+  panels,
+  look = "pills",
+}: {
+  id: string;
+  labels: string[];
+  panels: ReactNode[];
+  /** pills: separate coloured buttons; segmented: one soft bar with the active tab raised in white. */
+  look?: "pills" | "segmented";
+}) {
   const [active, setActive] = useState(0);
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
 
@@ -27,7 +38,10 @@ export function Tabs({ id, labels, panels }: { id: string; labels: string[]; pan
 
   return (
     <div>
-      <div role="tablist" className="scroller mb-5 flex gap-2 overflow-x-auto pb-1">
+      <div
+        role="tablist"
+        className={`scroller mb-5 flex overflow-x-auto ${look === "segmented" ? "w-fit max-w-full gap-1 rounded-crd bg-primary-soft p-1.5" : "gap-2 pb-1"}`}
+      >
         {labels.map((label, i) => (
           <button
             key={i}
@@ -43,7 +57,13 @@ export function Tabs({ id, labels, panels }: { id: string; labels: string[]; pan
             onClick={() => setActive(i)}
             onKeyDown={onKeyDown}
             className={`shrink-0 rounded-ctl px-4 py-2 font-semibold transition-colors ${
-              i === active ? "bg-primary text-on-primary" : "bg-primary-soft text-foreground hover:text-primary"
+              look === "segmented"
+                ? i === active
+                  ? "bg-surface text-foreground shadow-sm"
+                  : "text-muted hover:text-foreground"
+                : i === active
+                  ? "bg-primary text-on-primary"
+                  : "bg-primary-soft text-foreground hover:text-primary"
             }`}
           >
             {label}

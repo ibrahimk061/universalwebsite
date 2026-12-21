@@ -3,13 +3,28 @@ import { ProductPurchase } from "@/components/product/ProductPurchase";
 import { ProductReviews } from "@/components/product/ProductReviews";
 import { RatingLine } from "@/components/product/Stars";
 import { FaqAccordion } from "@/components/ui/FaqAccordion";
-import type { ProductDetail, ReviewPage } from "@/lib/api/types";
+import type { ReactNode } from "react";
+import { ProductCard } from "@/components/product/ProductCard";
+import { Scroller } from "@/components/sections/Scroller";
+import { Tabs } from "@/components/sections/Tabs";
+import { SmartLink } from "@/components/ui/SmartLink";
+import type { ProductDetail, ProductTab, ReviewPage } from "@/lib/api/types";
 import { jsonLd } from "@/lib/json-ld";
 import { ratingSchema } from "@/lib/reviews";
 import { decimalPrice } from "@/lib/seo";
 
 /** Product page body (docs/API_CONTRACT.md GET /products/{slug}). */
-export function ProductView({ product, siteUrl, reviews }: { product: ProductDetail; siteUrl: string; reviews: ReviewPage | null }) {
+export function ProductView({
+  product,
+  siteUrl,
+  reviews,
+  cardStyle = "soft",
+}: {
+  product: ProductDetail;
+  siteUrl: string;
+  reviews: ReviewPage | null;
+  cardStyle?: string;
+}) {
   const url = `${siteUrl}${product.url}`;
   // Structured data mirrors what the page shows. Ratings come only from approved reviews (CLAUDE.md §7).
   const schema = {
@@ -61,6 +76,55 @@ export function ProductView({ product, siteUrl, reviews }: { product: ProductDet
     ...product.specifications,
   ].filter((d): d is { name: string; value: string } => d !== null);
 
+  // Tabs only for what this product really has (owner request 2026-12-21, FlowTech-style).
+  const tabs: { label: string; panel: ReactNode }[] = [];
+  if (details.length > 0 || product.care_instructions) {
+    tabs.push({
+      label: "Specifications",
+      panel: (
+        <div className="space-y-6">
+          {details.length > 0 && (
+            <dl className="divide-y divide-line rounded-crd bg-surface ring-1 ring-line">
+              {details.map((d) => (
+                <div key={d.name} className="grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-4 px-4 py-3 text-sm">
+                  <dt className="font-semibold">{d.name}</dt>
+                  <dd className="text-muted">{d.value}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
+          {product.care_instructions && (
+            <div>
+              <h3 className="mb-1 font-bold">Care</h3>
+              <p className="whitespace-pre-line text-sm text-muted">{product.care_instructions}</p>
+            </div>
+          )}
+        </div>
+      ),
+    });
+  }
+  if (product.description_html) {
+    tabs.push({ label: "Description", panel: <div className="prose-store" dangerouslySetInnerHTML={{ __html: product.description_html }} /> });
+  }
+  const policyTab = (label: string, tab: ProductTab | null | undefined) =>
+    tab &&
+    tabs.push({
+      label,
+      panel: (
+        <div className="space-y-4">
+          {/* Sanitised by the API (RichText::clean). */}
+          <div className="prose-store" dangerouslySetInnerHTML={{ __html: tab.html }} />
+          {tab.page_url && (
+            <SmartLink href={tab.page_url} className="inline-block font-semibold text-primary hover:underline">
+              Read the full policy
+            </SmartLink>
+          )}
+        </div>
+      ),
+    });
+  policyTab("Shipping & Return", product.tabs?.shipping_return);
+  policyTab("Warranty & After Sales Support", product.tabs?.warranty);
+
   return (
     <div className="mx-auto max-w-7xl space-y-10 px-4 py-6">
       <Breadcrumbs items={product.breadcrumb} siteUrl={siteUrl} />
@@ -96,39 +160,14 @@ export function ProductView({ product, siteUrl, reviews }: { product: ProductDet
         </section>
       )}
 
-      <div className="grid gap-10 lg:grid-cols-3">
-        {product.description_html && (
-          <section aria-labelledby="description" className="lg:col-span-2">
-            <h2 id="description" className="mb-3 font-display text-2xl font-extrabold">
-              Description
-            </h2>
-            <div className="prose-store" dangerouslySetInnerHTML={{ __html: product.description_html }} />
-          </section>
-        )}
-        {(details.length > 0 || product.care_instructions) && (
-          <section aria-labelledby="details" className="space-y-6">
-            <h2 id="details" className="font-display text-2xl font-extrabold">
-              Details
-            </h2>
-            {details.length > 0 && (
-              <dl className="divide-y divide-line rounded-crd bg-surface ring-1 ring-line">
-                {details.map((d) => (
-                  <div key={d.name} className="grid grid-cols-2 gap-4 px-4 py-3 text-sm">
-                    <dt className="font-semibold">{d.name}</dt>
-                    <dd className="text-muted">{d.value}</dd>
-                  </div>
-                ))}
-              </dl>
-            )}
-            {product.care_instructions && (
-              <div>
-                <h3 className="mb-1 font-bold">Care</h3>
-                <p className="whitespace-pre-line text-sm text-muted">{product.care_instructions}</p>
-              </div>
-            )}
-          </section>
-        )}
-      </div>
+      {tabs.length > 0 && (
+        <section aria-labelledby="product-info" className="max-w-4xl">
+          <h2 id="product-info" className="sr-only">
+            Product information
+          </h2>
+          <Tabs id="pinfo" look="segmented" labels={tabs.map((t) => t.label)} panels={tabs.map((t) => t.panel)} />
+        </section>
+      )}
 
       {product.content.bottom_html && <div className="prose-store max-w-3xl" dangerouslySetInnerHTML={{ __html: product.content.bottom_html }} />}
 
@@ -142,6 +181,19 @@ export function ProductView({ product, siteUrl, reviews }: { product: ProductDet
       )}
 
       <ProductReviews product={{ id: product.id, slug: product.slug, url: product.url, name: product.name }} reviews={reviews} />
+
+      {product.related && product.related.length > 0 && (
+        <section aria-labelledby="related" className="space-y-4">
+          <h2 id="related" className="font-display text-2xl font-extrabold">
+            You may also like
+          </h2>
+          <Scroller label="You may also like" itemClass="w-[46%] sm:w-[31%] lg:w-[23.5%]">
+            {product.related.map((p) => (
+              <ProductCard key={p.id} product={p} variant={cardStyle} />
+            ))}
+          </Scroller>
+        </section>
+      )}
 
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(schema) }} />
     </div>

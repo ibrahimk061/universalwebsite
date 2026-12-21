@@ -7,7 +7,7 @@
     "header_styles": ["classic", "centered-logo", "inline"],
     "menu_styles": ["mega", "dropdown", "drawer"],
     "product_card_styles": ["compact",  "soft",  "centered"],
-    "footer_styles": ["columns", "minimal"],
+    "footer_styles": ["columns",  "minimal",  "brand",  "centered"],
     "fonts": ["Inter", "Noto Sans Bengali"],
     "default_design": {
         "colors": {

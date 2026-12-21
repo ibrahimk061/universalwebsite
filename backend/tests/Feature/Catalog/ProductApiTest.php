@@ -8,8 +8,11 @@ use App\Domain\Catalog\Models\Category;
 use App\Domain\Catalog\Models\Product;
 use App\Domain\Catalog\Services\CategoryService;
 use App\Domain\Catalog\Services\ProductService;
+use App\Domain\Content\Services\PageService;
 use App\Domain\Identity\Enums\StaffRole;
 use App\Domain\Media\Services\MediaService;
+use App\Domain\Settings\Exceptions\SettingsRuleViolation;
+use App\Domain\Settings\Services\BusinessSettings;
 use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -222,5 +225,38 @@ class ProductApiTest extends TestCase
         $this->assertSame(['/baby/', '/baby/clothing/'], $categories->all());
         $this->assertNotContains($hidden->url(), $categories->all());
         $this->assertNotNull($response->json('data.products.0.updated_at'));
+    }
+
+    public function test_product_tabs_use_own_text_else_the_store_page_and_related_products_share_the_category(): void
+    {
+        $romper = $this->simple('Romper', 50000);
+        $tee = $this->simple('Tee', 30000);
+        $this->simple('Draft cap', 20000, ['status' => 'draft']);
+        $this->getJson('/api/v1/products/romper')->assertOk()
+            ->assertJsonPath('data.tabs.shipping_return', null)
+            ->assertJsonPath('data.tabs.warranty', null)
+            ->assertJsonCount(1, 'data.related')
+            ->assertJsonPath('data.related.0.name', 'Tee');
+
+        $pages = app(PageService::class);
+        $shipping = $pages->create(['title' => 'Shipping and returns', 'body_html' => '<p>Store-wide delivery text.</p><script>x</script>', 'status' => 'published']);
+        $draft = $pages->create(['title' => 'Warranty draft', 'body_html' => '<p>Not live yet.</p>', 'status' => 'draft']);
+        $settings = app(BusinessSettings::class);
+        $settings->save([BusinessSettings::PRODUCT_SHIPPING_PAGE => $shipping->id, BusinessSettings::PRODUCT_WARRANTY_PAGE => $draft->id], $this->owner);
+        try {
+            $settings->save([BusinessSettings::PRODUCT_SHIPPING_PAGE => 999999], $this->owner);
+            $this->fail('Unknown page must be refused');
+        } catch (SettingsRuleViolation) {
+        }
+
+        $tee->forceFill(['warranty_html' => '<p>6 months supplier warranty.</p>'])->save();
+        $this->getJson('/api/v1/products/romper')->assertOk()
+            ->assertJsonPath('data.tabs.shipping_return.html', '<p>Store-wide delivery text.</p>')
+            ->assertJsonPath('data.tabs.shipping_return.page_url', '/shipping-and-returns/')
+            ->assertJsonPath('data.tabs.warranty', null); // a draft page is never shown
+        $this->getJson('/api/v1/products/tee')->assertOk()
+            ->assertJsonPath('data.tabs.warranty.html', '<p>6 months supplier warranty.</p>')
+            ->assertJsonPath('data.tabs.warranty.page_url', null);
+        $this->assertNotNull($romper->id);
     }
 }

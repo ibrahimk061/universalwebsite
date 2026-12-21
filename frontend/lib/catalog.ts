@@ -46,7 +46,8 @@ export async function getListing(query: string): Promise<Paginated<ProductCard> 
 
 export async function getProduct(slug: string): Promise<ProductDetail | null> {
   "use cache";
-  cacheTag("products");
+  // "pages": the Shipping & Return / Warranty tabs can show a content page's text.
+  cacheTag("products", "pages");
   cacheLife("minutes");
   const body = await orNull(apiFetch<{ data: ProductDetail }>(`/products/${encodeURIComponent(slug)}`));
   return body?.data ?? null;

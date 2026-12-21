@@ -64,7 +64,7 @@ class AppearanceServiceTest extends TestCase
             'header_styles' => ['classic', 'centered-logo', 'inline'],
             'menu_styles' => ['dropdown', 'mega', 'drawer'],
             'product_card_styles' => ['soft', 'compact', 'centered'],
-            'footer_styles' => ['columns', 'minimal'],
+            'footer_styles' => ['columns', 'minimal', 'brand', 'centered'],
         ];
         $defaults = ['header_styles' => 'header_style', 'menu_styles' => 'menu_style',
             'product_card_styles' => 'product_card_style', 'footer_styles' => 'footer_style'];
@@ -198,6 +198,8 @@ class AppearanceServiceTest extends TestCase
             ['fonts' => ['heading' => 'Comic Sans']],
             ['header_style' => 'not-in-theme'],
             ['header_color' => 'neon'],
+            ['footer_color' => 'neon'],
+            ['footer_style' => 'not-in-theme'],
             ['logo_media_id' => 999],
         ] as $bad) {
             try {
@@ -227,10 +229,17 @@ class AppearanceServiceTest extends TestCase
             ->assertJsonPath('data.design.header_color', 'dark')
             ->assertJsonPath('data.design.header_sticky', true);
 
+        $this->service->saveDesign(array_replace($this->designInput(), ['footer_style' => 'brand', 'footer_color' => 'primary']), $owner);
+        $this->service->publish($owner);
+        $this->getJson('/api/v1/appearance')->assertOk()
+            ->assertJsonPath('data.design.footer_style', 'brand')
+            ->assertJsonPath('data.design.footer_color', 'primary');
+
         // Applying a theme preset resets colours and layout but keeps the sticky choice.
         $this->service->activateTheme('electronics', true, $owner);
         $this->assertTrue($this->service->draftData()['design']['header_sticky']);
         $this->assertSame('light', $this->service->draftData()['design']['header_color']);
+        $this->assertSame('light', $this->service->draftData()['design']['footer_color']);
     }
 
     public function test_custom_css_is_owner_only_and_validated(): void

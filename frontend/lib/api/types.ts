@@ -66,6 +66,7 @@ export type Design = {
   header_style: string;
   header_color: "light" | "primary" | "dark";
   header_sticky: boolean;
+  footer_color?: "light" | "primary" | "dark";
   menu_style: string;
   footer_style: string;
   product_card_style: string;
@@ -226,7 +227,12 @@ export type ProductDetail = Omit<ProductCard, "image"> & {
   seo: Seo;
   content: { intro_html: string | null; bottom_html: string | null; faqs: Faq[] };
   rating: { average: number; count: number } | null;
+  /** Product page tabs; null hides the tab. page_url = the store-wide page the text came from. */
+  tabs?: { shipping_return: ProductTab | null; warranty: ProductTab | null };
+  related?: ProductCard[];
 };
+
+export type ProductTab = { html: string; page_url: string | null };
 
 /** One approved review (GET /products/{slug}/reviews). */
 export type ProductReview = {

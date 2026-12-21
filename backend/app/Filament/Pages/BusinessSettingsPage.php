@@ -2,12 +2,14 @@
 
 namespace App\Filament\Pages;
 
+use App\Domain\Content\Models\Page as ContentPage;
 use App\Domain\Identity\Enums\Permission;
 use App\Domain\Settings\Exceptions\SettingsRuleViolation;
 use App\Domain\Settings\Services\BusinessSettings;
 use App\Models\User;
 use BackedEnum;
 use Filament\Actions\Action;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
@@ -52,8 +54,11 @@ class BusinessSettingsPage extends Page
     {
         $fields = [];
         foreach (BusinessSettings::definitions() as $key => $definition) {
-            $fields[] = TextInput::make($key)->label($definition['label'])->helperText($definition['help'])
-                ->required()->numeric()->integer()->minValue($definition['min'])->maxValue($definition['max']);
+            $fields[] = ($definition['type'] ?? null) === 'page'
+                ? Select::make($key)->label($definition['label'])->helperText($definition['help'])->required()->searchable()
+                    ->options(fn () => [0 => 'None (hide the tab)'] + ContentPage::query()->orderBy('title')->pluck('title', 'id')->all())
+                : TextInput::make($key)->label($definition['label'])->helperText($definition['help'])
+                    ->required()->numeric()->integer()->minValue($definition['min'])->maxValue($definition['max']);
         }
 
         return $schema->components($fields)->columns(2)->statePath('data');
