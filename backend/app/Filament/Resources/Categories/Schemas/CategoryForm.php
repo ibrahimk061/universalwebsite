@@ -6,8 +6,8 @@ use App\Domain\Catalog\Models\AttributeSet;
 use App\Domain\Catalog\Models\Category;
 use App\Domain\Content\Models\SeoMetadata;
 use App\Domain\Routing\Services\SlugRegistry;
+use App\Filament\Support\MediaPicker;
 use App\Models\User;
-use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\RichEditor;
 use Filament\Forms\Components\Select;
@@ -65,10 +65,7 @@ class CategoryForm
                         ->helperText('Which attributes products in this category use (size, colour, author …).'),
                     TextInput::make('sort_order')->numeric()->integer()->default(0)->disabled($structureLocked),
                     Toggle::make('is_active')->label('Visible on the store')->default(true)->disabled($structureLocked),
-                    FileUpload::make('image_path')->label('Image')
-                        ->disabled($structureLocked)
-                        ->image()->disk('public')->directory('categories')->visibility('public')
-                        ->maxSize(2048)->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp']),
+                    MediaPicker::path('image_path')->label('Image')->disabled($structureLocked),
                     TextInput::make('image_alt')->label('Image alt text')->maxLength(191)
                         ->helperText('Describe the image for screen readers. Do not stuff keywords.'),
                 ])->columns(2),

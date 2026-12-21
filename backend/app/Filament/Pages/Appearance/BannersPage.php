@@ -3,8 +3,7 @@
 namespace App\Filament\Pages\Appearance;
 
 use App\Domain\Appearance\Support\Banners;
-use App\Domain\Media\Models\Media;
-use App\Filament\Support\MediaOptions;
+use App\Filament\Support\MediaPicker;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Forms\Components\DateTimePicker;
@@ -49,9 +48,7 @@ class BannersPage extends AppearancePage
     public function form(Schema $schema): Schema
     {
         $tz = (string) config('store.display_timezone');
-        $image = fn (string $name, string $label) => Select::make($name)->label($label)->searchable()->allowHtml()
-            ->options(fn () => MediaOptions::images(null))
-            ->getOptionLabelUsing(fn ($value) => ($m = Media::query()->find($value)) ? MediaOptions::label($m) : null);
+        $image = fn (string $name, string $label) => MediaPicker::make($name)->label($label);
 
         return $schema->components([
             Repeater::make('banners')->hiddenLabel()->schema([
