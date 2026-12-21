@@ -111,7 +111,17 @@ final class SectionResolver
             case 'product_grid':
                 $products = $this->products($d);
 
-                return $products === [] ? null : ['source' => $d['source'], 'products' => $products, 'view_all_link' => $d['view_all_link']];
+                return $products === [] ? null : [
+                    'source' => $d['source'], 'products' => $products, 'view_all_link' => $d['view_all_link'],
+                    'banner' => $this->sideBanner($d['banner'] ?? null),
+                ];
+            case 'promo_strip':
+                return [
+                    'highlight' => $d['highlight'], 'highlight_note' => $d['highlight_note'], 'heading' => $d['heading'], 'text' => $d['text'],
+                    'cta_label' => $d['cta_label'], 'link' => $d['link'],
+                    // Background photo is decorative: the words carry the message.
+                    'image' => $this->image($d['image_media_id'], ''),
+                ];
             case 'deal_countdown':
                 $products = $this->deals($d);
 
@@ -256,6 +266,27 @@ final class SectionResolver
         if ($ids !== []) {
             $this->media = $this->media->union(Media::query()->whereIn('id', array_unique($ids))->get()->keyBy('id'));
         }
+    }
+
+    /**
+     * @param  array<string, mixed>|null  $b
+     * @return array<string, mixed>|null
+     */
+    private function sideBanner(?array $b): ?array
+    {
+        if ($b === null) {
+            return null;
+        }
+        // With a heading the image is decorative (empty alt) so screen readers don't hear it twice.
+        $image = $this->image($b['image_media_id'], $b['heading'] !== null ? '' : null);
+        if ($image === null && $b['heading'] === null) {
+            return null;
+        }
+
+        return [
+            'image' => $image, 'eyebrow' => $b['eyebrow'], 'heading' => $b['heading'], 'text' => $b['text'],
+            'cta_label' => $b['cta_label'], 'link' => $b['link'], 'tone' => $b['tone'],
+        ];
     }
 
     /**

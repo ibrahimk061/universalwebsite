@@ -55,12 +55,13 @@ final class ProductPayload
             'brand' => $product->brand !== null && $product->brand->is_active
                 ? ['name' => $product->brand->name, 'slug' => $product->brand->slug]
                 : null,
+            'rating' => self::rating($product),
         ];
     }
 
     /**
      * @param  Collection<int, ProductVariant>  $variants
-     * @return array{min: array<string, mixed>, max: array<string, mixed>, regular_min: array<string, mixed>, on_sale: bool, sale_ends_at: string|null}|null
+     * @return array{min: array<string, mixed>, max: array<string, mixed>, regular_min: array<string, mixed>, on_sale: bool, discount_percent: int|null, sale_ends_at: string|null}|null
      */
     public static function priceRange(Collection $variants): ?array
     {
@@ -79,6 +80,10 @@ final class ProductPayload
             'max' => Money::toArray((int) $current->max()),
             'regular_min' => Money::toArray((int) $variants->min('regular_price')),
             'on_sale' => $onSale->isNotEmpty(),
+            // Biggest saving among the variants on sale, rounded down so a badge never overstates it.
+            'discount_percent' => $onSale->isEmpty() ? null : (int) $onSale->max(
+                fn (ProductVariant $v) => $v->regular_price > 0 ? intdiv(($v->regular_price - $v->currentPrice($now)) * 100, $v->regular_price) : 0
+            ),
             'sale_ends_at' => $endsAt?->toIso8601ZuluString(),
         ];
     }

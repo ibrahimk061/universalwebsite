@@ -26,7 +26,8 @@ final class Sections
         'dual_promo' => ['Two promo banners', ['default']],
         'offer_banners' => ['Offer banners (2 to 4, several layouts)', ['row', 'feature', 'wide-narrow']],
         'marquee' => ['Scrolling text', ['default']],
-        'product_grid' => ['Products (featured, new, category, sale, hand-picked)', ['grid', 'carousel']],
+        'promo_strip' => ['Offer strip (big value + text + button)', ['dark', 'primary', 'light']],
+        'product_grid' => ['Products (featured, new, category, sale, hand-picked)', ['grid', 'carousel', 'bordered', 'panel']],
         'deal_countdown' => ['Deal countdown (sales with an end date)', ['grid', 'carousel']],
         'category_showcase' => ['Category showcase', ['circles', 'tiles', 'cards', 'carousel', 'mosaic']],
         'category_tabs' => ['Products by category (tabs)', ['grid', 'carousel']],
@@ -105,6 +106,7 @@ final class Sections
             'dual_promo' => ['tiles' => self::tiles((array) ($d['tiles'] ?? []), 2, 2, "{$field}.tiles")],
             'offer_banners' => self::offers($d, (string) Fields::oneOf($d['variant'] ?? null, self::TYPES['offer_banners'][1], "{$field}.variant", 'row'), $field),
             'marquee' => self::marquee($d, $field),
+            'promo_strip' => self::promoStrip($d, $field),
             'product_grid' => self::productGrid($d, $field),
             'deal_countdown' => self::deals($d, $field),
             'category_showcase' => self::categories($d, $field),
@@ -232,7 +234,11 @@ final class Sections
         if ($limit < 4 || $limit > 24) {
             throw new AppearanceRuleViolation('Show between 4 and 24 products.', "{$field}.limit");
         }
-        $out = ['source' => $source, 'limit' => $limit, 'category_id' => null, 'product_ids' => [], 'view_all_link' => Fields::url($d['view_all_link'] ?? null, "{$field}.view_all_link")];
+        $out = [
+            'source' => $source, 'limit' => $limit, 'category_id' => null, 'product_ids' => [],
+            'view_all_link' => Fields::url($d['view_all_link'] ?? null, "{$field}.view_all_link"),
+            'banner' => self::sideBanner((array) ($d['banner'] ?? []), "{$field}.banner"),
+        ];
         if ($source === 'category') {
             $id = (int) ($d['category_id'] ?? 0);
             if (! Category::query()->whereKey($id)->exists()) {
@@ -247,6 +253,58 @@ final class Sections
                 throw new AppearanceRuleViolation('Some chosen products no longer exist.', "{$field}.product_ids");
             }
             $out['product_ids'] = $ids;
+        }
+
+        return $out;
+    }
+
+    public const BANNER_TONES = ['dark' => 'Dark (white text)', 'light' => 'Light (dark text)', 'primary' => 'Theme colour (white text)'];
+
+    /**
+     * Optional promo banner beside a product section. Null when it has neither
+     * an image nor a heading (the section then shows products only).
+     *
+     * @param  array<string, mixed>  $b
+     * @return array<string, mixed>|null
+     */
+    private static function sideBanner(array $b, string $field): ?array
+    {
+        $out = [
+            'image_media_id' => Fields::image($b['image_media_id'] ?? null, "{$field}.image_media_id"),
+            'eyebrow' => Fields::text($b['eyebrow'] ?? null, 40, "{$field}.eyebrow"),
+            'heading' => Fields::text($b['heading'] ?? null, 60, "{$field}.heading"),
+            'text' => Fields::text($b['text'] ?? null, 120, "{$field}.text"),
+            'cta_label' => Fields::text($b['cta_label'] ?? null, 30, "{$field}.cta_label"),
+            'link' => Fields::url($b['link'] ?? null, "{$field}.link"),
+            'tone' => Fields::oneOf($b['tone'] ?? null, self::BANNER_TONES, "{$field}.tone", 'dark'),
+        ];
+        if ($out['image_media_id'] === null && $out['heading'] === null) {
+            return null;
+        }
+        if ($out['cta_label'] !== null && $out['link'] === null) {
+            throw new AppearanceRuleViolation('Add a link for the button.', "{$field}.link");
+        }
+
+        return $out;
+    }
+
+    /**
+     * @param  array<string, mixed>  $d
+     * @return array<string, mixed>
+     */
+    private static function promoStrip(array $d, string $field): array
+    {
+        $out = [
+            'highlight' => Fields::text($d['highlight'] ?? null, 12, "{$field}.highlight"),
+            'highlight_note' => Fields::text($d['highlight_note'] ?? null, 12, "{$field}.highlight_note"),
+            'heading' => Fields::text($d['heading'] ?? null, 60, "{$field}.heading", true),
+            'text' => Fields::text($d['text'] ?? null, 140, "{$field}.text"),
+            'cta_label' => Fields::text($d['cta_label'] ?? null, 30, "{$field}.cta_label"),
+            'link' => Fields::url($d['link'] ?? null, "{$field}.link"),
+            'image_media_id' => Fields::image($d['image_media_id'] ?? null, "{$field}.image_media_id"),
+        ];
+        if ($out['cta_label'] !== null && $out['link'] === null) {
+            throw new AppearanceRuleViolation('Add a link for the button.', "{$field}.link");
         }
 
         return $out;

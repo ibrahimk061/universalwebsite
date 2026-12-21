@@ -6,7 +6,7 @@
     "industries": ["electronics", "computers", "phones", "appliances"],
     "header_styles": ["classic", "centered-logo", "inline"],
     "menu_styles": ["mega", "dropdown", "drawer"],
-    "product_card_styles": ["compact", "soft"],
+    "product_card_styles": ["compact",  "soft",  "centered"],
     "footer_styles": ["columns", "minimal"],
     "fonts": ["Inter", "Noto Sans Bengali"],
     "default_design": {
