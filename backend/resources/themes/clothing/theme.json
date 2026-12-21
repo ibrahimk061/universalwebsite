@@ -11,7 +11,8 @@
     ],
     "header_styles": [
         "centered-logo",
-        "classic"
+        "classic",
+        "inline"
     ],
     "menu_styles": [
         "mega",

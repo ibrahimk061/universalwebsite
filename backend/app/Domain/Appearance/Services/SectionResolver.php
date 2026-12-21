@@ -100,6 +100,12 @@ final class SectionResolver
                 ];
             case 'dual_promo':
                 return ['tiles' => $this->tiles($d['tiles'])];
+            case 'offer_banners':
+                // With a heading on the banner, the image is decorative (empty alt) so screen readers don't hear it twice.
+                return ['items' => array_map(fn (array $o) => [
+                    'image' => $this->image($o['image_media_id'], $o['heading'] !== null ? '' : null),
+                    'heading' => $o['heading'], 'text' => $o['text'], 'cta_label' => $o['cta_label'], 'link' => $o['link'],
+                ], $d['items'])];
             case 'product_grid':
                 $products = $this->products($d);
 

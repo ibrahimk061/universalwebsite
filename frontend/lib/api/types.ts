@@ -61,6 +61,8 @@ export type Design = {
   radius: string;
   button_style: string;
   header_style: string;
+  header_color: "light" | "primary" | "dark";
+  header_sticky: boolean;
   menu_style: string;
   footer_style: string;
   product_card_style: string;
@@ -83,6 +85,8 @@ export type Appearance = {
 };
 
 type SectionBase = { id: string; title: string | null; variant: string; visible_on: "all" | "mobile" | "desktop" };
+export type OfferBanner = { image: Image | null; heading: string | null; text: string | null; cta_label: string | null; link: string };
+
 export type Tile = { image: Image | null; label: string | null; link: string | null };
 
 export type Section = SectionBase &
@@ -94,6 +98,7 @@ export type Section = SectionBase &
       }
     | { type: "image_banner"; image: Image | null; mobile_image: Image | null; link: string | null }
     | { type: "dual_promo"; tiles: Tile[] }
+    | { type: "offer_banners"; items: OfferBanner[] }
     | { type: "marquee"; messages: string[]; link: string | null }
     | { type: "product_grid"; source: string; products: ProductCard[]; view_all_link: string | null }
     | { type: "deal_countdown"; products: ProductCard[]; view_all_link: string | null }

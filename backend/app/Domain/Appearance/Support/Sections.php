@@ -24,6 +24,7 @@ final class Sections
         'hero_slider' => ['Hero slider (+ promo tiles)', ['default', 'compact']],
         'image_banner' => ['Image banner', ['full', 'contained']],
         'dual_promo' => ['Two promo banners', ['default']],
+        'offer_banners' => ['Offer banners (2 to 4, several layouts)', ['row', 'feature', 'wide-narrow']],
         'marquee' => ['Scrolling text', ['default']],
         'product_grid' => ['Products (featured, new, category, sale, hand-picked)', ['grid', 'carousel']],
         'deal_countdown' => ['Deal countdown (sales with an end date)', ['grid', 'carousel']],
@@ -101,6 +102,7 @@ final class Sections
                 'link' => Fields::url($d['link'] ?? null, "{$field}.link"),
             ],
             'dual_promo' => ['tiles' => self::tiles((array) ($d['tiles'] ?? []), 2, 2, "{$field}.tiles")],
+            'offer_banners' => self::offers($d, (string) Fields::oneOf($d['variant'] ?? null, self::TYPES['offer_banners'][1], "{$field}.variant", 'row'), $field),
             'marquee' => self::marquee($d, $field),
             'product_grid' => self::productGrid($d, $field),
             'deal_countdown' => self::deals($d, $field),
@@ -140,6 +142,42 @@ final class Sections
         }
 
         return ['slides' => $out, 'tiles' => self::tiles((array) ($d['tiles'] ?? []), 0, 2, "{$field}.tiles")];
+    }
+
+    /** Banners each layout needs: [min, max]. */
+    public const OFFER_LAYOUTS = ['row' => [2, 4], 'feature' => [3, 3], 'wide-narrow' => [2, 2]];
+
+    /**
+     * Offer banners: an image with optional heading, short text and button,
+     * laid out by the chosen style (equal row, one large + two stacked, or wide + narrow).
+     *
+     * @param  array<string, mixed>  $d
+     * @return array<string, mixed>
+     */
+    private static function offers(array $d, string $variant, string $field): array
+    {
+        $items = array_values((array) ($d['items'] ?? []));
+        [$min, $max] = self::OFFER_LAYOUTS[$variant];
+        if (count($items) < $min || count($items) > $max) {
+            throw new AppearanceRuleViolation(
+                $min === $max ? "This style needs exactly {$min} banners." : "This style needs {$min} to {$max} banners.",
+                "{$field}.items",
+            );
+        }
+        $out = [];
+        foreach ($items as $i => $item) {
+            $item = (array) $item;
+            $f = "{$field}.items.{$i}";
+            $out[] = [
+                'image_media_id' => Fields::image($item['image_media_id'] ?? null, "{$f}.image_media_id", true),
+                'heading' => Fields::text($item['heading'] ?? null, 60, "{$f}.heading"),
+                'text' => Fields::text($item['text'] ?? null, 120, "{$f}.text"),
+                'cta_label' => Fields::text($item['cta_label'] ?? null, 30, "{$f}.cta_label"),
+                'link' => Fields::url($item['link'] ?? null, "{$f}.link", true),
+            ];
+        }
+
+        return ['items' => $out];
     }
 
     /**

@@ -11,7 +11,18 @@ import { safeHref } from "@/lib/url";
  * "mega" opens a full-width panel with columns; "dropdown" a small list.
  * Opens on hover or with the arrow button; Escape and clicking elsewhere close it.
  */
-export function DesktopNav({ items, style, label }: { items: MenuItem[]; style: "mega" | "dropdown"; label: string }) {
+export function DesktopNav({
+  items,
+  style,
+  label,
+  inline = false,
+}: {
+  items: MenuItem[];
+  style: "mega" | "dropdown";
+  label: string;
+  /** In the logo row: mega panels then span the whole row (positioned from the row, not the nav). */
+  inline?: boolean;
+}) {
   const [open, setOpen] = useState<number | null>(null);
   const navRef = useRef<HTMLElement>(null);
   const baseId = useId();
@@ -36,7 +47,7 @@ export function DesktopNav({ items, style, label }: { items: MenuItem[]; style: 
   }, [open]);
 
   return (
-    <nav ref={navRef} aria-label={label} className="relative hidden md:block">
+    <nav ref={navRef} aria-label={label} className={`${inline ? "" : "relative"} hidden md:block`}>
       <ul className="flex flex-wrap items-center justify-center gap-1">
         {items.map((item, index) => {
           const hasChildren = item.children.length > 0;
@@ -71,8 +82,8 @@ export function DesktopNav({ items, style, label }: { items: MenuItem[]; style: 
                   hidden={!isOpen}
                   className={
                     style === "mega"
-                      ? "absolute inset-x-0 top-full z-40 rounded-b-crd border border-line bg-surface p-6 shadow-lg"
-                      : "absolute left-0 top-full z-40 min-w-56 rounded-crd border border-line bg-surface p-3 shadow-lg"
+                      ? "hdr-reset absolute inset-x-0 top-full z-40 rounded-b-crd border border-line bg-surface p-6 shadow-lg"
+                      : "hdr-reset absolute left-0 top-full z-40 min-w-56 rounded-crd border border-line bg-surface p-3 shadow-lg"
                   }
                 >
                   {style === "mega" ? <MegaPanel item={item} /> : <DropdownList items={item.children} />}

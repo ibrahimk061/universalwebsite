@@ -61,7 +61,7 @@ class AppearanceServiceTest extends TestCase
     {
         // Variants the shared storefront components implement.
         $supported = [
-            'header_styles' => ['classic', 'centered-logo'],
+            'header_styles' => ['classic', 'centered-logo', 'inline'],
             'menu_styles' => ['dropdown', 'mega', 'drawer'],
             'product_card_styles' => ['soft', 'compact'],
             'footer_styles' => ['columns', 'minimal'],
@@ -154,7 +154,8 @@ class AppearanceServiceTest extends TestCase
 
         $expired = $this->service->previewToken($editor, time() - AppearanceService::PREVIEW_TTL_SECONDS - 10);
         $this->assertFalse($this->service->verifyPreviewToken($expired));
-        $this->assertFalse($this->service->verifyPreviewToken(substr($token, 0, -1).'0'));
+        // Change the last character (to something it is not already) to tamper with the signature.
+        $this->assertFalse($this->service->verifyPreviewToken(substr($token, 0, -1).(str_ends_with($token, '0') ? '1' : '0')));
     }
 
     public function test_publish_asks_the_storefront_to_revalidate_with_the_secret(): void
@@ -196,6 +197,7 @@ class AppearanceServiceTest extends TestCase
             ['colors' => ['primary' => 'red']],
             ['fonts' => ['heading' => 'Comic Sans']],
             ['header_style' => 'not-in-theme'],
+            ['header_color' => 'neon'],
             ['logo_media_id' => 999],
         ] as $bad) {
             try {
@@ -205,6 +207,30 @@ class AppearanceServiceTest extends TestCase
             }
         }
         $this->assertFalse($this->service->hasUnpublishedChanges());
+    }
+
+    public function test_header_layout_colour_and_sticky_reach_the_storefront(): void
+    {
+        $owner = $this->staff(StaffRole::Owner);
+        // Older published documents have no header colour/sticky keys: they read as light, not sticky.
+        $this->getJson('/api/v1/appearance')->assertOk()
+            ->assertJsonPath('data.design.header_color', 'light')
+            ->assertJsonPath('data.design.header_sticky', false);
+
+        $this->service->saveDesign(array_replace($this->designInput(), [
+            'header_style' => 'inline', 'header_color' => 'dark', 'header_sticky' => true,
+        ]), $owner);
+        $this->service->publish($owner);
+
+        $this->getJson('/api/v1/appearance')->assertOk()
+            ->assertJsonPath('data.design.header_style', 'inline')
+            ->assertJsonPath('data.design.header_color', 'dark')
+            ->assertJsonPath('data.design.header_sticky', true);
+
+        // Applying a theme preset resets colours and layout but keeps the sticky choice.
+        $this->service->activateTheme('electronics', true, $owner);
+        $this->assertTrue($this->service->draftData()['design']['header_sticky']);
+        $this->assertSame('light', $this->service->draftData()['design']['header_color']);
     }
 
     public function test_custom_css_is_owner_only_and_validated(): void

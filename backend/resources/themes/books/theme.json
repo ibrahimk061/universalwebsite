@@ -10,7 +10,8 @@
     ],
     "header_styles": [
         "classic",
-        "centered-logo"
+        "centered-logo",
+        "inline"
     ],
     "menu_styles": [
         "dropdown",

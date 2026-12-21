@@ -10,6 +10,7 @@ use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Forms\Components\ColorPicker;
 use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Actions;
 use Filament\Schemas\Components\EmbeddedSchema;
@@ -75,6 +76,8 @@ class DesignPage extends AppearancePage
             ])->columns(2),
             Section::make('Layout styles')->description('Styles offered by the active theme.')->schema([
                 Select::make('header_style')->label('Header')->options($registry->options($theme, 'header_styles'))->required(),
+                Select::make('header_color')->label('Header colour')->options(AppearanceService::HEADER_COLORS)->default('light')->required(),
+                Toggle::make('header_sticky')->label('Keep the header visible while scrolling (sticky)'),
                 Select::make('menu_style')->label('Main menu')->options($registry->options($theme, 'menu_styles'))->required(),
                 Select::make('product_card_style')->label('Product cards')->options($registry->options($theme, 'product_card_styles'))->required(),
                 Select::make('footer_style')->label('Footer')->options($registry->options($theme, 'footer_styles'))->required(),
