@@ -117,6 +117,10 @@ CHECK(`sale_price` IS NULL OR `sale_price` < `regular_price`).
 
 **bundle_items** — `id`, `bundle_product_id` FK CASCADE, `component_variant_id` FK RESTRICT, `quantity` 1–99, `sort_order`; a bundle cannot contain itself or another bundle. Lists what is inside a gift set (shown on the product page and snapshotted on orders). A bundle's availability is its own manual `stock_status`; it is not computed from components.
 
+### Reviews (built, owner decision 2026-12-21)
+
+**product_reviews** — `id`, `product_id` FK CASCADE, `user_id` FK CASCADE (customer), `order_item_id` FK nullable SET NULL (the delivered order line that verifies the purchase), `rating` TINYINT 1–5, `title` VARCHAR(100) nullable, `body` TEXT (plain text, tags stripped), `status` (`pending`/`approved`/`rejected`), `moderated_by` FK users nullable, `moderated_at`, timestamps. UNIQUE (`user_id`, `product_id`): one review per customer per product. Only a customer whose signed-in order containing the product has status `delivered` may review; every review starts `pending` and is shown only after staff with `reviews.manage` approve it. Staff never edit the text. **products.reviews_count** / **products.rating_avg** (DECIMAL(3,2), null when none) cache approved reviews and are recomputed on every moderation. Moderation is logged (`reviews`).
+
 ### Stock status
 
 No inventory tables. `product_variants.stock_status` is the only stock data. Changes are

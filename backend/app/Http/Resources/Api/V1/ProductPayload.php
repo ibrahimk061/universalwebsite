@@ -92,4 +92,16 @@ final class ProductPayload
             ? StockStatus::InStock->value
             : StockStatus::OutOfStock->value;
     }
+
+    /**
+     * Approved-review summary, or null when there are none (never a made-up rating).
+     *
+     * @return array{average: float, count: int}|null
+     */
+    public static function rating(Product $p): ?array
+    {
+        return $p->reviews_count > 0 && $p->rating_avg !== null
+            ? ['average' => round((float) $p->rating_avg, 1), 'count' => $p->reviews_count]
+            : null;
+    }
 }

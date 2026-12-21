@@ -92,8 +92,8 @@ class ProductDetailResource extends JsonResource
                     ->map(fn (Faq $f) => ['question' => $f->question, 'answer_html' => RichText::clean($f->answer_html) ?? ''])
                     ->values()->all(),
             ],
-            // Only genuine reviews will ever fill this (Phase 2). Never fabricated.
-            'rating' => null,
+            // Approved reviews from verified buyers only; null when there are none. Never fabricated.
+            'rating' => ProductPayload::rating($p),
         ];
     }
 

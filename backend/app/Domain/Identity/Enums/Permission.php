@@ -20,6 +20,7 @@ enum Permission: string
     case CustomersView = 'customers.view';
     case CustomersManage = 'customers.manage';
     case ContentManage = 'content.manage';
+    case ReviewsManage = 'reviews.manage';
     case AppearanceManage = 'appearance.manage';
     case AppearancePublish = 'appearance.publish';
     case AppearanceCode = 'appearance.code';
