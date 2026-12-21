@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useId, useState } from "react";
 import { FormField, inputClass, secondaryButton } from "@/components/account/FormField";
 import { STATUS } from "@/components/order/OrderStatus";
-import type { ApiErrorEnvelope, Customer, MyOrder, PageMeta } from "@/lib/api/types";
+import type { ApiErrorEnvelope, Customer, MyOrder, PageMeta, ReviewableProduct } from "@/lib/api/types";
 import { announceCart, call, fieldError } from "@/lib/cart-client";
 
 const dhaka = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone: "Asia/Dhaka" });
@@ -20,6 +20,7 @@ export function AccountView() {
   const [meta, setMeta] = useState<PageMeta | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
+  const [reviewable, setReviewable] = useState<ReviewableProduct[]>([]);
 
   useEffect(() => {
     call<Customer>("/api/me/").then((r) => {
@@ -36,6 +37,9 @@ export function AccountView() {
         }
       })
       .catch(() => undefined);
+    call<ReviewableProduct[]>("/api/me/reviewable/").then((r) => {
+      if (r.ok) setReviewable(r.data);
+    });
   }, [router]);
 
   const more = async () => {
@@ -69,7 +73,7 @@ export function AccountView() {
   return (
     <div className="grid gap-8 lg:grid-cols-3">
       <section aria-labelledby={f("orders-title")} className="space-y-4 lg:col-span-2">
-        <h2 id="orders-title" className="font-display text-2xl font-extrabold">
+        <h2 id={f("orders-title")} className="font-display text-2xl font-extrabold">
           Your orders
         </h2>
         {orders === null ? (
@@ -112,6 +116,24 @@ export function AccountView() {
       </section>
 
       <aside className="space-y-6">
+        {reviewable.length > 0 && (
+          <section aria-labelledby={f("review-title")} className="space-y-3 rounded-crd bg-surface p-5 ring-1 ring-line">
+            <h2 id={f("review-title")} className="font-display text-xl font-extrabold">
+              Review your purchases
+            </h2>
+            <p className="text-sm text-muted">Your orders with these products have arrived. Tell other parents what you think.</p>
+            <ul className="space-y-2">
+              {reviewable.map((p) => (
+                <li key={p.id} className="flex items-center justify-between gap-3">
+                  <span className="font-semibold">{p.name}</span>
+                  <Link href={`${p.url}#write-review`} className="shrink-0 text-sm font-semibold text-primary underline">
+                    Write a review<span className="sr-only"> of {p.name}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
         <Profile me={me} onSaved={setMe} />
         <button type="button" onClick={() => void signOut()} className={`${secondaryButton} w-full`}>
           Sign out

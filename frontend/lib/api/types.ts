@@ -202,6 +202,23 @@ export type ProductDetail = Omit<ProductCard, "image"> & {
   rating: { average: number; count: number } | null;
 };
 
+/** One approved review (GET /products/{slug}/reviews). */
+export type ProductReview = {
+  id: number;
+  author: string;
+  verified_buyer: boolean;
+  rating: number;
+  title: string | null;
+  body: string;
+  created_at: string;
+};
+
+export type ReviewSummary = { average: number | null; count: number; distribution: Record<"1" | "2" | "3" | "4" | "5", number> };
+
+export type ReviewPage = { data: ProductReview[]; summary: ReviewSummary; meta: PageMeta };
+
+export type ReviewableProduct = { id: number; name: string; url: string };
+
 export type Paginated<T> = { data: T[]; meta: PageMeta & Record<string, unknown> };
 
 export type SitemapData = {

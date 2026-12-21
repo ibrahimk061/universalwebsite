@@ -1,14 +1,17 @@
 import { Breadcrumbs } from "@/components/catalog/Breadcrumbs";
 import { ProductPurchase } from "@/components/product/ProductPurchase";
+import { ProductReviews } from "@/components/product/ProductReviews";
+import { RatingLine } from "@/components/product/Stars";
 import { FaqAccordion } from "@/components/ui/FaqAccordion";
-import type { ProductDetail } from "@/lib/api/types";
+import type { ProductDetail, ReviewPage } from "@/lib/api/types";
 import { jsonLd } from "@/lib/json-ld";
+import { ratingSchema } from "@/lib/reviews";
 import { decimalPrice } from "@/lib/seo";
 
 /** Product page body (docs/API_CONTRACT.md GET /products/{slug}). */
-export function ProductView({ product, siteUrl }: { product: ProductDetail; siteUrl: string }) {
+export function ProductView({ product, siteUrl, reviews }: { product: ProductDetail; siteUrl: string; reviews: ReviewPage | null }) {
   const url = `${siteUrl}${product.url}`;
-  // Structured data mirrors what the page shows. No rating: only genuine reviews may fill it (CLAUDE.md §7).
+  // Structured data mirrors what the page shows. Ratings come only from approved reviews (CLAUDE.md §7).
   const schema = {
     "@context": "https://schema.org",
     "@type": "Product",
@@ -34,12 +37,14 @@ export function ProductView({ product, siteUrl }: { product: ProductDetail; site
         valueAddedTaxIncluded: product.vat.included_in_price,
       },
     })),
+    ...ratingSchema(product.rating, reviews?.data ?? []),
   };
 
   const heading = (
     <header className="space-y-2">
       {product.brand && <p className="text-sm font-semibold uppercase tracking-wide text-muted">{product.brand.name}</p>}
       <h1 className="font-display text-3xl font-extrabold leading-tight md:text-4xl">{product.name}</h1>
+      <RatingLine rating={product.rating} />
       {product.short_description && <p className="text-lg text-muted">{product.short_description}</p>}
       {product.key_features.length > 0 && (
         <ul className="list-disc space-y-1 pl-5 pt-2">
@@ -135,6 +140,8 @@ export function ProductView({ product, siteUrl }: { product: ProductDetail; site
           <FaqAccordion items={product.content.faqs.map((f) => ({ question: f.question, answer: f.answer_html }))} />
         </section>
       )}
+
+      <ProductReviews product={{ id: product.id, slug: product.slug, url: product.url, name: product.name }} reviews={reviews} />
 
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(schema) }} />
     </div>
