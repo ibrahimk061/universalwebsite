@@ -1,7 +1,9 @@
 import { ProductCard } from "@/components/product/ProductCard";
+import { ListTracker } from "@/components/tracking/ListTracker";
 import type { ProductCard as Card } from "@/lib/api/types";
 
-export function ProductGrid({ products, cardStyle }: { products: Card[]; cardStyle: string }) {
+/** listName: report the list for analytics (view_item_list / select_item). */
+export function ProductGrid({ products, cardStyle, listName }: { products: Card[]; cardStyle: string; listName?: string }) {
   if (products.length === 0) {
     return (
       <div className="rounded-crd bg-surface p-10 text-center ring-1 ring-line">
@@ -10,7 +12,7 @@ export function ProductGrid({ products, cardStyle }: { products: Card[]; cardSty
       </div>
     );
   }
-  return (
+  const grid = (
     <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:gap-5 xl:grid-cols-4">
       {products.map((p, i) => (
         <li key={p.id}>
@@ -18,5 +20,12 @@ export function ProductGrid({ products, cardStyle }: { products: Card[]; cardSty
         </li>
       ))}
     </ul>
+  );
+  return listName ? (
+    <ListTracker listName={listName} products={products}>
+      {grid}
+    </ListTracker>
+  ) : (
+    grid
   );
 }

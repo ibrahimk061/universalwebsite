@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1\Appearance;
 use App\Domain\Appearance\Services\AppearanceService;
 use App\Domain\Appearance\Services\SectionResolver;
 use App\Domain\Appearance\Support\Menus;
+use App\Domain\Integrations\Services\PublicTracking;
 use App\Domain\Media\Models\Media;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
@@ -60,6 +61,7 @@ class AppearanceController extends Controller
             ],
             'custom_css' => $data['customise']['custom_css'],
             'verification' => (object) $data['customise']['verification'],
+            'tracking' => PublicTracking::config(),
             'menus' => (object) Menus::resolve($data['menus']),
             'widgets' => (object) array_filter($data['widgets'], fn ($widgets) => $widgets !== []),
             'sections' => $data['sections'],

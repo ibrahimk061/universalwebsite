@@ -3,6 +3,8 @@
  * with the backend; fields the storefront does not use are left out.
  */
 
+export type TrackingConfig = { gtm_id: string | null; ga4_id: string | null; pixel_id: string | null };
+
 export type Money = { amount: number; currency: string; formatted: string };
 
 export type Image = { url: string; alt: string; width: number | null; height: number | null };
@@ -90,6 +92,8 @@ export type Appearance = {
   design: Design;
   custom_css: string | null;
   verification: Partial<Record<string, string>>;
+  /** Public IDs of active tracking tools; with GTM on, GA4/Pixel run inside GTM and come back null. */
+  tracking?: TrackingConfig;
   menus: Partial<Record<MenuLocation, Menu>>;
   widgets: Partial<Record<WidgetArea, Widget[]>>;
   banners: Banner[];
@@ -320,6 +324,7 @@ export type OrderView = {
   payment_method: string;
   placed_at: string;
   can_cancel: boolean;
+  tracking?: { purchase_sent: boolean; event_id: string };
   customer: { name: string; phone: string };
   address: { district: string; police_station: string; address_line: string | null; landmark: string | null } | null;
   shipping: { title: string | null; cost: Money };

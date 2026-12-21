@@ -6,6 +6,8 @@ import { useEffect, useRef, useState } from "react";
 import { Summary } from "@/components/cart/Summary";
 import type { ApiErrorEnvelope, Cart, Customer, OrderView, ShippingArea, Totals } from "@/lib/api/types";
 import { announceCart, call, fieldError, isBdMobile } from "@/lib/cart-client";
+import { track } from "@/lib/tracking/client";
+import { cartParams } from "@/lib/tracking/events";
 
 type Form = {
   name: string;
@@ -40,7 +42,11 @@ export function CheckoutForm({ areas }: { areas: ShippingArea[] }) {
   const [signedInAs, setSignedInAs] = useState<string | null>(null);
 
   useEffect(() => {
-    call<Cart>("/api/cart/").then((r) => (r.ok ? setCart(r.data) : setLoadError(r.error.message)));
+    call<Cart>("/api/cart/").then((r) => {
+      if (!r.ok) return setLoadError(r.error.message);
+      setCart(r.data);
+      if (r.data.items.length > 0) track("begin_checkout", cartParams(r.data.totals.total.currency, r.data.items, r.data.totals.total));
+    });
     // Signed-in customers: fill empty fields from the account (they can still change them for this order).
     call<Customer>("/api/me/").then((r) => {
       if (!r.ok) return;
@@ -128,6 +134,11 @@ export function CheckoutForm({ areas }: { areas: ShippingArea[] }) {
 
     setPlacing(true);
     setError(null);
+    // COD is the only method for now; shipping tier = the chosen delivery option.
+    const tier = cart.shipping_options?.find((o) => o.id === methodId)?.title;
+    const params = cartParams(cart.totals.total.currency, cart.items, cart.totals.total);
+    track("add_shipping_info", { ...params, ...(tier ? { shipping_tier: tier } : {}) });
+    track("add_payment_info", { ...params, payment_type: "cod" });
     const r = await call<OrderView>("/api/orders/", { method: "POST", body: payload, headers: { "Idempotency-Key": attempt.current.key } });
     if (r.ok) {
       announceCart(0);

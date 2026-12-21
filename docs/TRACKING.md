@@ -1,7 +1,9 @@
 # Analytics and Marketing Tracking
 
-**Status:** Proposed (owner requirement 2026-12-13: "must maintain data layer, Google
-Analytics, Pixel and all"). Applies to every store and every theme. Tracking code lives
+**Status:** Browser side built (P1-11a, 2026-12-21): consent banner, GTM/GA4/Pixel loader,
+e-commerce events, purchase once. Server side (Meta Conversions API, refund on cancel) is the
+next step (P1-11b). Owner requirement 2026-12-13: "must maintain data layer, Google
+Analytics, Pixel and all". Applies to every store and every theme. Tracking code lives
 in the shared storefront, never inside a theme.
 
 ---
@@ -94,15 +96,25 @@ Every e-commerce push first clears the previous object: `dataLayer.push({ ecomme
   **Meta Conversions API** event, so Meta de-duplicates them.
 - The Conversions API job sends hashed (SHA-256, normalised) phone/email only, plus IP and
   user agent from the order, from a queue with retries. It never blocks order placement.
-- **When a COD order counts as a purchase is PENDING DECISION (D-17).**
+- **D-17 (owner, 2026-12-21):** a COD order counts as a purchase when it is placed. If it is
+  later cancelled, the server sends a `refund` event (P1-11b, not built yet).
+- Built: `GET /appearance` → `tracking: {gtm_id, ga4_id, pixel_id}` (active integrations,
+  public IDs only; GA4/Pixel are null while GTM is on). The order page fires `purchase`
+  only when `tracking.purchase_sent` is false and the shopper accepted cookies, then calls
+  `POST /api/orders/{ref}/purchase-sent/`. Code: `frontend/lib/tracking/`,
+  `frontend/components/tracking/`.
 
 ---
 
 ## 4. Consent and privacy
 
 - Google Consent Mode v2 is supported: tags start in the state set by the store setting.
-- A cookie consent banner can be switched on per store. **Whether BUBELLE shows one is
-  PENDING DECISION (D-18)**; confirm legal requirements for the target market.
+- **D-18 (owner, 2026-12-21):** a cookie banner is shown whenever a tracking tool is on.
+  Nothing (GTM, gtag.js, fbevents.js) loads until the shopper presses Accept; the choice is
+  kept in `localStorage` (`tracking-consent`) and can be changed from "Cookie settings" in
+  the footer. Declining after accepting reloads the page so the scripts are gone. Events are
+  still written to the in-page `dataLayer` array (nothing leaves the browser); after Accept,
+  GTM reads them and direct GA4/Pixel get the queued ones.
 - The privacy policy must name the tools used (owner supplies the text).
 
 ---

@@ -82,6 +82,7 @@ export function CategoryView({
             initialProducts={category.products}
             initialMeta={category.products_meta}
             cardStyle={cardStyle}
+            listName={`Category: ${category.name}`}
           />
         </Suspense>
       </section>

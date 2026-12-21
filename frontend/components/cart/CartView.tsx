@@ -6,6 +6,8 @@ import { Summary } from "@/components/cart/Summary";
 import { StoreImage } from "@/components/ui/StoreImage";
 import type { Cart, CartItem } from "@/lib/api/types";
 import { announceCart, call, itemCount } from "@/lib/cart-client";
+import { track } from "@/lib/tracking/client";
+import { cartItem, cartParams, decimal } from "@/lib/tracking/events";
 import { safeHref } from "@/lib/url";
 
 const NOTICE_TEXT: Record<string, string> = {
@@ -14,6 +16,15 @@ const NOTICE_TEXT: Record<string, string> = {
   quantity_over_limit: "This quantity is over the limit. Lower it to continue.",
 };
 
+/** add_to_cart / remove_from_cart for the quantity difference the server accepted. */
+function trackChange(before: CartItem, after: Cart): void {
+  const now = after.items.find((i) => i.id === before.id)?.quantity ?? 0;
+  const diff = now - before.quantity;
+  if (diff === 0) return;
+  const item = cartItem(before, Math.abs(diff));
+  track(diff > 0 ? "add_to_cart" : "remove_from_cart", { currency: before.unit_price.currency, value: decimal(before.unit_price.amount * item.quantity), items: [item] });
+}
+
 /** Cart page: lines, quantity changes and server totals. */
 export function CartView() {
   const [cart, setCart] = useState<Cart | null>(null);
@@ -21,7 +32,11 @@ export function CartView() {
   const [busy, setBusy] = useState<number | null>(null);
 
   useEffect(() => {
-    call<Cart>("/api/cart/").then((r) => (r.ok ? setCart(r.data) : setError(r.error.message)));
+    call<Cart>("/api/cart/").then((r) => {
+      if (!r.ok) return setError(r.error.message);
+      setCart(r.data);
+      if (r.data.items.length > 0) track("view_cart", cartParams(r.data.totals.total.currency, r.data.items, r.data.totals.total));
+    });
   }, []);
 
   const apply = async (item: CartItem, request: Promise<Awaited<ReturnType<typeof call<Cart>>>>) => {
@@ -32,6 +47,7 @@ export function CartView() {
     if (r.ok) {
       setCart(r.data);
       announceCart(itemCount(r.data.items));
+      trackChange(item, r.data);
     } else {
       setError(r.error.fields?.quantity?.[0] ?? r.error.message);
     }

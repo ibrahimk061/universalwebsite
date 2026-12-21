@@ -89,6 +89,33 @@ class IntegrationsTest extends TestCase
         $this->get(IntegrationLogResource::getUrl('index'))->assertOk();
     }
 
+    public function test_tracking_ids_are_checked_and_only_public_ids_reach_the_storefront(): void
+    {
+        $this->assertSame(['gtm_id' => null, 'ga4_id' => null, 'pixel_id' => null], $this->getJson('/api/v1/appearance')->json('data.tracking'));
+
+        foreach ([['google_tag_manager', 'container_id', 'GTM-12<script>'], ['google_analytics', 'measurement_id', 'UA-1234'], ['facebook_pixel', 'pixel_id', 'abc123']] as [$provider, $key, $bad]) {
+            try {
+                $this->service->save($provider, ['is_active' => true, 'values' => [$key => $bad]], $this->owner);
+                $this->fail("Should refuse {$bad}");
+            } catch (IntegrationRuleViolation $e) {
+                $this->assertSame($key, $e->field);
+            }
+        }
+
+        $this->service->save('google_analytics', ['is_active' => true, 'values' => ['measurement_id' => 'G-ABC123XYZ', 'api_secret' => 'top-secret']], $this->owner);
+        $this->service->save('facebook_pixel', ['is_active' => true, 'values' => ['pixel_id' => '123456789012', 'access_token' => 'capi-secret']], $this->owner);
+        $response = $this->getJson('/api/v1/appearance')->assertOk()
+            ->assertJsonPath('data.tracking', ['gtm_id' => null, 'ga4_id' => 'G-ABC123XYZ', 'pixel_id' => '123456789012']);
+        $this->assertStringNotContainsString('secret', $response->getContent() ?: '');
+
+        // With Tag Manager on, GA4 and Pixel run as tags inside GTM, never loaded twice.
+        $this->service->save('google_tag_manager', ['is_active' => true, 'values' => ['container_id' => 'GTM-AB12CD3']], $this->owner);
+        $this->getJson('/api/v1/appearance')->assertJsonPath('data.tracking', ['gtm_id' => 'GTM-AB12CD3', 'ga4_id' => null, 'pixel_id' => null]);
+
+        $this->service->save('google_tag_manager', ['is_active' => false], $this->owner);
+        $this->getJson('/api/v1/appearance')->assertJsonPath('data.tracking.gtm_id', null)->assertJsonPath('data.tracking.ga4_id', 'G-ABC123XYZ');
+    }
+
     public function test_secrets_are_encrypted_kept_when_empty_and_never_logged(): void
     {
         $this->service->save('steadfast', ['is_active' => true, 'values' => ['api_key' => 'KEY-1', 'secret_key' => 'SECRET-1']], $this->owner);

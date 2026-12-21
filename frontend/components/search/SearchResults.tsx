@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ProductGrid } from "@/components/catalog/ProductGrid";
 import type { PageMeta, ProductCard } from "@/lib/api/types";
 import { pageWindow } from "@/lib/listing";
@@ -15,6 +15,7 @@ import {
   type SearchSort,
 } from "@/lib/search";
 import { rememberSearch } from "@/components/search/recent";
+import { track } from "@/lib/tracking/client";
 
 type Result =
   | { key: string; products: ProductCard[]; meta: PageMeta }
@@ -35,6 +36,7 @@ export function SearchResults({
   const query = parseSearch(useSearchParams());
   const searchable = isSearchable(query.q);
   const key = searchQueryString(query);
+  const lastTerm = useRef<string | null>(null);
   const [result, setResult] = useState<Result | null>(null);
 
   useEffect(() => {
@@ -55,6 +57,11 @@ export function SearchResults({
         };
         setResult({ key, products: body.data, meta: body.meta });
         if (body.meta.total > 0) rememberSearch(query.q);
+        // One search event per term, not per sort/filter/page change.
+        if (lastTerm.current !== query.q) {
+          lastTerm.current = query.q;
+          track("search", { search_term: query.q });
+        }
       })
       .catch((error: unknown) => {
         if (!(error instanceof DOMException && error.name === "AbortError"))
@@ -186,7 +193,7 @@ export function SearchResults({
           </div>
         ) : (
           <>
-            <ProductGrid products={products} cardStyle={cardStyle} />
+            <ProductGrid products={products} cardStyle={cardStyle} listName="Search results" />
             {lastPage > 1 && (
               <nav aria-label="Pages" className="mt-8 flex justify-center">
                 <ul className="flex flex-wrap items-center gap-1">

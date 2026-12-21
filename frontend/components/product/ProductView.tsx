@@ -138,6 +138,9 @@ export function ProductView({
           price: product.price,
           vat: product.vat,
           availability: product.availability,
+          id: product.id,
+          brand: product.brand,
+          breadcrumb: product.breadcrumb,
         }}
         heading={heading}
       />
