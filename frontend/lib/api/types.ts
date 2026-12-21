@@ -34,9 +34,16 @@ export type Widget =
       type: "contact";
       data: { title: string | null; phone: string | null; email: string | null; address: string | null; hours: string | null };
     }
-  | { type: "social"; data: { title: string | null } & Partial<Record<SocialNetwork, string | null>> }
-  | { type: "payment_icons"; data: { title: string | null; icons: string[] } };
-export type SocialNetwork = "facebook" | "instagram" | "youtube" | "tiktok" | "linkedin" | "pinterest";
+  | {
+      type: "social";
+      data: { title: string | null; look?: "outline" | "filled" } & Partial<Record<SocialNetwork, string | null>>;
+    }
+  | { type: "payment_icons"; data: { title: string | null; icons: string[] } }
+  | {
+      type: "app_links";
+      data: { title: string | null; text: string | null; google_play: string | null; app_store: string | null };
+    };
+export type SocialNetwork = "facebook" | "instagram" | "youtube" | "tiktok" | "x" | "linkedin" | "pinterest" | "whatsapp";
 export type WidgetArea = "footer_1" | "footer_2" | "footer_3" | "footer_4" | "footer_bottom";
 
 export type Banner = {

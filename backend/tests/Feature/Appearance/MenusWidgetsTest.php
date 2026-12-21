@@ -113,6 +113,8 @@ class MenusWidgetsTest extends TestCase
                 ['type' => 'text', 'data' => ['title' => 'About us', 'html' => '<p>Hello<script>alert(1)</script></p>']],
                 ['type' => 'payment_icons', 'data' => ['icons' => ['cod', 'bkash', 'fake']]],
                 ['type' => 'contact', 'data' => ['phone' => '01712345678', 'email' => 'help@example.com']],
+                ['type' => 'social', 'data' => ['x' => 'https://x.com/shop', 'look' => 'filled']],
+                ['type' => 'app_links', 'data' => ['title' => 'Get the app', 'text' => '<b>Shop</b> faster', 'google_play' => 'https://play.google.com/store/apps/details?id=shop']],
             ],
         ], $this->owner);
         $this->service->publish($this->owner);
@@ -120,6 +122,10 @@ class MenusWidgetsTest extends TestCase
         $response = $this->getJson('/api/v1/appearance')->assertOk()
             ->assertJsonPath('data.widgets.footer_1.0.data.title', 'About us')
             ->assertJsonPath('data.widgets.footer_1.1.data.icons', ['cod', 'bkash'])
+            ->assertJsonPath('data.widgets.footer_1.3.data.x', 'https://x.com/shop')
+            ->assertJsonPath('data.widgets.footer_1.3.data.look', 'filled')
+            ->assertJsonPath('data.widgets.footer_1.4.data.text', 'Shop faster')
+            ->assertJsonPath('data.widgets.footer_1.4.data.app_store', null)
             ->assertJsonMissingPath('data.widgets.footer_2');
         $this->assertStringNotContainsString('script', (string) $response->json('data.widgets.footer_1.0.data.html'));
 
@@ -128,6 +134,8 @@ class MenusWidgetsTest extends TestCase
             ['footer_1' => [['type' => 'social', 'data' => ['facebook' => 'http://facebook.com/x']]]],
             ['footer_1' => [['type' => 'contact', 'data' => ['email' => 'nope']]]],
             ['footer_1' => [['type' => 'html', 'data' => []]]],
+            ['footer_1' => [['type' => 'app_links', 'data' => ['text' => 'No links']]]],
+            ['footer_1' => [['type' => 'app_links', 'data' => ['app_store' => 'http://apps.apple.com/x']]]],
         ] as $bad) {
             try {
                 $this->service->saveWidgets($bad, $this->owner);
