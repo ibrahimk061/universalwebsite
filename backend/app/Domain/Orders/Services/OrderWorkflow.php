@@ -3,6 +3,7 @@
 namespace App\Domain\Orders\Services;
 
 use App\Domain\Identity\Enums\Permission;
+use App\Domain\Integrations\Services\ServerTracking;
 use App\Domain\Orders\Enums\FulfilmentStatus;
 use App\Domain\Orders\Enums\OrderStatus;
 use App\Domain\Orders\Enums\PaymentStatus;
@@ -51,6 +52,8 @@ final class OrderWorkflow
     {
         return array_map(fn (string $s) => OrderStatus::from($s), self::TRANSITIONS[$order->status->value] ?? []);
     }
+
+    public function __construct(private readonly ServerTracking $tracking) {}
 
     public function canCancel(Order $order, User $actor): bool
     {
@@ -213,6 +216,9 @@ final class OrderWorkflow
             ])->save();
         }
         $order->save();
+        if ($to === OrderStatus::Returned) {
+            $this->tracking->orderVoided($order); // refused at the door: GA4 refund (D-17)
+        }
     }
 
     private function applyCancel(Order $order, ?User $actor, string $reason): void
@@ -222,6 +228,7 @@ final class OrderWorkflow
         $order->cancelled_at = now();
         $order->cancel_reason = mb_substr($reason, 0, 255);
         $order->save();
+        $this->tracking->orderVoided($order); // GA4 refund after commit (D-17)
     }
 
     private function history(Order $order, string $field, ?string $from, string $to, ?User $actor, ?string $note): void

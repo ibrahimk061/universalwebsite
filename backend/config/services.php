@@ -35,4 +35,9 @@ return [
         ],
     ],
 
+    // Meta Conversions API (docs/TRACKING.md §3). Pixel ID and token are set in Integrations.
+    'meta' => [
+        'graph_version' => env('META_GRAPH_VERSION', 'v26.0'),
+    ],
+
 ];

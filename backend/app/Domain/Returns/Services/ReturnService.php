@@ -4,6 +4,7 @@ namespace App\Domain\Returns\Services;
 
 use App\Domain\Catalog\Models\Product;
 use App\Domain\Identity\Enums\Permission;
+use App\Domain\Integrations\Services\ServerTracking;
 use App\Domain\Orders\Enums\OrderStatus;
 use App\Domain\Orders\Enums\PaymentStatus;
 use App\Domain\Orders\Models\Order;
@@ -35,6 +36,8 @@ use Illuminate\Support\Str;
  */
 final class ReturnService
 {
+    public function __construct(private readonly ServerTracking $tracking) {}
+
     public const WINDOW_DAYS = 7;
 
     public const MAX_PHOTOS = 3;
@@ -257,6 +260,7 @@ final class ReturnService
                 $order->payment_status = $to;
                 $order->save();
             }
+            $this->tracking->refundRecorded($order, $paisa); // GA4 partial refund after commit
         }, 'refunded');
     }
 

@@ -139,6 +139,7 @@ Delivered in parts: **P1-3a** slugs, redirects, categories (admin + public API),
 - **Do:** everything in `docs/TRACKING.md`: tracking settings (GTM, GA4, Meta Pixel, Conversions API token, verification codes), GTM and direct modes, shared event builder, the full GA4 e-commerce dataLayer + matching Meta Pixel events, purchase-once guard, server-side Meta Conversions API with de-duplication, Consent Mode support.
 - **Acceptance:** every event in TRACKING.md §2 fires with server-sourced values; no personal data in the dataLayer; purchase fires once per order (reload test); browser and server Purchase share `event_id`; tracking scripts never block LCP or break the cart when blocked; token encrypted and never logged.
 - **Depends on:** P1-6 (orders), P1-9 (storefront), **D-17, D-18**.
+- **Built:** P1-11a browser tracking; P1-11b Meta Conversions API Purchase (de-duplicated, consented orders only) and GA4 refund on cancel/refusal/return refund (TRACKING §3.1).
 
 ### 4.1 Phase 2A — one item per theme
 
