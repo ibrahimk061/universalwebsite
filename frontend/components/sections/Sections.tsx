@@ -6,7 +6,7 @@ import { FaqAccordion } from "@/components/ui/FaqAccordion";
 import { Icon } from "@/components/ui/Icon";
 import { SmartLink } from "@/components/ui/SmartLink";
 import { ArtDirectedImage, StoreImage } from "@/components/ui/StoreImage";
-import type { ProductCard as Card, Section, Tile } from "@/lib/api/types";
+import type { OfferBanner, ProductCard as Card, Section, Tile } from "@/lib/api/types";
 import { videoEmbedUrl } from "@/lib/url";
 
 type Of<T extends Section["type"]> = Extract<Section, { type: T }>;
@@ -18,7 +18,7 @@ export function Sections({ sections, cardStyle }: { sections: Section[]; cardSty
   let firstImage = true;
   return sections.map((section) => {
     // Only the first image-led section above the fold gets a high-priority image (LCP).
-    const priority = firstImage && ["hero_slider", "image_banner", "dual_promo"].includes(section.type);
+    const priority = firstImage && ["hero_slider", "image_banner", "dual_promo", "offer_banners"].includes(section.type);
     if (priority) firstImage = false;
     const content = renderSection(section, { priority, cardStyle });
     if (content === null) return null;
@@ -53,6 +53,7 @@ function sectionLabel(type: Section["type"]): string {
       hero_slider: "Featured",
       image_banner: "Promotion",
       dual_promo: "Promotions",
+      offer_banners: "Offers",
       marquee: "Announcements",
       product_grid: "Products",
       category_showcase: "Shop by category",
@@ -85,6 +86,8 @@ function renderSection(section: Section, opts: { priority: boolean; cardStyle: s
           ))}
         </div>
       );
+    case "offer_banners":
+      return <Offers section={section} priority={opts.priority} />;
     case "marquee":
       return <Marquee section={section} />;
     case "product_grid":
@@ -219,6 +222,72 @@ function PromoTile({ tile, sizes, priority = false, fill = false }: { tile: Tile
       {tile.label && (
         <span className="absolute bottom-3 left-3 rounded-full bg-surface/95 px-4 py-1.5 font-bold shadow-sm group-hover:text-primary">
           {tile.label}
+        </span>
+      )}
+    </SmartLink>
+  );
+}
+
+const OFFER_ROW_COLS: Record<number, string> = { 2: "md:grid-cols-2", 3: "md:grid-cols-3", 4: "sm:grid-cols-2 lg:grid-cols-4" };
+
+function Offers({ section, priority }: { section: Of<"offer_banners">; priority: boolean }) {
+  const items = section.items;
+  if (section.variant === "feature") {
+    // One large banner on the left, two stacked on the right.
+    return (
+      <ul className="grid gap-4 md:h-[30rem] md:grid-cols-2 md:grid-rows-2">
+        {items.map((item, i) => (
+          <li key={i} className={i === 0 ? "aspect-[4/3] md:row-span-2 md:aspect-auto" : "aspect-[2/1] md:aspect-auto"}>
+            <OfferCard item={item} large={i === 0} priority={priority && i === 0} sizes="(min-width: 768px) 50vw, 100vw" />
+          </li>
+        ))}
+      </ul>
+    );
+  }
+  if (section.variant === "wide-narrow") {
+    return (
+      <ul className="grid gap-4 md:h-72 md:grid-cols-3">
+        {items.map((item, i) => (
+          <li key={i} className={i === 0 ? "aspect-[2/1] md:col-span-2 md:aspect-auto" : "aspect-[2/1] md:aspect-auto"}>
+            <OfferCard item={item} large={i === 0} priority={priority && i === 0} sizes={i === 0 ? "(min-width: 768px) 66vw, 100vw" : "(min-width: 768px) 33vw, 100vw"} />
+          </li>
+        ))}
+      </ul>
+    );
+  }
+  return (
+    <ul className={`grid gap-4 ${OFFER_ROW_COLS[items.length] ?? "md:grid-cols-2"}`}>
+      {items.map((item, i) => (
+        <li key={i} className={items.length === 2 ? "aspect-[2/1]" : "aspect-[4/3]"}>
+          <OfferCard item={item} large={items.length === 2} priority={priority && i === 0} sizes={`(min-width: 768px) ${Math.round(100 / items.length)}vw, 100vw`} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function OfferCard({ item, large, priority, sizes }: { item: OfferBanner; large: boolean; priority: boolean; sizes: string }) {
+  const hasText = Boolean(item.heading || item.text || item.cta_label);
+  return (
+    <SmartLink href={item.link} className="group relative block size-full overflow-hidden rounded-crd bg-accent-soft">
+      {item.image && (
+        <StoreImage
+          image={{ ...item.image, width: null, height: null }}
+          sizes={sizes}
+          priority={priority}
+          className="transition-transform duration-300 group-hover:scale-[1.03]"
+        />
+      )}
+      {hasText && (
+        // Dark scrim behind the words keeps white text readable on any photo.
+        <span className="absolute inset-0 flex flex-col justify-end bg-gradient-to-t from-black/80 via-black/40 to-transparent p-5 text-white md:p-6">
+          {item.heading && <span className={`block font-display font-extrabold ${large ? "text-2xl md:text-4xl" : "text-xl md:text-2xl"}`}>{item.heading}</span>}
+          {item.text && <span className="mt-1 block max-w-md text-sm md:text-base">{item.text}</span>}
+          {item.cta_label && (
+            <span className="mt-3 inline-flex w-fit items-center gap-1 rounded-ctl bg-surface px-4 py-2 text-sm font-bold text-foreground group-hover:text-primary">
+              {item.cta_label} <Icon name="chevron-right" className="size-4" />
+            </span>
+          )}
         </span>
       )}
     </SmartLink>

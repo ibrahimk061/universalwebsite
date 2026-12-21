@@ -96,7 +96,7 @@ The store's **published** appearance (`Cache-Control: public, max-age=60`; Next.
     "design": { "colors": { "primary": "#B83E70", "secondary": "…", "accent": "…", "background": "…", "surface": "…",
                             "text": "…", "muted": "…", "success": "…", "warning": "…", "danger": "…" },
                 "fonts": { "heading": "Nunito", "body": "Nunito" }, "radius": "rounded", "button_style": "solid",
-                "header_style": "classic", "menu_style": "mega", "footer_style": "columns", "product_card_style": "soft",
+                "header_style": "classic", "header_color": "light", "header_sticky": false, "menu_style": "mega", "footer_style": "columns", "product_card_style": "soft",
                 "logo": { "url": "…", "alt": "…", "width": 240, "height": 80 }, "mobile_logo": null, "favicon": null },
     "custom_css": null,
     "verification": { "google": "…" },
@@ -125,6 +125,7 @@ Enabled, in-schedule sections of the published version (or the draft with `?prev
 | `dual_promo` | `tiles` (2) |
 | `marquee` | `messages[]`, `link` (respect `prefers-reduced-motion`) |
 | `product_grid` | `source` (`featured|latest|sale|category|manual`), `products[]` (normal card shape; published only; hand-picked order kept), `view_all_link` |
+| `offer_banners` | `items[{image, heading, text, cta_label, link}]`; variants `row` (2-4 equal), `feature` (exactly 3: one large + two stacked), `wide-narrow` (exactly 2); image alt is empty when a heading is shown |
 | `category_showcase` | `categories[{id, name, url, image}]` (visible only); variants `circles`, `tiles`, `cards`, `carousel`, `mosaic` |
 | `category_tabs` | `tabs[{id, name, url, products[ProductCard]}]` in staff order; variants `grid`, `carousel`; hidden or empty categories dropped; section dropped when no tab is left |
 | `brand_showcase` | `brands[{id, name, link, logo{url, alt}}]` in staff order; variants `strip`, `grid`; only active brands with a logo; section dropped when none qualify |

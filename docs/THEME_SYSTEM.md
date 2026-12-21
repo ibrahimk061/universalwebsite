@@ -54,7 +54,7 @@ preview.png           thumbnail for the Themes page
   "name": "Baby & Kids",
   "version": "1.0.0",
   "industries": ["baby", "kids", "mother"],
-  "header_styles": ["classic", "centered-logo", "topbar-mega"],
+  "header_styles": ["classic", "centered-logo", "inline"],
   "menu_styles": ["dropdown", "mega", "drawer"],
   "product_card_styles": ["soft", "compact"],
   "footer_styles": ["columns", "minimal"],
@@ -104,6 +104,13 @@ Navigation group **Appearance**, matching the owner's reference screenshots:
 | **Sections** | Homepage builder: "Add a section" library, layout list with reorder (drag + arrows), enable/disable toggle, edit, duplicate, delete (with confirmation), variant badge (e.g. *compact*), search, "View site", schedule (start/end), device visibility. |
 | **Banners** | Popup and promo banners: image (desktop/mobile), link, schedule, pages to show on, frequency cap (e.g. once per visitor per day), close button. |
 
+### 2.0 Header options (Design page)
+
+- **Header layout** (`header_style`, from the theme's list): `classic` (logo, search, icons; menu row below), `centered-logo` (search, logo, icons; menu row below), `inline` (logo, menu and icons on one row; the search box joins the row from 1280px wide, below it otherwise).
+- **Header colour** (`header_color`): `light`, `primary` or `dark` (secondary colour). Only the logo row is coloured; the storefront swaps the colour tokens inside it (`.hdr-primary`/`.hdr-dark` in `globals.css`) and resets them for the search box, menu panels and the mobile menu (`.hdr-reset`). Both coloured options rely on the white-text contrast that Design already checks.
+- **Sticky header** (`header_sticky`): the header stays at the top while scrolling; the top bar scrolls away. A theme preset keeps this choice.
+- The **top bar** comes from the Top bar menu plus "Top promo bar" banners (Appearance → Menus / Banners).
+
 ### 2.1 Section library (initial; built in P1-8c, see API_CONTRACT §2 `GET /sections` for what shipped)
 
 From the reference screenshot plus the blueprint §5.1:
@@ -119,6 +126,7 @@ From the reference screenshot plus the blueprint §5.1:
 | Featured products | manual / category / featured / latest / best-selling, limit |
 | New arrival | latest products, limit |
 | Today's best deal | selected sale products; countdown only if a real sale end time exists |
+| Offer banners (built) | 2 to 4 image banners with optional heading, text and button; layouts: equal row, feature (one large + two stacked), wide + narrow |
 | Category showcase (built) | selected categories with images; styles `circles`, `tiles`, `cards`, `carousel`, `mosaic` (first category large, names on a dark gradient) |
 | Brand logos (built) | selected brands' logos as a strip or grid, optional link each; inactive or logo-less brands hidden |
 | Products by category, tabs (built) | 2 to 6 categories, one tab each with its newest products (4 to 12), grid or slider; all panels server-rendered; empty or hidden categories dropped |

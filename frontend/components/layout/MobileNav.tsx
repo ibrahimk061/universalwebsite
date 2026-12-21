@@ -27,7 +27,7 @@ export function MobileNav({ items, storeName, alwaysVisible }: { items: MenuItem
       <dialog
         ref={dialogRef}
         aria-label={`${storeName} menu`}
-        className="m-0 h-dvh max-h-none w-[min(22rem,88vw)] max-w-none bg-surface p-0 text-foreground backdrop:bg-black/40"
+        className="hdr-reset m-0 h-dvh max-h-none w-[min(22rem,88vw)] max-w-none bg-surface p-0 text-foreground backdrop:bg-black/40"
         onClick={(event) => {
           // Close on a backdrop click or after choosing a link.
           const target = event.target as HTMLElement;
