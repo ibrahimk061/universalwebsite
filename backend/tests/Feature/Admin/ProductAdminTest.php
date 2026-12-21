@@ -13,6 +13,7 @@ use App\Domain\Identity\Enums\StaffRole;
 use App\Domain\Media\Models\Media;
 use App\Filament\Resources\Products\Pages\CreateProduct;
 use App\Filament\Resources\Products\Pages\EditProduct;
+use App\Filament\Resources\Products\Pages\ListProducts;
 use App\Filament\Resources\Products\ProductResource;
 use App\Filament\Resources\Products\RelationManagers\VariantsRelationManager;
 use App\Models\User;
@@ -183,6 +184,28 @@ class ProductAdminTest extends TestCase
             ->assertHasNoFormErrors();
 
         $this->assertSame($media->pluck('id')->all(), $product->images()->orderBy('sort_order')->pluck('media_id')->all());
+    }
+
+    public function test_list_has_status_tabs_and_bulk_publish_skips_products_that_are_not_ready(): void
+    {
+        $owner = $this->signIn(StaffRole::Owner);
+        $ready = app(ProductService::class)->create([
+            'type' => 'simple', 'name' => 'Rattle', 'product_code' => 'RTL', 'category_ids' => [$this->category->id],
+            'variant' => ['regular_price' => 30000],
+        ], $owner);
+        $noCategory = app(ProductService::class)->create([
+            'type' => 'simple', 'name' => 'Bib', 'product_code' => 'BIB', 'variant' => ['regular_price' => 10000],
+        ], $owner);
+
+        Livewire::test(ListProducts::class)
+            ->assertCanSeeTableRecords([$ready, $noCategory])
+            ->assertTableBulkActionVisible('bulk_publish')
+            ->callTableBulkAction('bulk_publish', [$ready, $noCategory])
+            ->assertNotified('1 product published')
+            ->set('activeTab', 'active')
+            ->assertCanSeeTableRecords([$ready])->assertCanNotSeeTableRecords([$noCategory]);
+
+        $this->assertSame(ProductStatus::Draft, $noCategory->fresh()->status);
     }
 
     public function test_roles_without_catalog_manage_can_only_view(): void
