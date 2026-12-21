@@ -10,6 +10,7 @@ use App\Domain\Catalog\Models\Product;
 use App\Domain\Catalog\Services\CategoryService;
 use App\Domain\Catalog\Services\ProductService;
 use App\Domain\Identity\Enums\StaffRole;
+use App\Domain\Media\Models\Media;
 use App\Filament\Resources\Products\Pages\CreateProduct;
 use App\Filament\Resources\Products\Pages\EditProduct;
 use App\Filament\Resources\Products\ProductResource;
@@ -170,7 +171,7 @@ class ProductAdminTest extends TestCase
             'type' => 'simple', 'name' => 'Rattle', 'product_code' => 'RTL', 'category_ids' => [$this->category->id],
             'variant' => ['regular_price' => 30000],
         ], $owner);
-        $media = collect(['a.jpg', 'b.jpg'])->map(fn ($name) => \App\Domain\Media\Models\Media::query()->forceCreate([
+        $media = collect(['a.jpg', 'b.jpg'])->map(fn ($name) => Media::query()->forceCreate([
             'disk' => 'public', 'path' => 'media/'.$name, 'original_name' => $name, 'mime_type' => 'image/jpeg',
             'size_bytes' => 1000, 'width' => 800, 'height' => 800,
         ]));
