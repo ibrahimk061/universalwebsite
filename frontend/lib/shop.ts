@@ -57,16 +57,17 @@ export async function shopFetch(
     const ip = clientIp(request);
     if (ip) headers.set("X-Client-IP", ip);
   }
-  if (init.body !== undefined) headers.set("Content-Type", "application/json");
+  const multipart = init.body instanceof FormData;
+  if (init.body !== undefined && !multipart) headers.set("Content-Type", "application/json");
 
   let response: Response;
   try {
     response = await fetch(`${env.apiBaseUrl}${path}`, {
       method: init.method ?? "GET",
       headers,
-      body: init.body === undefined ? undefined : JSON.stringify(init.body),
+      body: init.body === undefined ? undefined : multipart ? (init.body as FormData) : JSON.stringify(init.body),
       cache: "no-store",
-      signal: AbortSignal.timeout(15000),
+      signal: AbortSignal.timeout(multipart ? 60000 : 15000),
     });
   } catch {
     return { status: 503, body: { error: { code: "unavailable", message: "The shop is not reachable right now. Please try again." } } };
@@ -119,6 +120,19 @@ export function sameOriginJson(request: Request): Response | null {
   }
   if (request.method !== "DELETE" && !(request.headers.get("content-type") ?? "").includes("application/json")) {
     return Response.json({ error: { code: "unsupported_media_type", message: "Send JSON." } }, { status: 415 });
+  }
+  return null;
+}
+
+/** Same origin check as sameOriginJson, for photo uploads sent as multipart/form-data. */
+export function sameOriginMultipart(request: Request): Response | null {
+  const { siteUrl } = readServerEnv();
+  const origin = request.headers.get("origin");
+  if (origin === null || !new Set([new URL(siteUrl).origin, new URL(request.url).origin]).has(origin)) {
+    return Response.json({ error: { code: "forbidden", message: "Request refused." } }, { status: 403 });
+  }
+  if (!(request.headers.get("content-type") ?? "").includes("multipart/form-data")) {
+    return Response.json({ error: { code: "unsupported_media_type", message: "Send multipart/form-data." } }, { status: 415 });
   }
   return null;
 }

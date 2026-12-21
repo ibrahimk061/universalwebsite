@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1\Orders;
 
 use App\Domain\Cart\Services\CartService;
+use App\Domain\Orders\Enums\OrderStatus;
 use App\Domain\Orders\Exceptions\OrderRuleViolation;
 use App\Domain\Orders\Models\Order;
 use App\Domain\Orders\Models\OrderItem;
@@ -10,6 +11,10 @@ use App\Domain\Orders\Models\OrderStatusHistory;
 use App\Domain\Orders\Services\IdempotencyGuard;
 use App\Domain\Orders\Services\OrderPlacementService;
 use App\Domain\Orders\Services\OrderWorkflow;
+use App\Domain\Returns\Enums\ReturnReason;
+use App\Domain\Returns\Exceptions\ReturnRuleViolation;
+use App\Domain\Returns\Models\ReturnRequest;
+use App\Domain\Returns\Services\ReturnService;
 use App\Http\Controllers\Api\V1\Cart\CartController;
 use App\Http\Controllers\Concerns\ResolvesOptionalCustomer;
 use App\Http\Controllers\Controller;
@@ -19,6 +24,8 @@ use App\Support\Api\ApiProblem;
 use App\Support\Money\Money;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Checkout and guest order lookup (docs/API_CONTRACT.md §5).
@@ -35,6 +42,7 @@ class OrderController extends Controller
         private readonly OrderPlacementService $placement,
         private readonly IdempotencyGuard $idempotency,
         private readonly OrderWorkflow $workflow,
+        private readonly ReturnService $returns,
     ) {}
 
     public function store(PlaceOrderRequest $request): JsonResponse
@@ -77,6 +85,32 @@ class OrderController extends Controller
         Order::query()->whereKey($order->id)->whereNull('purchase_tracked_at')->update(['purchase_tracked_at' => now()]);
 
         return response()->json(['data' => ['purchase_sent' => true]]);
+    }
+
+    /**
+     * Customer return request (D-9), multipart: items[n][order_item_id], items[n][quantity],
+     * reason, details, photos[] (1–3 JPEG/PNG/WebP up to 5 MB). Throttled: "returns".
+     */
+    public function requestReturn(Request $request, string $reference): JsonResponse
+    {
+        $order = $this->authorisedOrder($request, $reference);
+        $data = $request->validate([
+            'items' => ['required', 'array', 'min:1', 'max:50'],
+            'items.*.order_item_id' => ['required', 'integer'],
+            'items.*.quantity' => ['required', 'integer', 'min:0', 'max:999'],
+            'reason' => ['required', 'string', Rule::in(array_keys(ReturnReason::options()))],
+            'details' => ['nullable', 'string', 'max:1000'],
+            'photos' => ['required', 'array', 'min:1', 'max:'.ReturnService::MAX_PHOTOS],
+            'photos.*' => ['required', 'file', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120', 'dimensions:max_width=8000,max_height=8000'],
+        ], ['photos.required' => 'Add at least one photo of the item.', 'photos.*.max' => 'Each photo can be up to 5 MB.']);
+        $customer = $this->optionalCustomer($request);
+        try {
+            $this->returns->request($order, $customer instanceof User ? $customer : null, $data['items'], $data['reason'], $data['details'] ?? null, $request->file('photos', []));
+        } catch (ReturnRuleViolation $e) {
+            throw ValidationException::withMessages([$e->field => $e->getMessage()]);
+        }
+
+        return response()->json(['data' => $this->payload($order->fresh() ?? $order, full: false)], 201);
     }
 
     /** Customer cancel (D-8): only while the order is pending. */
@@ -126,6 +160,7 @@ class OrderController extends Controller
             'payment_method' => $order->payment_method,
             'placed_at' => $order->placed_at->toIso8601String(),
             'can_cancel' => $order->status->value === 'pending',
+            'returns' => $this->returnsPayload($order),
             'tracking' => ['purchase_sent' => $order->purchase_tracked_at !== null, 'event_id' => $order->reference],
             'customer' => [
                 'name' => $order->customer_name,
@@ -140,6 +175,7 @@ class OrderController extends Controller
             ],
             'shipping' => ['title' => $order->shipping_method_title, 'cost' => Money::toArray($order->shipping_amount)],
             'items' => $order->items->map(fn (OrderItem $item) => [
+                'id' => $item->id,
                 'product_name' => $item->product_name,
                 'variant_label' => $item->variant_label,
                 'sku' => $item->sku,
@@ -162,6 +198,34 @@ class OrderController extends Controller
             'timeline' => $order->statusHistory->where('field', 'status')->map(fn (OrderStatusHistory $h) => [
                 'status' => $h->to, 'at' => $h->created_at?->toIso8601String(),
             ])->values()->all(),
+        ];
+    }
+
+    /**
+     * Return window, what can still be returned, and the order's requests.
+     *
+     * @return array<string, mixed>
+     */
+    private function returnsPayload(Order $order): array
+    {
+        $ends = $this->returns->windowEndsAt($order);
+        $requests = ReturnRequest::query()->where('order_id', $order->id)->with('items.orderItem')->orderBy('id')->get();
+
+        return [
+            'window_ends_at' => $ends?->toIso8601String(),
+            'can_request' => $this->returns->canRequest($order),
+            'returnable' => $order->status === OrderStatus::Delivered ? (object) $this->returns->returnableQuantities($order) : (object) [],
+            'reasons' => collect(ReturnReason::cases())->map(fn (ReturnReason $r) => ['value' => $r->value, 'label' => $r->label()])->all(),
+            'requests' => $requests->map(fn (ReturnRequest $r) => [
+                'reference' => $r->reference,
+                'status' => $r->status->value,
+                'status_label' => $r->status->label(),
+                'reason' => $r->reason->label(),
+                'items' => $r->items->map(fn ($i) => ['product_name' => $i->orderItem->product_name, 'variant_label' => $i->orderItem->variant_label, 'quantity' => $i->quantity])->all(),
+                'rejection_reason' => $r->rejection_reason,
+                'refund' => $r->refund_amount === null ? null : ['amount' => Money::toArray($r->refund_amount), 'method' => ReturnRequest::REFUND_METHODS[$r->refund_method] ?? $r->refund_method, 'at' => $r->refunded_at?->toIso8601String()],
+                'created_at' => $r->created_at->toIso8601String(),
+            ])->all(),
         ];
     }
 

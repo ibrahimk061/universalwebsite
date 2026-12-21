@@ -82,6 +82,8 @@ class ProductForm
                         ->options(fn () => self::categoryOptions())->searchable()
                         ->helperText('Used for the breadcrumb and canonical URL.'),
                     Toggle::make('is_featured')->label('Featured'),
+                    Toggle::make('is_returnable')->label('Returnable')->default(true)
+                        ->helperText('Off = "Not returnable": customers can’t ask to return it.'),
                 ]),
 
                 Tab::make('Price')->columns(2)

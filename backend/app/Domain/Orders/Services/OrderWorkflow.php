@@ -22,7 +22,7 @@ use Illuminate\Support\Facades\DB;
  * while pending or on hold; after confirmation and before shipping only
  * holders of orders.cancel_after_confirm (Manager, Owner).
  *
- * Returns after delivery and refunds wait for the return policy (D-9).
+ * Returns after delivery and refunds: Domain/Returns (D-9).
  */
 final class OrderWorkflow
 {
@@ -190,6 +190,9 @@ final class OrderWorkflow
         $order->status = $to;
         if ($to === OrderStatus::Confirmed && $order->confirmed_at === null) {
             $order->confirmed_at = now();
+        }
+        if ($to === OrderStatus::Delivered) {
+            $order->delivered_at = now(); // starts the return window (D-9)
         }
 
         $fulfilment = match ($to) {
