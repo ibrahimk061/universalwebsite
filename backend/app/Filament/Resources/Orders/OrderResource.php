@@ -2,21 +2,29 @@
 
 namespace App\Filament\Resources\Orders;
 
+use App\Domain\Identity\Enums\Permission;
 use App\Domain\Orders\Enums\FulfilmentStatus;
 use App\Domain\Orders\Enums\OrderStatus;
 use App\Domain\Orders\Enums\PaymentStatus;
+use App\Domain\Orders\Exceptions\OrderRuleViolation;
 use App\Domain\Orders\Models\Order;
 use App\Domain\Orders\Models\OrderItem;
 use App\Domain\Orders\Models\OrderStatusHistory;
+use App\Domain\Orders\Services\OrderWorkflow;
 use App\Filament\Resources\Orders\Pages\ListOrders;
 use App\Filament\Resources\Orders\Pages\ViewOrder;
 use App\Models\User;
 use App\Support\Money\Money;
 use BackedEnum;
+use Filament\Actions\BulkAction;
+use Filament\Actions\BulkActionGroup;
 use Filament\Actions\ViewAction;
+use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\Textarea;
 use Filament\Infolists\Components\RepeatableEntry;
 use Filament\Infolists\Components\RepeatableEntry\TableColumn;
 use Filament\Infolists\Components\TextEntry;
+use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
@@ -26,7 +34,10 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Carbon;
 use UnitEnum;
 
 /**
@@ -168,10 +179,84 @@ class OrderResource extends Resource
             ->filters([
                 SelectFilter::make('status')->options(OrderStatus::options())->multiple(),
                 SelectFilter::make('payment_status')->label('Payment')->options(PaymentStatus::options()),
+                Filter::make('placed')->label('Placed between')
+                    ->schema([
+                        DatePicker::make('from')->label('Placed from'),
+                        DatePicker::make('until')->label('Placed until'),
+                    ])
+                    ->query(function (Builder $query, array $data) {
+                        $tz = (string) config('store.display_timezone');
+                        if (filled($data['from'] ?? null)) {
+                            $query->where('placed_at', '>=', Carbon::parse($data['from'], $tz)->startOfDay()->utc());
+                        }
+                        if (filled($data['until'] ?? null)) {
+                            $query->where('placed_at', '<=', Carbon::parse($data['until'], $tz)->endOfDay()->utc());
+                        }
+                    })
+                    ->indicateUsing(fn (array $data) => array_values(array_filter([
+                        filled($data['from'] ?? null) ? 'From '.$data['from'] : null,
+                        filled($data['until'] ?? null) ? 'Until '.$data['until'] : null,
+                    ]))),
                 Filter::make('open')->label('Open orders only')
                     ->query(fn (Builder $query) => $query->whereIn('status', Order::OPEN_STATUSES)),
             ])
-            ->recordActions([ViewAction::make()]);
+            ->recordActions([ViewAction::make()])
+            ->toolbarActions([
+                BulkActionGroup::make([
+                    self::bulkStatus('bulk_process', OrderStatus::Processing, 'Start processing'),
+                    self::bulkStatus('bulk_pack', OrderStatus::Packed, 'Mark packed'),
+                    self::bulkStatus('bulk_deliver', OrderStatus::Delivered, 'Mark delivered'),
+                    BulkAction::make('bulk_cancel')->label('Cancel selected')->color('danger')->icon(Heroicon::OutlinedXCircle)
+                        ->requiresConfirmation()
+                        ->modalDescription('Each order is checked on its own; orders that cannot be cancelled are skipped and listed.')
+                        ->schema([Textarea::make('reason')->label('Reason')->required()->maxLength(255)])
+                        ->action(fn (Collection $records, array $data) => self::runBulk(
+                            $records, 'cancelled',
+                            fn (OrderWorkflow $w, Order $o) => $w->cancel($o, self::actor(), (string) $data['reason']))),
+                ])->visible(fn () => self::actor()->can(Permission::OrdersManage->value)),
+            ]);
+    }
+
+    private static function bulkStatus(string $name, OrderStatus $to, string $label): BulkAction
+    {
+        return BulkAction::make($name)->label($label)->icon(Heroicon::OutlinedArrowRightCircle)
+            ->requiresConfirmation()
+            ->modalDescription('Orders that cannot move to "'.$to->label().'" from their current status are skipped and listed.')
+            ->action(fn (Collection $records) => self::runBulk(
+                $records, strtolower($to->label()),
+                fn (OrderWorkflow $w, Order $o) => $w->transition($o, $to, self::actor())));
+    }
+
+    /**
+     * Applies one workflow step to every selected order. Each order goes
+     * through OrderWorkflow (state machine + permissions) on its own, so a
+     * bad record never blocks the rest; skipped ones are reported by reference.
+     *
+     * @param  Collection<int, Order>  $records
+     * @param  callable(OrderWorkflow, Order): Order  $step
+     */
+    private static function runBulk(Collection $records, string $done, callable $step): void
+    {
+        $workflow = app(OrderWorkflow::class);
+        $ok = 0;
+        $skipped = [];
+        foreach ($records as $order) {
+            try {
+                $step($workflow, $order);
+                $ok++;
+            } catch (OrderRuleViolation|AuthorizationException $e) {
+                $skipped[] = $order->reference.': '.$e->getMessage();
+            }
+        }
+
+        $note = Notification::make()->title($ok.' '.($ok === 1 ? 'order' : 'orders').' '.$done);
+        if ($skipped === []) {
+            $note->success();
+        } else {
+            $note->warning()->body(count($skipped).' skipped:<br>'.implode('<br>', array_map('e', array_slice($skipped, 0, 10)))
+                .(count($skipped) > 10 ? '<br>…' : ''))->persistent();
+        }
+        $note->send();
     }
 
     public static function canCreate(): bool
