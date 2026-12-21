@@ -199,7 +199,7 @@ export type ProductDetail = Omit<ProductCard, "image"> & {
   bundle_items: { product_name: string; variant_label: string | null; quantity: number }[] | null;
   seo: Seo;
   content: { intro_html: string | null; bottom_html: string | null; faqs: Faq[] };
-  rating: null;
+  rating: { average: number; count: number } | null;
 };
 
 export type Paginated<T> = { data: T[]; meta: PageMeta & Record<string, unknown> };

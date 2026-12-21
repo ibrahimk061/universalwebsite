@@ -217,7 +217,10 @@ Product card shape:
 }
 ```
 
-`rating` is `null` until genuine reviews exist (Phase 2). As implemented: inactive variants are omitted; each variant also has `label` ("0–3M / Pink"); `max_qty` is the Business settings "max quantity per item" (default 5); `vat` is `{ rate: "15", included_in_price: false }`: prices are VAT-exclusive and VAT is added at checkout (D-12); `specifications` lists descriptive attributes `[{name, value}]`; `seo.description` falls back to `short_description`; `related` is `[]` until related products are built. Draft/archived products → 404. `bundle_items` (bundles only): `[{ product_name, variant_label, quantity }]`, contents for display.
+`rating` is `{average, count}` from approved reviews by verified buyers (average rounded to 1 decimal), or `null` when there are none. As implemented: inactive variants are omitted; each variant also has `label` ("0–3M / Pink"); `max_qty` is the Business settings "max quantity per item" (default 5); `vat` is `{ rate: "15", included_in_price: false }`: prices are VAT-exclusive and VAT is added at checkout (D-12); `specifications` lists descriptive attributes `[{name, value}]`; `seo.description` falls back to `short_description`; `related` is `[]` until related products are built. Draft/archived products → 404. `bundle_items` (bundles only): `[{ product_name, variant_label, quantity }]`, contents for display.
+
+### `GET /products/{slug}/reviews?page=1` (built)
+Approved reviews, newest first, 10 per page: `data[{id, author, verified_buyer: true, rating, title, body, created_at}]` (`author` is first name + last initial, e.g. "Rina K."), `summary{average, count, distribution{"5":n,…,"1":n}}`, `meta` (pagination). 404 for unpublished products. `Cache-Control: public, max-age=60`.
 
 ### `GET /search?q=romper&page=1` (built, P1-9d)
 Same card shape. `q` min 2 chars. Matches name, SKU, brand, category.
@@ -420,6 +423,10 @@ Token response:
 Rules: phones are stored as E.164 (`+8801XXXXXXXXX`); customer passwords need 8+ characters with letters and numbers (breached passwords rejected in production); tokens carry the `customer` ability and expire after `SANCTUM_EXPIRATION` minutes (default 30 days). Staff and deactivated accounts cannot use these endpoints; wrong password, unknown account, staff and inactive accounts all get the same `422` on `login`. The admin session never authenticates API calls. Reset emails link to `STOREFRONT_URL/reset-password?token=…&email=…`.
 
 ---
+
+### Reviews (built, owner decision 2026-12-21)
+- `GET /me/reviewable`: products from the customer's **delivered** orders (placed while signed in) that they have not reviewed: `data[{id, name, url}]`.
+- `POST /me/reviews` `{product_id, rating 1–5, title? ≤100, body 10–2000}` → 201 `{data:{id, status:"pending"}}`. 422 `product_id` when the customer has no delivered order with the product ("You can review products from your delivered orders.") or already reviewed it. Plain text only (tags stripped). Limit `reviews`: 10/min and 30/day per customer. The review is hidden until staff approve it in Admin → Catalog → Reviews.
 
 ## 8. Internal
 

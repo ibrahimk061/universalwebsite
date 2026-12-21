@@ -13,6 +13,7 @@ use App\Http\Controllers\Api\V1\Content\PageController;
 use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\MeController;
 use App\Http\Controllers\Api\V1\Orders\OrderController;
+use App\Http\Controllers\Api\V1\Reviews\ReviewController;
 use App\Http\Controllers\Api\V1\Shipping\ShippingController;
 use App\Http\Middleware\EnsureActiveCustomer;
 use Illuminate\Support\Facades\Route;
@@ -42,6 +43,8 @@ Route::middleware(['auth:sanctum', EnsureActiveCustomer::class, 'throttle:60,1']
         Route::get('/', [MeController::class, 'show'])->name('show');
         Route::patch('/', [MeController::class, 'update'])->name('update');
         Route::get('/orders', [MeController::class, 'orders'])->name('orders');
+        Route::get('/reviewable', [ReviewController::class, 'reviewable'])->name('reviewable');
+        Route::post('/reviews', [ReviewController::class, 'store'])->middleware('throttle:reviews')->name('reviews.store');
     });
 
 // Public catalog (docs/API_CONTRACT.md §2). 120/min per IP.
@@ -54,6 +57,9 @@ Route::middleware('throttle:120,1')->name('api.v1.')->group(function () {
     Route::get('/products/{slug}', [ProductController::class, 'show'])
         ->where('slug', '[a-z0-9\-]+')
         ->name('products.show');
+    Route::get('/products/{slug}/reviews', [ReviewController::class, 'index'])
+        ->where('slug', '[a-z0-9\-]+')
+        ->name('products.reviews');
     Route::get('/pages/{slug}', [PageController::class, 'show'])
         ->where('slug', '[a-z0-9\-]+')
         ->name('pages.show');
