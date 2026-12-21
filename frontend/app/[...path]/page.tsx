@@ -4,7 +4,7 @@ import { CategoryView } from "@/components/catalog/CategoryView";
 import { ContentPageView } from "@/components/content/ContentPageView";
 import { ProductView } from "@/components/product/ProductView";
 import { getAppearance } from "@/lib/appearance";
-import { getCategory, getPage, getProduct, getTopCategoryPaths, resolvePath } from "@/lib/catalog";
+import { getCategory, getPage, getProduct, getReviews, getTopCategoryPaths, resolvePath } from "@/lib/catalog";
 import { readServerEnv } from "@/lib/env";
 import { pageMetadata } from "@/lib/seo";
 import { safeHref } from "@/lib/url";
@@ -81,7 +81,9 @@ export default async function CatalogPage({ params }: PageProps<"/[...path]">) {
   const { siteUrl } = readServerEnv();
 
   if (target.kind === "product") {
-    return <ProductView product={target.data} siteUrl={siteUrl} />;
+    // Reviews are extra: if they fail to load the product page still renders.
+    const reviews = await getReviews(target.data.slug).catch(() => null);
+    return <ProductView product={target.data} siteUrl={siteUrl} reviews={reviews} />;
   }
   if (target.kind === "page") {
     return <ContentPageView page={target.data} siteUrl={siteUrl} />;

@@ -1,7 +1,7 @@
 import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
 import { ApiError, apiFetch } from "@/lib/api/client";
-import type { CategoryDetail, ContentPage, Paginated, ProductCard, ProductDetail, ResolvedPath, ShippingArea, SitemapData } from "@/lib/api/types";
+import type { CategoryDetail, ContentPage, Paginated, ProductCard, ProductDetail, ResolvedPath, ReviewPage, ShippingArea, SitemapData } from "@/lib/api/types";
 
 /**
  * Cached catalogue reads. Prices and stock status change during the day,
@@ -50,6 +50,14 @@ export async function getProduct(slug: string): Promise<ProductDetail | null> {
   cacheLife("minutes");
   const body = await orNull(apiFetch<{ data: ProductDetail }>(`/products/${encodeURIComponent(slug)}`));
   return body?.data ?? null;
+}
+
+/** Approved reviews of a product, newest first, with the star summary. Moderation drops the "products" tag. */
+export async function getReviews(slug: string, page = 1): Promise<ReviewPage | null> {
+  "use cache";
+  cacheTag("products");
+  cacheLife("minutes");
+  return orNull(apiFetch<ReviewPage>(`/products/${encodeURIComponent(slug)}/reviews?page=${page}`));
 }
 
 /** A published content page (delivery, returns, privacy …). Null = not found or draft. */

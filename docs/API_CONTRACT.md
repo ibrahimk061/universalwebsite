@@ -427,6 +427,7 @@ Rules: phones are stored as E.164 (`+8801XXXXXXXXX`); customer passwords need 8+
 ### Reviews (built, owner decision 2026-12-21)
 - `GET /me/reviewable`: products from the customer's **delivered** orders (placed while signed in) that they have not reviewed: `data[{id, name, url}]`.
 - `POST /me/reviews` `{product_id, rating 1–5, title? ≤100, body 10–2000}` → 201 `{data:{id, status:"pending"}}`. 422 `product_id` when the customer has no delivered order with the product ("You can review products from your delivered orders.") or already reviewed it. Plain text only (tags stripped). Limit `reviews`: 10/min and 30/day per customer. The review is hidden until staff approve it in Admin → Catalog → Reviews.
+- Storefront (built): the product page server-renders the star summary, the first 10 approved reviews and Product JSON-LD `aggregateRating`/`review` (only when `rating` is non-null). Browser calls go through the storefront's own routes: `GET /api/reviews/?product=<slug>&page=n` (cached, tag `products`), `GET /api/me/reviewable/`, `POST /api/me/reviews/` (same-origin JSON). The account page lists reviewable products with "Write a review" links to `<product-url>#write-review`.
 
 ## 8. Internal
 
