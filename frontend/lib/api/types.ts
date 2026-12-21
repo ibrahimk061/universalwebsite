@@ -15,9 +15,12 @@ export type ProductCard = {
   type: "simple" | "variable" | "bundle";
   image: (Image & { id?: number; variant_id?: number | null }) | null;
   /** sale_ends_at: soonest real end of a running sale (ISO, UTC), null when none is scheduled. */
-  price: { min: Money; max: Money; regular_min: Money; on_sale: boolean; sale_ends_at: string | null };
+  /** discount_percent: biggest saving among variants on sale, rounded down; null when none. */
+  price: { min: Money; max: Money; regular_min: Money; on_sale: boolean; discount_percent?: number | null; sale_ends_at: string | null };
   availability: "in_stock" | "out_of_stock";
   brand: { name: string; slug: string } | null;
+  /** From approved reviews only; null when there are none. */
+  rating?: { average: number; count: number } | null;
 };
 
 export type MenuItem = { label: string; url: string; new_tab: boolean; children: MenuItem[] };
@@ -100,7 +103,17 @@ export type Section = SectionBase &
     | { type: "dual_promo"; tiles: Tile[] }
     | { type: "offer_banners"; items: OfferBanner[] }
     | { type: "marquee"; messages: string[]; link: string | null }
-    | { type: "product_grid"; source: string; products: ProductCard[]; view_all_link: string | null }
+    | { type: "product_grid"; source: string; products: ProductCard[]; view_all_link: string | null; banner?: SideBanner | null }
+    | {
+        type: "promo_strip";
+        highlight: string | null;
+        highlight_note: string | null;
+        heading: string;
+        text: string | null;
+        cta_label: string | null;
+        link: string | null;
+        image: Image | null;
+      }
     | { type: "deal_countdown"; products: ProductCard[]; view_all_link: string | null }
     | { type: "category_showcase"; categories: { id: number; name: string; url: string; image: Image | null }[] }
     | { type: "category_tabs"; tabs: { id: number; name: string; url: string; products: ProductCard[] }[] }
@@ -114,6 +127,16 @@ export type Section = SectionBase &
   );
 
 export type SectionType = Section["type"];
+
+export type SideBanner = {
+  image: Image | null;
+  eyebrow: string | null;
+  heading: string | null;
+  text: string | null;
+  cta_label: string | null;
+  link: string | null;
+  tone: "dark" | "light" | "primary";
+};
 
 // ---- Catalogue (docs/API_CONTRACT.md §2) ----
 

@@ -56,7 +56,7 @@ preview.png           thumbnail for the Themes page
   "industries": ["baby", "kids", "mother"],
   "header_styles": ["classic", "centered-logo", "inline"],
   "menu_styles": ["dropdown", "mega", "drawer"],
-  "product_card_styles": ["soft", "compact"],
+  "product_card_styles": ["soft", "compact", "centered"],
   "footer_styles": ["columns", "minimal"],
   "section_variants": { "hero-slider-promo": ["default", "compact"], "category-showcase": ["circles", "tiles"] },
   "fonts": ["Nunito", "Hind Siliguri"],

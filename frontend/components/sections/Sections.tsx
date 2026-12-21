@@ -8,7 +8,7 @@ import { FaqAccordion } from "@/components/ui/FaqAccordion";
 import { Icon } from "@/components/ui/Icon";
 import { SmartLink } from "@/components/ui/SmartLink";
 import { ArtDirectedImage, StoreImage } from "@/components/ui/StoreImage";
-import type { OfferBanner, ProductCard as Card, Section, Tile } from "@/lib/api/types";
+import type { OfferBanner, ProductCard as Card, Section, SideBanner, Tile } from "@/lib/api/types";
 import { videoEmbedUrl } from "@/lib/url";
 
 type Of<T extends Section["type"]> = Extract<Section, { type: T }>;
@@ -57,6 +57,7 @@ function sectionLabel(type: Section["type"]): string {
       dual_promo: "Promotions",
       offer_banners: "Offers",
       marquee: "Announcements",
+      promo_strip: "Offer",
       product_grid: "Products",
       deal_countdown: "Deals ending soon",
       category_showcase: "Shop by category",
@@ -95,7 +96,9 @@ function renderSection(section: Section, opts: { priority: boolean; cardStyle: s
     case "marquee":
       return <Marquee section={section} />;
     case "product_grid":
-      return <ProductList products={section.products} carousel={section.variant === "carousel"} label={section.title ?? "Products"} cardStyle={opts.cardStyle} />;
+      return <ProductSection section={section} cardStyle={opts.cardStyle} />;
+    case "promo_strip":
+      return <PromoStrip section={section} />;
     case "category_tabs":
       return (
         <Tabs
@@ -490,15 +493,157 @@ function Brands({ section }: { section: Of<"brand_showcase"> }) {
   );
 }
 
-function ProductList({ products, carousel, label, cardStyle }: { products: Card[]; carousel: boolean; label: string; cardStyle: string }) {
+const TONE = {
+  dark: { box: "bg-foreground text-background", scrim: "from-black/75 via-black/35", overlay: "bg-black/65", button: "border-current" },
+  primary: { box: "bg-primary text-on-primary", scrim: "from-primary via-primary/50", overlay: "bg-primary/85", button: "border-current" },
+  light: {
+    box: "bg-primary-soft text-foreground",
+    scrim: "from-primary-soft via-primary-soft/60",
+    overlay: "bg-primary-soft/90",
+    button: "border-primary text-primary",
+  },
+} as const;
+
+/**
+ * Products with an optional promo banner beside them (left on desktop, above on mobile).
+ * Variants: grid, carousel, bordered (shared cell borders, centered cards) and panel
+ * (the whole block on the theme colour, banner text beside a row of cards).
+ */
+function ProductSection({ section, cardStyle }: { section: Of<"product_grid">; cardStyle: string }) {
+  const banner = section.banner ?? null;
+  const label = section.title ?? "Products";
+  if (section.variant === "panel") {
+    return (
+      <div className="grid gap-6 rounded-crd bg-primary p-4 text-on-primary md:p-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,3fr)] lg:items-center">
+        {banner && <BannerText banner={banner} tone="primary" />}
+        <div className={banner ? "" : "lg:col-span-2"}>
+          <Scroller label={label} itemClass="w-[70%] sm:w-[45%] lg:w-[31.5%]">
+            {section.products.map((p) => (
+              <div key={p.id} className="h-full text-foreground">
+                <ProductCard product={p} variant={cardStyle === "centered" ? "soft" : cardStyle} />
+              </div>
+            ))}
+          </Scroller>
+        </div>
+      </div>
+    );
+  }
+  const list =
+    section.variant === "bordered" ? (
+      <ul className={`grid grid-cols-2 border-l border-t border-line bg-surface sm:grid-cols-3 ${banner ? "xl:grid-cols-4" : "lg:grid-cols-5"}`}>
+        {section.products.map((p) => (
+          <li key={p.id} className="border-b border-r border-line p-3 md:p-4">
+            <ProductCard product={p} variant="centered" />
+          </li>
+        ))}
+      </ul>
+    ) : (
+      <ProductList products={section.products} carousel={section.variant === "carousel"} label={label} cardStyle={cardStyle} narrow={banner !== null} />
+    );
+  if (banner === null) return list;
+  return (
+    <div className="grid gap-4 md:gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,3fr)]">
+      <SideBannerCard banner={banner} />
+      {list}
+    </div>
+  );
+}
+
+function BannerText({ banner, tone }: { banner: SideBanner; tone: SideBanner["tone"] }) {
+  return (
+    <div className="relative space-y-3">
+      {banner.eyebrow && <p className="text-sm font-semibold uppercase tracking-wide opacity-90">{banner.eyebrow}</p>}
+      {banner.heading && <p className="font-display text-2xl font-extrabold leading-tight md:text-3xl">{banner.heading}</p>}
+      {banner.text && <p className="opacity-90">{banner.text}</p>}
+      {banner.cta_label &&
+        (banner.link ? (
+          <SmartLink href={banner.link} className={`inline-flex min-h-11 items-center gap-1 rounded-ctl border-2 px-4 text-sm font-bold ${TONE[tone].button} hover:opacity-80`}>
+            {banner.cta_label} <Icon name="chevron-right" className="size-4" />
+          </SmartLink>
+        ) : null)}
+    </div>
+  );
+}
+
+function SideBannerCard({ banner }: { banner: SideBanner }) {
+  const tone = TONE[banner.tone] ?? TONE.dark;
+  return (
+    <div className={`relative flex min-h-72 flex-col overflow-hidden rounded-crd p-6 md:p-8 ${tone.box}`}>
+      {banner.image && (
+        <>
+          <StoreImage image={{ ...banner.image, width: null, height: null }} sizes="(min-width: 1024px) 22rem, 100vw" />
+          {/* Scrim from the top keeps the words readable on any photo. */}
+          {banner.heading && <span className={`absolute inset-0 bg-gradient-to-b to-transparent ${tone.scrim}`} aria-hidden="true" />}
+        </>
+      )}
+      {(banner.heading || banner.eyebrow || banner.cta_label) && <BannerText banner={banner} tone={banner.tone} />}
+      {/* No button: the whole banner is the link. */}
+      {!banner.cta_label && banner.link && (
+        <SmartLink href={banner.link} className="absolute inset-0">
+          <span className="sr-only">{banner.heading || banner.image?.alt || "See the offer"}</span>
+        </SmartLink>
+      )}
+    </div>
+  );
+}
+
+function PromoStrip({ section }: { section: Of<"promo_strip"> }) {
+  const tone = (section.variant in TONE ? section.variant : "dark") as keyof typeof TONE;
+  return (
+    <div className={`relative overflow-hidden rounded-crd px-6 py-6 md:px-10 ${TONE[tone].box}`}>
+      {section.image && (
+        <>
+          <StoreImage image={{ ...section.image, width: null, height: null }} sizes="(min-width: 1280px) 80rem, 100vw" />
+          {/* Even tint over the whole photo: the strip's words sit across its full width. */}
+          <span className={`absolute inset-0 ${TONE[tone].overlay}`} aria-hidden="true" />
+        </>
+      )}
+      <div className="relative flex flex-col gap-4 md:flex-row md:items-center md:gap-8">
+        {section.highlight && (
+          <p className="flex items-center gap-1 font-display font-extrabold leading-none md:border-r md:border-current/30 md:pr-8">
+            <span className="text-5xl md:text-6xl">{section.highlight}</span>
+            {section.highlight_note && <span className="text-lg uppercase">{section.highlight_note}</span>}
+          </p>
+        )}
+        <div className="flex-1">
+          <p className="font-display text-xl font-extrabold uppercase md:text-2xl">{section.heading}</p>
+          {section.text && <p className="mt-1 opacity-90">{section.text}</p>}
+        </div>
+        {section.cta_label && section.link && (
+          <SmartLink
+            href={section.link}
+            className={`inline-flex min-h-11 w-fit shrink-0 items-center gap-1 rounded-ctl border-2 px-5 text-sm font-bold uppercase ${TONE[tone].button} hover:opacity-80`}
+          >
+            {section.cta_label} <Icon name="chevron-right" className="size-4" />
+          </SmartLink>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function ProductList({
+  products,
+  carousel,
+  label,
+  cardStyle,
+  narrow = false,
+}: {
+  products: Card[];
+  carousel: boolean;
+  label: string;
+  cardStyle: string;
+  /** Beside a side banner: one column fewer on large screens. */
+  narrow?: boolean;
+}) {
   return carousel ? (
-    <Scroller label={label} itemClass="w-[46%] sm:w-[31%] lg:w-[23.5%]">
+    <Scroller label={label} itemClass={narrow ? "w-[46%] sm:w-[31%] xl:w-[23.5%]" : "w-[46%] sm:w-[31%] lg:w-[23.5%]"}>
       {products.map((p) => (
         <ProductCard key={p.id} product={p} variant={cardStyle} />
       ))}
     </Scroller>
   ) : (
-    <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:gap-5 lg:grid-cols-4">
+    <ul className={`grid grid-cols-2 gap-3 sm:grid-cols-3 md:gap-5 ${narrow ? "xl:grid-cols-4" : "lg:grid-cols-4"}`}>
       {products.map((p) => (
         <li key={p.id}>
           <ProductCard product={p} variant={cardStyle} />

@@ -149,6 +149,10 @@ class SectionsBannersTest extends TestCase
             [$this->section('deal_countdown', ['source' => 'manual', 'product_ids' => []])],
             [$this->section('deal_countdown', ['source' => 'sale', 'limit' => 50])],
             [$this->section('product_reviews', ['limit' => 2])],
+            [$this->section('product_grid', ['source' => 'latest', 'banner' => ['heading' => 'Top picks', 'cta_label' => 'Shop'], 'limit' => 8])],
+            [$this->section('product_grid', ['source' => 'latest', 'banner' => ['heading' => 'Top picks', 'tone' => 'neon'], 'limit' => 8])],
+            [$this->section('promo_strip', ['highlight' => '25%'])],
+            [$this->section('promo_strip', ['heading' => 'Sale', 'link' => 'javascript:alert(1)'])],
             [$this->section('product_reviews', ['variant' => 'masonry', 'limit' => 6])],
             [$this->section('nope', [])],
         ] as $bad) {
@@ -326,6 +330,33 @@ class SectionsBannersTest extends TestCase
         $this->assertStringNotContainsString('Pending', $r->getContent());
         $this->assertStringNotContainsString('Draft Product', $r->getContent());
         $this->assertStringNotContainsString('user_id', $r->getContent());
+    }
+
+    public function test_product_grid_side_banner_and_promo_strip_resolve(): void
+    {
+        $img = $this->image()->id;
+        $this->product('ONE');
+        $this->service->saveSections([
+            $this->section('product_grid', ['title' => 'New goods', 'variant' => 'panel', 'source' => 'latest', 'limit' => 4,
+                'banner' => ['image_media_id' => $img, 'eyebrow' => 'New collection', 'heading' => 'Soft cotton', 'cta_label' => 'Shop now', 'link' => '/baby/', 'tone' => 'primary']]),
+            $this->section('product_grid', ['variant' => 'bordered', 'source' => 'latest', 'limit' => 4, 'banner' => ['heading' => '', 'text' => 'ignored without heading or image']]),
+            $this->section('promo_strip', ['variant' => 'dark', 'highlight' => '25%', 'highlight_note' => 'OFF', 'heading' => '<b>Winter</b> sale', 'cta_label' => 'Shop now', 'link' => '/offers/', 'image_media_id' => $img]),
+        ], $this->owner);
+        $this->service->publish($this->owner);
+
+        $this->getJson('/api/v1/sections?page=home')->assertOk()
+            ->assertJsonPath('data.0.variant', 'panel')
+            ->assertJsonPath('data.0.banner.heading', 'Soft cotton')
+            ->assertJsonPath('data.0.banner.tone', 'primary')
+            ->assertJsonPath('data.0.banner.image.alt', '')
+            ->assertJsonPath('data.0.products.0.name', 'Item ONE')
+            ->assertJsonPath('data.0.products.0.rating', null)
+            ->assertJsonPath('data.1.variant', 'bordered')
+            ->assertJsonPath('data.1.banner', null)
+            ->assertJsonPath('data.2.type', 'promo_strip')
+            ->assertJsonPath('data.2.heading', 'Winter sale')
+            ->assertJsonPath('data.2.highlight', '25%')
+            ->assertJsonPath('data.2.image.alt', '');
     }
 
     public function test_banners_are_validated_scheduled_and_resolved(): void

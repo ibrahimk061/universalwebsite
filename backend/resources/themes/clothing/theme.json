@@ -19,10 +19,7 @@
         "dropdown",
         "drawer"
     ],
-    "product_card_styles": [
-        "soft",
-        "compact"
-    ],
+    "product_card_styles": ["soft",  "compact",  "centered"],
     "footer_styles": [
         "minimal",
         "columns"

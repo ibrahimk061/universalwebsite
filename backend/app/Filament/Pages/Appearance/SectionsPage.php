@@ -24,6 +24,7 @@ use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Actions;
 use Filament\Schemas\Components\EmbeddedSchema;
+use Filament\Schemas\Components\Fieldset;
 use Filament\Schemas\Components\Form;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Utilities\Get;
@@ -107,6 +108,20 @@ class SectionsPage extends AppearancePage
             ->getOptionLabelUsing(fn ($value) => ($m = Media::query()->find($value)) ? MediaOptions::label($m) : null);
     }
 
+    /** Optional promo banner shown beside the products (left on desktop, above on mobile). */
+    private function sideBanner(): Fieldset
+    {
+        return Fieldset::make('Side banner (optional)')->statePath('banner')->columns(2)->schema([
+            $this->image('image_media_id', 'Image'),
+            Select::make('tone')->options(Sections::BANNER_TONES)->default('dark')->selectablePlaceholder(false),
+            TextInput::make('eyebrow')->label('Small text above')->maxLength(40),
+            TextInput::make('heading')->maxLength(60),
+            TextInput::make('text')->maxLength(120),
+            TextInput::make('cta_label')->label('Button text')->maxLength(30),
+            TextInput::make('link')->maxLength(500)->placeholder('/offers/'),
+        ]);
+    }
+
     private function tiles(int $min, int $max): Repeater
     {
         return Repeater::make('tiles')->label('Promo tiles')->schema([
@@ -156,6 +171,15 @@ class SectionsPage extends AppearancePage
                     ->minItems(1)->maxItems(10)->defaultItems(1),
                 TextInput::make('link')->maxLength(500),
             ],
+            'promo_strip' => [
+                TextInput::make('highlight')->label('Big value (e.g. 25%)')->maxLength(12),
+                TextInput::make('highlight_note')->label('Under the value (e.g. OFF)')->maxLength(12),
+                TextInput::make('heading')->required()->maxLength(60),
+                TextInput::make('text')->maxLength(140),
+                TextInput::make('cta_label')->label('Button text')->maxLength(30),
+                TextInput::make('link')->maxLength(500)->placeholder('/offers/'),
+                $this->image('image_media_id', 'Background image (optional)'),
+            ],
             'product_grid' => [
                 Select::make('source')->options(Sections::PRODUCT_SOURCES)->required()->default('featured')->live(),
                 Select::make('category_id')->label('Category')->searchable()
@@ -168,6 +192,7 @@ class SectionsPage extends AppearancePage
                     ->visible(fn (Get $get) => $get('source') === 'manual')->required(fn (Get $get) => $get('source') === 'manual'),
                 TextInput::make('limit')->label('How many')->numeric()->integer()->minValue(4)->maxValue(24)->default(8)->required(),
                 TextInput::make('view_all_link')->label('"View all" link (optional)')->maxLength(500),
+                $this->sideBanner(),
             ],
             'deal_countdown' => [
                 Select::make('source')->options(['sale' => 'Every product with a dated sale', 'manual' => 'Hand-picked'])->required()->default('sale')->live()

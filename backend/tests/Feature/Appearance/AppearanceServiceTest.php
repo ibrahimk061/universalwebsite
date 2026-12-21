@@ -63,7 +63,7 @@ class AppearanceServiceTest extends TestCase
         $supported = [
             'header_styles' => ['classic', 'centered-logo', 'inline'],
             'menu_styles' => ['dropdown', 'mega', 'drawer'],
-            'product_card_styles' => ['soft', 'compact'],
+            'product_card_styles' => ['soft', 'compact', 'centered'],
             'footer_styles' => ['columns', 'minimal'],
         ];
         $defaults = ['header_styles' => 'header_style', 'menu_styles' => 'menu_style',

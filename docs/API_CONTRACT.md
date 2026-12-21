@@ -124,7 +124,8 @@ Enabled, in-schedule sections of the published version (or the draft with `?prev
 | `image_banner` | `image, mobile_image, link` |
 | `dual_promo` | `tiles` (2) |
 | `marquee` | `messages[]`, `link` (respect `prefers-reduced-motion`) |
-| `product_grid` | `source` (`featured|latest|sale|category|manual`), `products[]` (normal card shape; published only; hand-picked order kept), `view_all_link` |
+| `product_grid` | `source` (`featured|latest|sale|category|manual`), `products[]` (normal card shape; published only; hand-picked order kept), `view_all_link`, `banner` (optional side banner `{image, eyebrow, heading, text, cta_label, link, tone dark|light|primary}` or `null`); variants `grid`, `carousel`, `bordered` (shared cell borders, centered cards), `panel` (theme-colour block, banner text beside a card row) |
+| `promo_strip` | `highlight` (e.g. "25%"), `highlight_note` ("OFF"), `heading`, `text`, `cta_label`, `link`, `image` (decorative background, alt ""); variants `dark`, `primary`, `light` |
 | `deal_countdown` | `products[ProductCard]` whose running sale has a real end (`price.sale_ends_at`), soonest first; `source` `sale` (all) or `manual` (picked, still filtered); variants `grid`, `carousel`; dropped when none qualify. The storefront counts down per card |
 | `offer_banners` | `items[{image, heading, text, cta_label, link}]`; variants `row` (2-4 equal), `feature` (exactly 3: one large + two stacked), `wide-narrow` (exactly 2); image alt is empty when a heading is shown |
 | `category_showcase` | `categories[{id, name, url, image}]` (visible only); variants `circles`, `tiles`, `cards`, `carousel`, `mosaic` |
@@ -179,7 +180,7 @@ Product card shape:
   "name": "Premium Cotton Baby Romper",
   "type": "variable",
   "image": { "url": "…", "alt": "…", "width": 800, "height": 800 },
-  "price": { "min": {…money}, "max": {…money}, "regular_min": {…money}, "on_sale": true, "sale_ends_at": "2026-12-24T12:00:00Z" },  // on_sale = a sale is running now; sale_ends_at = soonest real end of a running sale or null; variants in the product detail carry their own sale_ends_at
+  "price": { "min": {…money}, "max": {…money}, "regular_min": {…money}, "on_sale": true, "discount_percent": 20, "sale_ends_at": "2026-12-24T12:00:00Z" },  // on_sale = a sale is running now; discount_percent = biggest saving among variants on sale, rounded down (null when none); sale_ends_at = soonest real end of a running sale or null; variants in the product detail carry their own sale_ends_at
   "availability": "in_stock",
   "brand": { "name": "…", "slug": "…" }
 }
@@ -187,7 +188,7 @@ Product card shape:
 
 `availability`: `in_stock` | `out_of_stock`. It is the manual stock status set by staff; there are no stock counts. A product is `in_stock` if any active variant is.
 
-**As implemented (P1-3d):** cards also carry `url` (`/slug/`); `image` is `{ id, url, alt, width, height, variant_id }` from the media library (alt falls back to the media alt, then the product name), `null` if none; `brand` is `null` when unset or hidden. Only `active` products with at least one active variant are listed. `category` takes a full category **path** (`baby/clothing`) and includes sub-categories; unknown path → 404. `price_min`/`price_max` match products whose price range overlaps. Invalid `sort`/`per_page` → 422. Cost price is never returned.
+**As implemented (P1-3d):** cards also carry `url` (`/slug/`); `image` is `{ id, url, alt, width, height, variant_id }` from the media library (alt falls back to the media alt, then the product name), `null` if none; `brand` is `null` when unset or hidden; `rating` is `{average, count}` from approved reviews or `null`. Only `active` products with at least one active variant are listed. `category` takes a full category **path** (`baby/clothing`) and includes sub-categories; unknown path → 404. `price_min`/`price_max` match products whose price range overlaps. Invalid `sort`/`per_page` → 422. Cost price is never returned.
 
 ### `GET /products/{slug}`
 
