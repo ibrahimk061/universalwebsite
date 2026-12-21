@@ -32,7 +32,8 @@ final class Sections
         'category_tabs' => ['Products by category (tabs)', ['grid', 'carousel']],
         'brand_showcase' => ['Brand logos', ['strip', 'grid']],
         'service_cards' => ['Service cards', ['default']],
-        'testimonials' => ['Customer reviews', ['default', 'carousel', 'quote']],
+        'testimonials' => ['Customer quotes (typed in by staff)', ['default', 'carousel', 'quote']],
+        'product_reviews' => ['Latest product reviews (approved, verified buyers)', ['grid', 'carousel']],
         'video' => ['Video', ['default']],
         'rich_text' => ['Text block (SEO)', ['default']],
         'faq' => ['FAQ', ['default']],
@@ -111,6 +112,7 @@ final class Sections
             'brand_showcase' => self::brands($d, $field),
             'service_cards' => self::serviceCards($d, $field),
             'testimonials' => self::testimonials($d, $field),
+            'product_reviews' => self::productReviews($d, $field),
             'video' => self::video($d, $field),
             'rich_text' => ['html' => RichText::clean(is_string($d['html'] ?? null) ? $d['html'] : null)
                 ?? throw new AppearanceRuleViolation('Add some text.', "{$field}.html")],
@@ -354,6 +356,20 @@ final class Sections
             'title' => Fields::text(((array) $c)['title'] ?? null, 40, "{$field}.cards.{$i}.title", true),
             'text' => Fields::text(((array) $c)['text'] ?? null, 120, "{$field}.cards.{$i}.text"),
         ], $cards, array_keys($cards))];
+    }
+
+    /**
+     * @param  array<string, mixed>  $d
+     * @return array<string, mixed>
+     */
+    private static function productReviews(array $d, string $field): array
+    {
+        $limit = (int) ($d['limit'] ?? 6);
+        if ($limit < 3 || $limit > 12) {
+            throw new AppearanceRuleViolation('Show between 3 and 12 reviews.', "{$field}.limit");
+        }
+
+        return ['limit' => $limit];
     }
 
     /**

@@ -107,6 +107,7 @@ export type Section = SectionBase &
     | { type: "brand_showcase"; brands: { id: number; name: string; link: string | null; logo: { url: string; alt: string } | null }[] }
     | { type: "service_cards"; cards: { icon: string; title: string; text: string | null }[] }
     | { type: "testimonials"; items: { name: string; location: string | null; quote: string }[] }
+    | { type: "product_reviews"; reviews: (ProductReview & { product: { name: string; url: string; image: Image | null } })[] }
     | { type: "video"; url: string }
     | { type: "rich_text"; html: string }
     | { type: "faq"; items: { question: string; answer: string }[] }

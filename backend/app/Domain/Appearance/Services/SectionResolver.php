@@ -10,6 +10,8 @@ use App\Domain\Catalog\Models\ProductVariant;
 use App\Domain\Catalog\Queries\CategoryTree;
 use App\Domain\Catalog\Queries\ProductListing;
 use App\Domain\Media\Models\Media;
+use App\Domain\Reviews\Enums\ReviewStatus;
+use App\Domain\Reviews\Models\ProductReview;
 use App\Http\Resources\Api\V1\ImagePayload;
 use App\Http\Resources\Api\V1\ProductPayload;
 use Illuminate\Database\Eloquent\Builder;
@@ -160,6 +162,10 @@ final class SectionResolver
                 return ['cards' => $d['cards']];
             case 'testimonials':
                 return ['items' => $d['items']];
+            case 'product_reviews':
+                $items = $this->latestReviews((int) $d['limit']);
+
+                return $items === [] ? null : ['reviews' => $items];
             case 'video':
                 return ['url' => $d['url']];
             case 'rich_text':
@@ -265,5 +271,31 @@ final class SectionResolver
             'width' => $m->width,
             'height' => $m->height,
         ];
+    }
+
+    /**
+     * Newest approved reviews of products that are still published (only genuine,
+     * staff-approved reviews; owner decision 2026-12-21).
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function latestReviews(int $limit): array
+    {
+        return ProductReview::query()
+            ->where('status', ReviewStatus::Approved->value)
+            ->whereHas('product', fn (Builder $q) => $q->published())
+            ->with(['author:id,name', 'product' => fn ($q) => $q->with(ProductListing::cardRelations())])
+            ->orderByDesc('created_at')->orderByDesc('id')
+            ->limit($limit)->get()
+            ->map(fn (ProductReview $r) => [
+                'id' => $r->id,
+                'author' => $r->authorDisplayName(),
+                'verified_buyer' => true,
+                'rating' => $r->rating,
+                'title' => $r->title,
+                'body' => $r->body,
+                'created_at' => $r->created_at->toIso8601ZuluString(),
+                'product' => ['name' => $r->product->name, 'url' => $r->product->url(), 'image' => ProductPayload::card($r->product)['image']],
+            ])->values()->all();
     }
 }

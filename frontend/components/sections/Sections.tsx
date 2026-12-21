@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { ProductCard } from "@/components/product/ProductCard";
+import { Stars } from "@/components/product/Stars";
 import { Countdown } from "@/components/sections/Countdown";
 import { Scroller } from "@/components/sections/Scroller";
 import { Tabs } from "@/components/sections/Tabs";
@@ -63,6 +64,7 @@ function sectionLabel(type: Section["type"]): string {
       brand_showcase: "Our brands",
       service_cards: "Why shop with us",
       testimonials: "Customer reviews",
+      product_reviews: "Reviews from verified buyers",
       video: "Video",
       rich_text: "About",
       faq: "Frequently asked questions",
@@ -154,6 +156,8 @@ function renderSection(section: Section, opts: { priority: boolean; cardStyle: s
       );
     case "testimonials":
       return <Testimonials section={section} />;
+    case "product_reviews":
+      return <ProductReviews section={section} />;
     case "video": {
       const src = videoEmbedUrl(section.url);
       return src === null ? null : (
@@ -314,6 +318,52 @@ function OfferCard({ item, large, priority, sizes }: { item: OfferBanner; large:
         </span>
       )}
     </SmartLink>
+  );
+}
+
+const reviewDate = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone: "Asia/Dhaka" });
+
+// Approved reviews from verified buyers (owner decision 2026-12-21), newest first, each linking to its product.
+function ProductReviews({ section }: { section: Of<"product_reviews"> }) {
+  const card = (r: Of<"product_reviews">["reviews"][number], padded = false) => (
+    <article className={`flex h-full flex-col rounded-crd bg-surface py-5 shadow-sm ring-1 ring-line ${padded ? "px-5 md:px-14" : "px-5"}`}>
+      <Stars value={r.rating} />
+      <span className="sr-only">Rated {r.rating} out of 5.</span>
+      {r.title && <h3 className="mt-2 font-bold">{r.title}</h3>}
+      <p className="mt-2 line-clamp-5 flex-1 whitespace-pre-line">{r.body}</p>
+      <p className="mt-3 text-sm text-muted">
+        <span className="font-semibold text-foreground">{r.author}</span>
+        {r.verified_buyer && <span className="ml-2 rounded-full bg-success/10 px-2 py-0.5 text-xs font-semibold text-success">Verified buyer</span>}
+        <span aria-hidden="true"> · </span>
+        <time dateTime={r.created_at}>{reviewDate.format(new Date(r.created_at))}</time>
+      </p>
+      <SmartLink href={r.product.url} className="mt-4 flex items-center gap-3 border-t border-line pt-4 font-semibold hover:text-primary">
+        {r.product.image && (
+          <span className="relative size-12 shrink-0 overflow-hidden rounded-ctl bg-primary-soft">
+            <StoreImage image={{ ...r.product.image, width: null, height: null }} sizes="48px" />
+          </span>
+        )}
+        <span className="line-clamp-2 text-sm">{r.product.name}</span>
+      </SmartLink>
+    </article>
+  );
+  if (section.variant === "carousel") {
+    return (
+      <Scroller label={section.title ?? "Reviews from verified buyers"} itemClass="w-[85%] sm:w-[48%] lg:w-[32%]">
+        {section.reviews.map((r) => (
+          <div key={r.id} className="h-full">
+            {card(r, true)}
+          </div>
+        ))}
+      </Scroller>
+    );
+  }
+  return (
+    <ul className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+      {section.reviews.map((r) => (
+        <li key={r.id}>{card(r)}</li>
+      ))}
+    </ul>
   );
 }
 
