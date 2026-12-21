@@ -5,6 +5,8 @@ import { Filters } from "@/components/catalog/Filters";
 import { Pagination } from "@/components/catalog/Pagination";
 import { ProductGrid } from "@/components/catalog/ProductGrid";
 import { FaqAccordion } from "@/components/ui/FaqAccordion";
+import { SmartLink } from "@/components/ui/SmartLink";
+import { StoreImage } from "@/components/ui/StoreImage";
 import type { CategoryDetail } from "@/lib/api/types";
 import { Listing } from "@/components/catalog/Listing";
 import { parseListing } from "@/lib/listing";
@@ -30,11 +32,12 @@ export function CategoryView({
   // Shown in the static HTML; the client listing takes over and applies any filters in the URL.
   const fallback = (
     <>
-      <Filters basePath={category.url} filters={category.filters} query={defaultQuery} total={category.products_meta?.total ?? category.products.length} />
-      <div className="mt-6">
-        <ProductGrid products={category.products} cardStyle={cardStyle} />
-        <Pagination basePath={category.url} query={defaultQuery} lastPage={category.products_meta?.last_page ?? 1} />
-      </div>
+      <Filters basePath={category.url} filters={category.filters} query={defaultQuery} total={category.products_meta?.total ?? category.products.length}>
+        <div className="mt-2">
+          <ProductGrid products={category.products} cardStyle={cardStyle} />
+          <Pagination basePath={category.url} query={defaultQuery} lastPage={category.products_meta?.last_page ?? 1} />
+        </div>
+      </Filters>
     </>
   );
 
@@ -47,6 +50,28 @@ export function CategoryView({
           <div className="prose-store max-w-3xl text-muted" dangerouslySetInnerHTML={{ __html: category.content.intro_html }} />
         )}
       </header>
+
+      {category.children && category.children.length > 0 && (
+        <nav aria-label={`${category.name} categories`}>
+          <ul className="scroller flex gap-2 overflow-x-auto pb-1">
+            {category.children.map((child) => (
+              <li key={child.url} className="shrink-0">
+                <SmartLink
+                  href={child.url}
+                  className={`flex min-h-11 items-center gap-2 rounded-full bg-surface py-1 pr-4 font-semibold ring-1 ring-line hover:text-primary hover:ring-primary ${child.image ? "pl-1" : "pl-4"}`}
+                >
+                  {child.image && (
+                    <span className="relative size-9 overflow-hidden rounded-full bg-primary-soft">
+                      <StoreImage image={{ ...child.image, width: null, height: null }} sizes="36px" />
+                    </span>
+                  )}
+                  {child.name}
+                </SmartLink>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      )}
 
       <section aria-label="Products">
         <Suspense fallback={fallback}>

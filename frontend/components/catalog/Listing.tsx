@@ -65,25 +65,26 @@ export function Listing({
   return (
     <>
       {/* Remount on URL change so the form shows the current choices. */}
-      <Filters key={key} basePath={basePath} filters={filters} query={query} total={meta?.total ?? products.length} loading={loading} />
-      <div className="mt-6" aria-busy={loading}>
-        {failed ? (
-          <p role="alert" className="rounded-crd bg-surface p-8 text-center ring-1 ring-line">
-            We couldn’t load these products. Please try again.
-          </p>
-        ) : loading ? (
-          <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:gap-5 xl:grid-cols-4" aria-label="Loading products">
-            {Array.from({ length: 8 }, (_, i) => (
-              <li key={i} className="aspect-[3/4] animate-pulse rounded-crd bg-primary-soft" />
-            ))}
-          </ul>
-        ) : (
-          <>
-            <ProductGrid products={products} cardStyle={cardStyle} />
-            <Pagination basePath={basePath} query={query} lastPage={meta?.last_page ?? 1} />
-          </>
-        )}
-      </div>
+      <Filters key={key} basePath={basePath} filters={filters} query={query} total={meta?.total ?? products.length} loading={loading}>
+        <div className="mt-2" aria-busy={loading}>
+          {failed ? (
+            <p role="alert" className="rounded-crd bg-surface p-8 text-center ring-1 ring-line">
+              We couldn’t load these products. Please try again.
+            </p>
+          ) : loading ? (
+            <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:gap-5 xl:grid-cols-4" aria-label="Loading products">
+              {Array.from({ length: 8 }, (_, i) => (
+                <li key={i} className="aspect-[3/4] animate-pulse rounded-crd bg-primary-soft" />
+              ))}
+            </ul>
+          ) : (
+            <>
+              <ProductGrid products={products} cardStyle={cardStyle} />
+              <Pagination basePath={basePath} query={query} lastPage={meta?.last_page ?? 1} />
+            </>
+          )}
+        </div>
+      </Filters>
     </>
   );
 }
