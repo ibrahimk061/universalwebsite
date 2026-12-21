@@ -13,15 +13,18 @@ use Illuminate\Support\Facades\Cache;
  */
 final class CategoryTree
 {
-    public const CACHE_KEY = 'catalog:category-tree:v1';
+    public const CACHE_KEY = 'catalog:category-tree:v2';
 
     /**
      * @return Collection<int, Category> visible categories keyed by id
      */
     public function visible(): Collection
     {
-        /** @var Collection<int, Category> */
-        return Cache::remember(self::CACHE_KEY, now()->addMinutes(30), function () {
+        // Cache plain arrays, not models: the cache refuses to unserialize objects
+        // (config/cache.php serializable_classes = false), so cached models would
+        // come back as __PHP_Incomplete_Class on file/database/redis stores.
+        /** @var list<array<string, mixed>> $rows */
+        $rows = Cache::remember(self::CACHE_KEY, now()->addMinutes(30), function () {
             $active = Category::query()
                 ->active()
                 ->orderBy('depth')->orderBy('sort_order')->orderBy('name')
@@ -29,15 +32,17 @@ final class CategoryTree
                 ->keyBy('id');
 
             // Ordered by depth, so a parent is checked before its children.
-            $visible = collect();
+            $visible = [];
             foreach ($active as $id => $category) {
-                if ($category->parent_id === null || $visible->has($category->parent_id)) {
-                    $visible->put($id, $category);
+                if ($category->parent_id === null || isset($visible[$category->parent_id])) {
+                    $visible[$id] = $category->getAttributes();
                 }
             }
 
-            return $visible;
+            return array_values($visible);
         });
+
+        return Category::hydrate($rows)->keyBy('id')->toBase();
     }
 
     /**
