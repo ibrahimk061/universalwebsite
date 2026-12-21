@@ -67,7 +67,7 @@ universalwebsite/
 ├── frontend/           Next.js 16
 │   ├── app/            route groups: (store), (account), blog
 │   ├── components/{ui,layout,product,catalog,cart,checkout,sections,headers,menus,widgets}
-│   ├── themes/{baby,electronics,clothing,books,gadgets,organic-food}/  theme packages
+│   ├── themes/{baby,electronics,clothing,books,gadgets,organic-food,cosmetics}/  theme packages
 │   ├── lib/api/        typed API client (server-only where possible)
 │   └── types/          generated from OpenAPI
 ├── docs/

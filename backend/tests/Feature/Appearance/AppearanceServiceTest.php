@@ -71,7 +71,7 @@ class AppearanceServiceTest extends TestCase
 
         $themes = app(ThemeRegistry::class)->all();
         $this->assertArrayHasKey('baby', $themes);
-        foreach (['electronics', 'clothing', 'books', 'gadgets', 'organic-food'] as $id) {
+        foreach (['electronics', 'clothing', 'books', 'gadgets', 'organic-food', 'cosmetics'] as $id) {
             $this->assertArrayHasKey($id, $themes);
         }
 

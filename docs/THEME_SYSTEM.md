@@ -22,6 +22,7 @@ database, admin, domain and active theme. Multi-store tenancy in one install sta
 | `books` | Books | **Built (Phase 2A):** oxblood `#7A2E2E` + slate on paper `#FBF7F0`, Merriweather headings + Lora body, compact cards, dropdown menu |
 | `gadgets` | Gadgets & accessories | **Built (Phase 2A):** violet `#6D28D9` + teal, yellow accent, Poppins, rounded soft cards, mega menu |
 | `organic-food` | Organic food & grocery | **Built (Phase 2A):** leaf green `#2F6B3A` + earth brown, honey accent on pale sage, Nunito, compact cards, dropdown menu |
+| `cosmetics` | Cosmetics, beauty & personal care | **Built (2026-12-21, owner request):** berry `#8E3B5B` + plum, blush accent on warm `#FFF8F6`, Lora headings + Poppins body, rounded corners, centred logo, centred product cards, mega menu. Product data via attribute sets (shade, skin type, volume, ingredients); claims such as "dermatologist tested", "halal", "cruelty-free" or "organic" only from real supplier/certificate data |
 
 ### 1.1 What a theme is
 
@@ -181,7 +182,8 @@ Storefront side (built in P1-9a):
 ## 3. Industry-specific product data
 
 Different industries need different product fields (books: author, publisher, ISBN,
-language; organic food: weight, origin, expiry/best-before; electronics: warranty, specs).
+language; organic food: weight, origin, expiry/best-before; electronics: warranty, specs;
+cosmetics: shade, skin type, volume, ingredients, expiry/PAO).
 These use the existing **reusable attributes** (`docs/ERD.md`) grouped into
 **attribute sets** per category, e.g. a "Book" set with Author, Publisher, ISBN, Pages.
 A theme's product card and product page show the attributes the set marks as

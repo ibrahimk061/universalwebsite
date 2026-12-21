@@ -1,0 +1,62 @@
+{
+    "id": "cosmetics",
+    "name": "Cosmetics & Beauty",
+    "version": "1.0.0",
+    "description": "Soft and polished: deep berry and plum on a warm blush background, an elegant serif for headings, rounded corners and centred product cards that let swatches and packaging shine.",
+    "industries": [
+        "cosmetics",
+        "beauty",
+        "skincare",
+        "makeup",
+        "fragrance",
+        "personal care"
+    ],
+    "header_styles": [
+        "centered-logo",
+        "classic",
+        "inline"
+    ],
+    "menu_styles": [
+        "mega",
+        "dropdown",
+        "drawer"
+    ],
+    "product_card_styles": [
+        "centered",
+        "soft",
+        "compact"
+    ],
+    "footer_styles": [
+        "minimal",
+        "columns"
+    ],
+    "fonts": [
+        "Lora",
+        "Poppins",
+        "Hind Siliguri"
+    ],
+    "default_design": {
+        "colors": {
+            "primary": "#8E3B5B",
+            "secondary": "#5E3A6E",
+            "accent": "#F4DCD6",
+            "background": "#FFF8F6",
+            "surface": "#FFFFFF",
+            "text": "#2A1E22",
+            "muted": "#6B565C",
+            "success": "#166534",
+            "warning": "#92400E",
+            "danger": "#B91C1C"
+        },
+        "fonts": {
+            "heading": "Lora",
+            "body": "Poppins"
+        },
+        "radius": "rounded",
+        "button_style": "solid",
+        "header_style": "centered-logo",
+        "menu_style": "mega",
+        "footer_style": "minimal",
+        "product_card_style": "centered"
+    }
+}
