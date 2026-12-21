@@ -3,6 +3,7 @@
 namespace App\Http\Resources\Api\V1;
 
 use App\Domain\Catalog\Models\Category;
+use App\Domain\Catalog\Queries\CategoryTree;
 use App\Domain\Content\Models\Faq;
 use App\Support\Html\RichText;
 use Illuminate\Http\Request;
@@ -43,6 +44,11 @@ class CategoryDetailResource extends JsonResource
             'depth' => $category->depth,
             'image' => ImagePayload::from($category->image_path, $category->image_alt ?? $category->name),
             'breadcrumb' => array_map(fn (Category $c) => ['name' => $c->name, 'url' => $c->url()], $this->breadcrumb),
+            // Visible sub-categories, in admin order (shown as shortcuts above the products).
+            'children' => app(CategoryTree::class)->visible()
+                ->filter(fn (Category $c) => $c->parent_id === $category->id)
+                ->map(fn (Category $c) => ['name' => $c->name, 'url' => $c->url(), 'image' => ImagePayload::from($c->image_path, $c->image_alt ?? $c->name)])
+                ->values()->all(),
             'seo' => [
                 'title' => $seo?->meta_title ?: $category->name,
                 'description' => $seo?->meta_description ?: null,
