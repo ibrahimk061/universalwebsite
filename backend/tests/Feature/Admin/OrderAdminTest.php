@@ -4,6 +4,7 @@ namespace Tests\Feature\Admin;
 
 use App\Domain\Identity\Enums\StaffRole;
 use App\Domain\Orders\Enums\OrderStatus;
+use App\Domain\Orders\Services\OrderWorkflow;
 use App\Filament\Resources\Orders\OrderResource;
 use App\Filament\Resources\Orders\Pages\ListOrders;
 use App\Filament\Resources\Orders\Pages\ViewOrder;
@@ -53,6 +54,39 @@ class OrderAdminTest extends TestCase
 
         // After confirmation Order & Support no longer sees Cancel (D-8).
         Livewire::test(ViewOrder::class, ['record' => $order->reference])->assertActionHidden('cancel');
+    }
+
+    public function test_list_has_stage_tabs_and_bulk_actions_skip_orders_that_cannot_move(): void
+    {
+        $manager = $this->signIn(StaffRole::Manager);
+        $pending = OrderWorkflowTest::makeOrder();
+        $confirmed = OrderWorkflowTest::makeOrder();
+        app(OrderWorkflow::class)->transition($confirmed, OrderStatus::Confirmed, $manager);
+
+        Livewire::test(ListOrders::class)
+            ->set('activeTab', 'pending')->assertCanSeeTableRecords([$pending])->assertCanNotSeeTableRecords([$confirmed])
+            ->set('activeTab', 'all')
+            ->callTableBulkAction('bulk_process', [$pending, $confirmed])
+            ->assertNotified('1 order processing');
+        $this->assertSame(OrderStatus::Pending, $pending->fresh()->status);
+        $this->assertSame(OrderStatus::Processing, $confirmed->fresh()->status);
+
+        Livewire::test(ListOrders::class)
+            ->callTableBulkAction('bulk_cancel', [$pending, $confirmed], ['reason' => 'Customer asked'])
+            ->assertNotified('2 orders cancelled');
+        $this->assertSame(OrderStatus::Cancelled, $pending->fresh()->status);
+    }
+
+    public function test_order_support_cannot_bulk_cancel_confirmed_orders(): void
+    {
+        $support = $this->signIn(StaffRole::OrderSupport);
+        $confirmed = OrderWorkflowTest::makeOrder();
+        app(OrderWorkflow::class)->transition($confirmed, OrderStatus::Confirmed, $support);
+
+        Livewire::test(ListOrders::class)
+            ->callTableBulkAction('bulk_cancel', [$confirmed], ['reason' => 'x'])
+            ->assertNotified('0 orders cancelled');
+        $this->assertSame(OrderStatus::Confirmed, $confirmed->fresh()->status);
     }
 
     public function test_manager_ships_with_tracking_number(): void
