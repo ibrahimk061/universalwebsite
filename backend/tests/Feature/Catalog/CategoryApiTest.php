@@ -74,7 +74,15 @@ class CategoryApiTest extends TestCase
             ->assertJsonPath('data.content.intro_html', '<p>Soft clothes</p>')
             ->assertJsonPath('data.content.bottom_html', null)
             ->assertJsonPath('data.content.price_table', [])
-            ->assertJsonPath('data.content.faqs', [['question' => 'Is it cotton?', 'answer_html' => '<p>Yes</p>']]);
+            ->assertJsonPath('data.content.faqs', [['question' => 'Is it cotton?', 'answer_html' => '<p>Yes</p>']])
+            ->assertJsonPath('data.children', []);
+
+        // Sub-categories are listed on the parent's page; hidden ones are left out.
+        $this->service->create(['name' => 'Toys', 'parent_id' => $baby->id, 'is_active' => false]);
+        $this->getJson('/api/v1/categories/baby')->assertOk()
+            ->assertJsonCount(1, 'data.children')
+            ->assertJsonPath('data.children.0.name', 'Clothing')
+            ->assertJsonPath('data.children.0.url', '/baby/clothing/');
     }
 
     public function test_seo_falls_back_to_the_name_and_index_follow(): void

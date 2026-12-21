@@ -175,6 +175,8 @@ export type CategoryDetail = {
   depth: number;
   image: { url: string; alt: string } | null;
   breadcrumb: Crumb[];
+  /** Visible sub-categories, in admin order. */
+  children?: { name: string; url: string; image: Image | null }[];
   seo: Seo;
   content: {
     intro_html: string | null;

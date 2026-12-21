@@ -144,7 +144,7 @@ A product or category section with nothing to show is omitted. `Cache-Control: p
 Tree of visible categories, max 3 levels: `id, name, slug, path, url, image ({url, alt} or null), children[]`. A category is visible only if it and all its ancestors are active. Cached; cleared on any category change.
 
 ### `GET /categories/{path}`
-`path` is the full category path, e.g. `baby/clothing/rompers`. Returns category, breadcrumb (every level), SEO, available filters for this category, first page of products, and the SEO content blocks:
+`path` is the full category path, e.g. `baby/clothing/rompers`. Returns category, breadcrumb (every level), visible subcategories (`children`: `[{ name, url, image }]`, empty for a leaf; the storefront shows them as links above the products), SEO, available filters for this category, first page of products, and the SEO content blocks:
 
 ```json
 "content": {
