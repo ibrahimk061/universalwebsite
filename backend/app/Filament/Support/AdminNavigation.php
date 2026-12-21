@@ -27,6 +27,9 @@ final class AdminNavigation
                 Resources\Returns\ReturnRequestResource::class,
                 Resources\BlockedPhones\BlockedPhoneResource::class,
             ]],
+            'Parties' => ['icon' => 'heroicon-o-user-group', 'items' => [
+                Resources\Customers\CustomerResource::class,
+            ]],
             'Products' => ['icon' => 'heroicon-o-cube', 'items' => [
                 self::addProduct(),
                 Resources\Products\ProductResource::class,
