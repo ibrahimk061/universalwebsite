@@ -29,6 +29,7 @@ use Illuminate\Support\Carbon;
  * @property string $currency
  * @property int $subtotal_amount
  * @property int $discount_amount
+ * @property Carbon|null $delivered_at starts the 7-day return window (D-9)
  * @property string|null $coupon_code snapshot of the applied coupon (D-7)
  * @property int $vat_amount
  * @property int $shipping_amount
@@ -65,6 +66,7 @@ class Order extends Model
             'grand_total_amount' => 'integer',
             'placed_at' => 'datetime',
             'confirmed_at' => 'datetime',
+            'delivered_at' => 'datetime',
             'cancelled_at' => 'datetime',
             'purchase_tracked_at' => 'datetime',
         ];

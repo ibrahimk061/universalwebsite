@@ -3,6 +3,7 @@
 namespace App\Providers\Filament;
 
 use App\Http\Controllers\Admin\OrderInvoiceController;
+use App\Http\Controllers\Admin\ReturnPhotoController;
 use App\Http\Middleware\RequireTwoFactorForPrivilegedStaff;
 use Filament\Auth\MultiFactor\App\AppAuthentication;
 use Filament\Http\Middleware\Authenticate;
@@ -63,6 +64,7 @@ class AdminPanelProvider extends PanelProvider
             ->authenticatedRoutes(function (): void {
                 Route::get('/orders/{order}/invoice', OrderInvoiceController::class)
                     ->where('order', '[A-Z0-9\\-]{3,20}')->name('orders.invoice');
+                Route::get('/returns/photos/{photo}', ReturnPhotoController::class)->whereNumber('photo')->name('returns.photo');
             })
             ->authMiddleware([
                 Authenticate::class,

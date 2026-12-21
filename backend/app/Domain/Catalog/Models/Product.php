@@ -40,6 +40,7 @@ use Illuminate\Database\Eloquent\Relations\MorphOne;
  * @property list<string>|null $key_features
  * @property ProductStatus $status
  * @property bool $is_featured
+ * @property bool $is_returnable false = "Not returnable" (D-9)
  * @property int|null $min_price
  * @property int|null $max_price
  * @property int $reviews_count
@@ -50,7 +51,7 @@ class Product extends Model
     /** Set only by ProductService. */
     protected $guarded = ['id', 'type', 'slug', 'min_price', 'max_price', 'reviews_count', 'rating_avg', 'vat_rate_id'];
 
-    protected $attributes = ['status' => 'draft', 'is_featured' => false];
+    protected $attributes = ['status' => 'draft', 'is_featured' => false, 'is_returnable' => true];
 
     protected function casts(): array
     {
@@ -58,6 +59,7 @@ class Product extends Model
             'type' => ProductType::class,
             'status' => ProductStatus::class,
             'is_featured' => 'boolean',
+            'is_returnable' => 'boolean',
             'key_features' => 'array',
             'min_price' => 'integer',
             'max_price' => 'integer',

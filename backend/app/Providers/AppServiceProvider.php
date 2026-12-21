@@ -17,6 +17,7 @@ use App\Domain\Media\Models\MediaFolder;
 use App\Domain\Orders\Models\BlockedPhone;
 use App\Domain\Orders\Models\Order;
 use App\Domain\Promotions\Models\Coupon;
+use App\Domain\Returns\Models\ReturnRequest;
 use App\Domain\Reviews\Models\ProductReview;
 use App\Domain\Shipping\Models\ShippingClass;
 use App\Domain\Shipping\Models\ShippingMethod;
@@ -68,6 +69,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(BlockedPhone::class, OrderPolicy::class);
         Gate::policy(AppearanceVersion::class, AppearancePolicy::class);
         Gate::policy(Order::class, OrderPolicy::class);
+        Gate::policy(ReturnRequest::class, OrderPolicy::class);
         Gate::policy(Integration::class, IntegrationPolicy::class);
         Gate::policy(IntegrationLog::class, IntegrationPolicy::class);
         foreach ([ShippingZone::class, ShippingMethod::class, ShippingClass::class] as $model) {
@@ -125,6 +127,9 @@ class AppServiceProvider extends ServiceProvider
         });
 
         // Review submissions: 10/min and 30/day per customer (spam).
+        RateLimiter::for('returns', fn (Request $request) => [
+            Limit::perHour(10)->by('returns-ip:'.$request->ip()),
+        ]);
         // Coupon guessing: per IP, and per cart token.
         RateLimiter::for('coupons', fn (Request $request) => [
             Limit::perMinute(10)->by('coupons-ip:'.$request->ip()),

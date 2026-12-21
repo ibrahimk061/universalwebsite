@@ -10,8 +10,9 @@ export async function call<T>(path: string, init: { method?: string; body?: unkn
   try {
     const res = await fetch(path, {
       method: init.method ?? "GET",
-      headers: { Accept: "application/json", ...(init.body !== undefined ? { "Content-Type": "application/json" } : {}), ...init.headers },
-      body: init.body === undefined ? undefined : JSON.stringify(init.body),
+      // FormData (file uploads) sets its own multipart Content-Type with the boundary.
+      headers: { Accept: "application/json", ...(init.body !== undefined && !(init.body instanceof FormData) ? { "Content-Type": "application/json" } : {}), ...init.headers },
+      body: init.body === undefined ? undefined : init.body instanceof FormData ? init.body : JSON.stringify(init.body),
       cache: "no-store",
     });
     const json: unknown = await res.json().catch(() => null);

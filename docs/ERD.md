@@ -253,6 +253,10 @@ change. All text columns are `utf8mb4` so Bengali text already works in any fiel
 - **coupon_targets** — `coupon_id` FK CASCADE, `target_type` (`category`/`product`), `target_id`; UNIQUE(coupon_id, target_type, target_id). Categories include their subcategories.
 - **coupon_redemptions** — `coupon_id` FK RESTRICT, `order_id` FK UNIQUE CASCADE, `user_id` nullable, `phone`, `discount_amount`; INDEX(coupon_id, phone). Cancelled orders don't count towards limits.
 - `carts.coupon_code` and `orders.coupon_code` (snapshot); `order_items.discount_amount` holds each line's share.
+- **return_requests** (built, D-9) — `reference` UNIQUE (`{order ref}-R{n}`), `order_id` FK CASCADE, `user_id` nullable SET NULL, `status` (requested/approved/rejected/refunded), `reason`, `details`, `items_amount` (paisa, paid incl. VAT after coupon share), `delivery_refundable`, `staff_note`, `rejection_reason`, `decided_by`/`decided_at`, `refund_amount`, `refund_method` (bkash/nagad/bank/cash), `refund_reference`, `refunded_by`/`refunded_at`, timestamps.
+- **return_request_items** — `return_request_id` FK CASCADE, `order_item_id` FK, `quantity`, `amount`; UNIQUE(return_request_id, order_item_id).
+- **return_request_photos** — `return_request_id` FK CASCADE, `path` (private `local` disk, `returns/{id}/…`), `mime`, `size`.
+- `products.is_returnable` (default true) and `orders.delivered_at` (set by the workflow; backfilled from status history).
 - **product_reviews** — product_id, user_id, order_item_id (verified purchase), rating 1–5, body, status (moderation).
 - **wishlists / wishlist_items**.
 - **blog_posts**, **newsletter_subscribers**. (Homepage sections and menus moved to Phase 1 under Appearance.)

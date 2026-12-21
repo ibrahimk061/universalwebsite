@@ -384,6 +384,11 @@ Same access rules as the lookup (token, or the owning customer's Bearer token; o
 
 ---
 
+### `POST /orders/{reference}/returns?t={access_token}` (customer, built, D-9)
+Same access rules as the lookup. `multipart/form-data`: `items[i][order_item_id]`, `items[i][quantity]` (0 lines are skipped, at least one > 0), `reason` (`damaged`, `wrong_item`, `not_as_described`, `size_or_fit`, `changed_mind`, `other`), `details` (optional, ≤1000, tags stripped), `photos[]` (1–3 JPEG/PNG/WebP, ≤5 MB each). Allowed only while `status = delivered` and within 7 days of `delivered_at`, for items whose product is returnable and quantities not already in a request that wasn't rejected; otherwise `422` with the message under `error.fields.items` (or `items.{i}`). Throttle `returns` (10/hour per IP). Returns `201` with the order payload.
+
+The order payload has `returns`: `{ window_ends_at, can_request, returnable: { "<order item id>": qty }, reasons: [{value,label}], requests: [{ reference ("ORD-…-R1"), status (requested/approved/rejected/refunded), status_label, reason, items: [{product_name, variant_label, quantity}], rejection_reason, refund: {amount {money}, method, at} | null, created_at }] }`, and `items[].id`. Photos are private: staff view them at `/admin/returns/photos/{id}` (orders.view). Staff approve/reject (orders.manage) and record a refund already paid by bKash/Nagad/bank/cash with a reference (orders.refund: Manager, Owner); the refund is at most the items' paid amount (after coupon share, with VAT) plus the delivery charge once when the reason is damaged or wrong item. Recording sets the order's `payment_status` to `partially_refunded` or `refunded`.
+
 ## 6. Payments (Phase 2)
 
 | Method | Path | Notes |
@@ -440,7 +445,7 @@ Rules: phones are stored as E.164 (`+8801XXXXXXXXX`); customer passwords need 8+
 |---|---|---|
 | `POST` | Next.js `/api/revalidate` | Called by Laravel queue with shared secret + tags (`appearance`, `product:{id}`, `category:{id}`, …) |
 | `GET` | Next.js `/api/preview?token=` | Enables draft preview for Appearance (signed, short-lived token) |
-| BFF | Next.js `/api/cart/`, `/api/cart/items/`, `/api/cart/items/{id}/`, `/api/cart/quote/`, `/api/orders/`, `/api/orders/{reference}/`, `/api/orders/{reference}/cancel/` (built, P1-9c), `/api/search/`, `/api/search/suggest/` (built, P1-9d; GET, no cart token, shopper IP forwarded) | The browser only talks to the storefront. These routes forward to the Laravel endpoints above, keep the cart token in an httpOnly `cart` cookie (sent as `X-Cart-Token`, never returned to the browser), add `X-Storefront-Secret` + `X-Client-IP`, whitelist request fields, and reject writes whose `Origin` is not the store or whose body is not JSON (403/415). |
+| BFF | Next.js `/api/cart/`, `/api/cart/items/`, `/api/cart/items/{id}/`, `/api/cart/quote/`, `/api/orders/`, `/api/orders/{reference}/`, `/api/orders/{reference}/cancel/` (built, P1-9c), `/api/orders/{reference}/returns/` (multipart: whitelisted fields, 1–3 photos checked for type/size before forwarding), `/api/search/`, `/api/search/suggest/` (built, P1-9d; GET, no cart token, shopper IP forwarded) | The browser only talks to the storefront. These routes forward to the Laravel endpoints above, keep the cart token in an httpOnly `cart` cookie (sent as `X-Cart-Token`, never returned to the browser), add `X-Storefront-Secret` + `X-Client-IP`, whitelist request fields, and reject writes whose `Origin` is not the store or whose body is not JSON (403/415). |
 | — | Admin | No public admin API. Filament uses Laravel services directly (blueprint §18). |
 
 ---

@@ -334,10 +334,30 @@ export type OrderView = {
   customer: { name: string; phone: string };
   address: { district: string; police_station: string; address_line: string | null; landmark: string | null } | null;
   shipping: { title: string | null; cost: Money };
-  items: { product_name: string; variant_label: string | null; sku: string; quantity: number; unit_price: Money; line_total: Money; vat_rate: string; vat: Money }[];
+  items: { id?: number; product_name: string; variant_label: string | null; sku: string; quantity: number; unit_price: Money; line_total: Money; vat_rate: string; vat: Money }[];
   totals: Required<{ [K in keyof Totals]: Money }>;
+  returns?: OrderReturns;
   timeline: { status: string; at: string | null }[];
   access_token?: string;
+};
+
+/** Returns (D-9): 7 days after delivery, staff approve, refunds recorded by staff. */
+export type OrderReturns = {
+  window_ends_at: string | null;
+  can_request: boolean;
+  /** order item id => quantity that can still be returned */
+  returnable: Record<string, number>;
+  reasons: { value: string; label: string }[];
+  requests: {
+    reference: string;
+    status: "requested" | "approved" | "rejected" | "refunded";
+    status_label: string;
+    reason: string;
+    items: { product_name: string; variant_label: string | null; quantity: number }[];
+    rejection_reason: string | null;
+    refund: { amount: Money; method: string; at: string | null } | null;
+    created_at: string;
+  }[];
 };
 
 export type ApiErrorEnvelope = { error: { code: string; message: string; fields?: Record<string, string[]>; details?: Record<string, unknown> } };

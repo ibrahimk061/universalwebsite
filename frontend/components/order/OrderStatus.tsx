@@ -7,6 +7,7 @@ import type { OrderView } from "@/lib/api/types";
 import { call } from "@/lib/cart-client";
 import { consentServerSnapshot, consentSnapshot, subscribeConsent, track } from "@/lib/tracking/client";
 import { purchaseParams } from "@/lib/tracking/events";
+import { OrderReturns } from "./OrderReturns";
 
 export const STATUS: Record<string, string> = {
   pending: "Received, waiting for our call",
@@ -164,6 +165,7 @@ export function OrderStatus() {
           </Link>
         </aside>
       </div>
+      <OrderReturns order={order} endpoint={`${base}returns/${query}`} onChange={setOrder} />
     </div>
   );
 }
