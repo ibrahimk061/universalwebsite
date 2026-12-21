@@ -10,6 +10,7 @@ use App\Domain\Catalog\Services\CategoryService;
 use App\Domain\Catalog\Services\ProductService;
 use App\Domain\Identity\Enums\StaffRole;
 use App\Domain\Media\Models\Media;
+use App\Domain\Reviews\Models\ProductReview;
 use App\Filament\Pages\Appearance\BannersPage;
 use App\Filament\Pages\Appearance\SectionsPage;
 use App\Models\User;
@@ -147,6 +148,8 @@ class SectionsBannersTest extends TestCase
             [$this->section('offer_banners', ['items' => [['image_media_id' => $img, 'link' => '/a/'], ['image_media_id' => $img, 'link' => 'javascript:alert(1)']]])],
             [$this->section('deal_countdown', ['source' => 'manual', 'product_ids' => []])],
             [$this->section('deal_countdown', ['source' => 'sale', 'limit' => 50])],
+            [$this->section('product_reviews', ['limit' => 2])],
+            [$this->section('product_reviews', ['variant' => 'masonry', 'limit' => 6])],
             [$this->section('nope', [])],
         ] as $bad) {
             try {
@@ -291,6 +294,38 @@ class SectionsBannersTest extends TestCase
         $r = $this->getJson('/api/v1/sections?page=home')->assertOk();
         $this->assertSame(['Item SOON', 'Item LATER'], $names($r, 0));
         Carbon::setTestNow();
+    }
+
+    public function test_product_reviews_section_shows_only_approved_reviews_of_live_products_newest_first(): void
+    {
+        $this->service->saveSections([$this->section('product_reviews', ['title' => 'What parents say', 'variant' => 'carousel', 'limit' => 3])], $this->owner);
+        $this->service->publish($this->owner);
+        // Nothing approved yet: the section is left out rather than shown empty.
+        $this->getJson('/api/v1/sections?page=home')->assertOk()->assertJsonCount(0, 'data');
+
+        $live = $this->product('LIVE');
+        $draft = $this->product('DRAFT', ['status' => 'draft']);
+        $review = function (int $product, string $status, string $at, string $name) {
+            $user = User::factory()->create(['name' => $name]);
+            $r = ProductReview::forceCreate(['product_id' => $product, 'user_id' => $user->id, 'rating' => 5, 'title' => null, 'body' => 'Soft and well made.', 'status' => $status]);
+            $r->forceFill(['created_at' => $at])->save();
+        };
+        $review($live, 'approved', '2026-12-01 10:00:00', 'Old Review');
+        $review($live, 'approved', '2026-12-10 10:00:00', 'Rina Khatun');
+        $review($live, 'pending', '2026-12-15 10:00:00', 'Pending Person');
+        $review($live, 'rejected', '2026-12-15 10:00:00', 'Rejected Person');
+        $review($draft, 'approved', '2026-12-16 10:00:00', 'Draft Product');
+
+        $r = $this->getJson('/api/v1/sections?page=home')->assertOk()
+            ->assertJsonPath('data.0.type', 'product_reviews')
+            ->assertJsonPath('data.0.variant', 'carousel')
+            ->assertJsonCount(2, 'data.0.reviews')
+            ->assertJsonPath('data.0.reviews.0.author', 'Rina K.')
+            ->assertJsonPath('data.0.reviews.0.verified_buyer', true)
+            ->assertJsonPath('data.0.reviews.0.product.name', 'Item LIVE');
+        $this->assertStringNotContainsString('Pending', $r->getContent());
+        $this->assertStringNotContainsString('Draft Product', $r->getContent());
+        $this->assertStringNotContainsString('user_id', $r->getContent());
     }
 
     public function test_banners_are_validated_scheduled_and_resolved(): void

@@ -207,6 +207,10 @@ class SectionsPage extends AppearancePage
                     TextInput::make('text')->maxLength(120),
                 ])->columns(3)->minItems(1)->maxItems(6)->defaultItems(3)->reorderable(),
             ],
+            'product_reviews' => [
+                TextInput::make('limit')->label('How many reviews')->numeric()->integer()->minValue(3)->maxValue(12)->default(6)->required()
+                    ->helperText('Shows the newest reviews that staff approved in Catalog → Reviews. The section is hidden until there is at least one.'),
+            ],
             'testimonials' => [
                 Repeater::make('items')->label('Reviews')
                     ->helperText('Only real reviews from real customers, with their permission. Never write or edit reviews yourself.')

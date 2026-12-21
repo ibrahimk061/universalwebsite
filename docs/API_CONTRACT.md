@@ -132,6 +132,7 @@ Enabled, in-schedule sections of the published version (or the draft with `?prev
 | `brand_showcase` | `brands[{id, name, link, logo{url, alt}}]` in staff order; variants `strip`, `grid`; only active brands with a logo; section dropped when none qualify |
 | `service_cards` | `cards[{icon, title, text}]` |
 | `testimonials` | `items[{name, location, quote}]` (real customer quotes entered by staff); variants `default` (cards grid), `carousel`, `quote` (one large quote per slide) |
+| `product_reviews` | `reviews[{id, author, verified_buyer, rating, title, body, created_at, product{name, url, image}}]`: newest **approved** reviews of published products (setting `limit` 3–12); variants `grid`, `carousel`; dropped when there are none |
 | `video` | `url` (https YouTube/Vimeo only) |
 | `rich_text` | `html` (sanitised) |
 | `faq` | `items[{question, answer}]` (answer sanitised HTML; storefront emits FAQPage JSON-LD) |
