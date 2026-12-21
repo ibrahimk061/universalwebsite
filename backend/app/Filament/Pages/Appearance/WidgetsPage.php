@@ -11,6 +11,7 @@ use Filament\Forms\Components\Builder\Block;
 use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\RichEditor;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
@@ -91,12 +92,19 @@ class WidgetsPage extends AppearancePage
                 [$title()],
                 array_map(fn (string $key, string $label) => TextInput::make($key)->label($label)->url()->maxLength(500)->placeholder('https://…'),
                     array_keys(Widgets::SOCIAL), Widgets::SOCIAL),
+                [Select::make('look')->label('Icon style')->options(Widgets::SOCIAL_LOOKS)->default('outline')->selectablePlaceholder(false)],
             ))->columns(2),
             Block::make('payment_icons')->label(Widgets::TYPES['payment_icons'])->icon(Heroicon::OutlinedCreditCard)->schema([
                 $title(),
                 CheckboxList::make('icons')->options(Widgets::PAYMENT_ICONS)->columns(3)
                     ->helperText('Only tick methods and couriers the store really uses.'),
             ]),
+            Block::make('app_links')->label(Widgets::TYPES['app_links'])->icon(Heroicon::OutlinedDevicePhoneMobile)->schema([
+                $title()->placeholder('Download our app'),
+                TextInput::make('text')->label('Short text')->maxLength(160),
+                TextInput::make('google_play')->label(Widgets::APP_STORES['google_play'])->url()->maxLength(500)->placeholder('https://play.google.com/store/apps/details?id=…'),
+                TextInput::make('app_store')->label(Widgets::APP_STORES['app_store'])->url()->maxLength(500)->placeholder('https://apps.apple.com/…'),
+            ])->columns(2),
         ];
     }
 

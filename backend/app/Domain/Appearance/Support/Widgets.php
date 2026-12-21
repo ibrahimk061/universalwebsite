@@ -28,9 +28,16 @@ final class Widgets
         'contact' => 'Contact details',
         'social' => 'Social links',
         'payment_icons' => 'Payment and delivery icons',
+        'app_links' => 'Mobile app links',
     ];
 
-    public const SOCIAL = ['facebook' => 'Facebook', 'instagram' => 'Instagram', 'youtube' => 'YouTube', 'tiktok' => 'TikTok', 'linkedin' => 'LinkedIn', 'pinterest' => 'Pinterest'];
+    public const SOCIAL = ['facebook' => 'Facebook', 'instagram' => 'Instagram', 'youtube' => 'YouTube', 'tiktok' => 'TikTok', 'x' => 'X (Twitter)', 'linkedin' => 'LinkedIn', 'pinterest' => 'Pinterest', 'whatsapp' => 'WhatsApp'];
+
+    /** outline = theme colour rings; filled = each network's own colour. */
+    public const SOCIAL_LOOKS = ['outline' => 'Outline (theme colour)', 'filled' => 'Filled (network colours)'];
+
+    /** App store links: shown as text badges (no store artwork is bundled). */
+    public const APP_STORES = ['google_play' => 'Google Play link', 'app_store' => 'App Store link'];
 
     public const PAYMENT_ICONS = [
         'cod' => 'Cash on delivery', 'bkash' => 'bKash', 'nagad' => 'Nagad', 'rocket' => 'Rocket',
@@ -83,6 +90,7 @@ final class Widgets
             'contact' => self::contact($data, $field),
             'social' => self::social($data, $field),
             'payment_icons' => ['icons' => array_values(array_intersect(array_keys(self::PAYMENT_ICONS), (array) ($data['icons'] ?? [])))],
+            'app_links' => self::appLinks($data, $field),
         };
 
         return ['type' => $type, 'data' => ['title' => $title === '' ? null : $title] + $settings];
@@ -151,6 +159,33 @@ final class Widgets
                 throw new AppearanceRuleViolation('Social links must start with https://.', "{$field}.{$key}");
             }
             $out[$key] = $url === '' ? null : $url;
+        }
+        $look = $data['look'] ?? 'outline';
+        $out['look'] = is_string($look) && array_key_exists($look, self::SOCIAL_LOOKS) ? $look : 'outline';
+
+        return $out;
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array<string, string|null>
+     */
+    private static function appLinks(array $data, string $field): array
+    {
+        $text = trim(strip_tags((string) ($data['text'] ?? '')));
+        if (mb_strlen($text) > 160) {
+            throw new AppearanceRuleViolation('Use up to 160 characters.', "{$field}.text");
+        }
+        $out = ['text' => $text === '' ? null : $text];
+        foreach (array_keys(self::APP_STORES) as $key) {
+            $url = trim((string) ($data[$key] ?? ''));
+            if ($url !== '' && ! SafeUrl::isHttps($url)) {
+                throw new AppearanceRuleViolation('App links must start with https://.', "{$field}.{$key}");
+            }
+            $out[$key] = $url === '' ? null : $url;
+        }
+        if ($out['google_play'] === null && $out['app_store'] === null) {
+            throw new AppearanceRuleViolation('Add at least one app link.', "{$field}.google_play");
         }
 
         return $out;

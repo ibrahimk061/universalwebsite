@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { cacheLife } from "next/cache";
 import { Icon } from "@/components/ui/Icon";
 import { SmartLink } from "@/components/ui/SmartLink";
@@ -12,8 +12,22 @@ const SOCIAL: Record<SocialNetwork, string> = {
   instagram: "Instagram",
   youtube: "YouTube",
   tiktok: "TikTok",
+  x: "X",
   linkedin: "LinkedIn",
   pinterest: "Pinterest",
+  whatsapp: "WhatsApp",
+};
+
+// Network colours for the "filled" social look; white icons keep at least 3:1 contrast on each.
+const SOCIAL_FILL: Record<SocialNetwork, string> = {
+  facebook: "#1877F2",
+  instagram: "#C13584",
+  youtube: "#E00000",
+  tiktok: "#000000",
+  x: "#000000",
+  linkedin: "#0A66C2",
+  pinterest: "#E60023",
+  whatsapp: "#128C7E",
 };
 
 // Labels only: no third-party logos are bundled. Staff pick which ones apply.
@@ -90,7 +104,10 @@ export async function Footer({ appearance, storeName }: { appearance: Appearance
   let body: ReactNode = null;
   if (style === "brand") {
     body = (
-      <div className="mx-auto grid max-w-7xl gap-8 px-4 py-12 md:grid-cols-2 lg:grid-cols-[minmax(0,1.6fr)_repeat(3,minmax(0,1fr))]">
+      <div
+        style={{ "--footer-cols": Math.max(columns.length, 1) } as CSSProperties}
+        className="mx-auto grid max-w-7xl gap-8 px-4 py-12 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.5fr)_repeat(var(--footer-cols),minmax(0,1fr))]"
+      >
         <div className="space-y-5">
           {logo}
           {widgets.footer_1?.map((widget, j) => (
@@ -236,6 +253,7 @@ function FooterWidget({ widget, compact = false }: { widget: Widget; compact?: b
       const links = (Object.keys(SOCIAL) as SocialNetwork[])
         .map((network) => ({ network, href: safeHref(widget.data[network] ?? null) }))
         .filter((l): l is { network: SocialNetwork; href: string } => l.href !== null);
+      const filled = widget.data.look === "filled";
       return links.length === 0 ? null : (
         <section>
           {title}
@@ -246,7 +264,12 @@ function FooterWidget({ widget, compact = false }: { widget: Widget; compact?: b
                   href={href}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex size-10 items-center justify-center rounded-full border border-current text-primary hover:bg-primary hover:text-on-primary"
+                  style={filled ? { backgroundColor: SOCIAL_FILL[network] } : undefined}
+                  className={
+                    filled
+                      ? "flex size-10 items-center justify-center rounded-full text-white transition hover:opacity-85"
+                      : "flex size-10 items-center justify-center rounded-full border border-current text-primary hover:bg-primary hover:text-on-primary"
+                  }
                 >
                   <Icon name={network} />
                   <span className="sr-only">{SOCIAL[network]}</span>
@@ -270,5 +293,36 @@ function FooterWidget({ widget, compact = false }: { widget: Widget; compact?: b
           </ul>
         </section>
       );
+    case "app_links": {
+      // Text badges, not the stores' artwork: no third-party logos are bundled.
+      const stores = [
+        { href: safeHref(widget.data.google_play), small: "Get it on", name: "Google Play", icon: "play" },
+        { href: safeHref(widget.data.app_store), small: "Download on the", name: "App Store", icon: "smartphone" },
+      ].filter((s): s is { href: string; small: string; name: string; icon: string } => s.href !== null);
+      return stores.length === 0 ? null : (
+        <section>
+          {title}
+          {widget.data.text && <p className="mb-4 text-sm text-muted">{widget.data.text}</p>}
+          <ul className="flex flex-wrap gap-3">
+            {stores.map((store) => (
+              <li key={store.name}>
+                <a
+                  href={store.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex min-h-11 items-center gap-2 rounded-ctl bg-black px-3 py-1.5 text-white ring-1 ring-white/30 transition hover:opacity-85"
+                >
+                  <Icon name={store.icon} className="size-5 shrink-0" />
+                  <span className="flex flex-col leading-tight">
+                    <span className="text-[0.625rem] uppercase tracking-wide">{store.small}</span>
+                    <span className="text-sm font-semibold">{store.name}</span>
+                  </span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      );
+    }
   }
 }
