@@ -2,6 +2,7 @@
 
 namespace App\Providers\Filament;
 
+use App\Filament\Support\AdminNavigation;
 use App\Http\Controllers\Admin\OrderInvoiceController;
 use App\Http\Controllers\Admin\ReturnPhotoController;
 use App\Http\Middleware\RequireTwoFactorForPrivilegedStaff;
@@ -10,11 +11,13 @@ use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
+use Filament\Navigation\NavigationBuilder;
 use Filament\Pages\Dashboard;
 use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
 use Filament\Support\Enums\Width;
+use Filament\View\PanelsRenderHook;
 use Filament\Widgets\AccountWidget;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
@@ -40,7 +43,9 @@ class AdminPanelProvider extends PanelProvider
             // Two-factor (authenticator app) for staff; mandatory for Owner and Manager.
             ->multiFactorAuthentication([AppAuthentication::make()->recoverable()], isRequired: true)
             ->multiFactorAuthenticationRequiredMiddlewareName(RequireTwoFactorForPrivilegedStaff::class)
-            ->navigationGroups(['Orders', 'Catalog', 'Media', 'Appearance', 'Content', 'Marketing', 'Delivery', 'Integrations', 'Settings', 'Staff & Security'])
+            ->navigation(fn (NavigationBuilder $builder): NavigationBuilder => AdminNavigation::build($builder))
+            ->sidebarCollapsibleOnDesktop()
+            ->renderHook(PanelsRenderHook::BODY_END, fn () => AdminNavigation::openActiveSectionScript())
             ->colors([
                 'primary' => Color::Amber,
             ])
