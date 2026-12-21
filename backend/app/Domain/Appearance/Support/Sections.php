@@ -32,7 +32,7 @@ final class Sections
         'category_tabs' => ['Products by category (tabs)', ['grid', 'carousel']],
         'brand_showcase' => ['Brand logos', ['strip', 'grid']],
         'service_cards' => ['Service cards', ['default']],
-        'testimonials' => ['Customer reviews', ['default']],
+        'testimonials' => ['Customer reviews', ['default', 'carousel', 'quote']],
         'video' => ['Video', ['default']],
         'rich_text' => ['Text block (SEO)', ['default']],
         'faq' => ['FAQ', ['default']],

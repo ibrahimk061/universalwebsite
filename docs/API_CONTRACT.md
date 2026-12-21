@@ -131,7 +131,7 @@ Enabled, in-schedule sections of the published version (or the draft with `?prev
 | `category_tabs` | `tabs[{id, name, url, products[ProductCard]}]` in staff order; variants `grid`, `carousel`; hidden or empty categories dropped; section dropped when no tab is left |
 | `brand_showcase` | `brands[{id, name, link, logo{url, alt}}]` in staff order; variants `strip`, `grid`; only active brands with a logo; section dropped when none qualify |
 | `service_cards` | `cards[{icon, title, text}]` |
-| `testimonials` | `items[{name, location, quote}]` (real customer quotes entered by staff) |
+| `testimonials` | `items[{name, location, quote}]` (real customer quotes entered by staff); variants `default` (cards grid), `carousel`, `quote` (one large quote per slide) |
 | `video` | `url` (https YouTube/Vimeo only) |
 | `rich_text` | `html` (sanitised) |
 | `faq` | `items[{question, answer}]` (answer sanitised HTML; storefront emits FAQPage JSON-LD) |

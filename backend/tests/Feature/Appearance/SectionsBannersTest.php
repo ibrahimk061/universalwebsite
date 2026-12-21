@@ -135,6 +135,7 @@ class SectionsBannersTest extends TestCase
             [$this->section('brand_showcase', ['items' => [['brand_id' => 999]]])],
             [$this->section('brand_showcase', ['items' => [['brand_id' => $this->brand('Dup')->id], ['brand_id' => Brand::query()->value('id')]]])],
             [$this->section('brand_showcase', ['items' => [['brand_id' => Brand::query()->value('id'), 'link' => 'javascript:alert(1)']]])],
+            [$this->section('testimonials', ['variant' => 'marquee', 'items' => [['name' => 'A', 'quote' => 'Good']]])],
             [$this->section('category_tabs', ['category_ids' => [$this->baby->id]])],
             [$this->section('category_tabs', ['category_ids' => [$this->baby->id, 999]])],
             [$this->section('category_tabs', ['category_ids' => [$this->baby->id, $this->baby->id]])],
@@ -154,8 +155,12 @@ class SectionsBannersTest extends TestCase
             } catch (AppearanceRuleViolation) {
             }
         }
-        $this->service->saveSections([$this->section('video', ['url' => 'https://www.youtube.com/watch?v=abc'])], $this->owner);
-        $this->assertCount(1, $this->service->draftData()['sections']);
+        $this->service->saveSections([
+            $this->section('video', ['url' => 'https://www.youtube.com/watch?v=abc']),
+            $this->section('testimonials', ['variant' => 'quote', 'items' => [['name' => 'Rina', 'quote' => 'Soft and well made.']]]),
+        ], $this->owner);
+        $this->assertCount(2, $this->service->draftData()['sections']);
+        $this->assertSame('quote', $this->service->draftData()['sections'][1]['data']['variant']);
     }
 
     private function brand(string $name, ?string $logo = 'brands/logo.png', bool $active = true): Brand
