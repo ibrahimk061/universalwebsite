@@ -19,10 +19,7 @@
         "drawer"
     ],
     "product_card_styles": ["compact",  "soft",  "centered"],
-    "footer_styles": [
-        "columns",
-        "minimal"
-    ],
+    "footer_styles": ["columns",  "minimal",  "brand",  "centered"],
     "fonts": [
         "Merriweather",
         "Lora",

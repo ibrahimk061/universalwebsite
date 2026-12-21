@@ -22,7 +22,7 @@ database, admin, domain and active theme. Multi-store tenancy in one install sta
 | `books` | Books | **Built (Phase 2A):** oxblood `#7A2E2E` + slate on paper `#FBF7F0`, Merriweather headings + Lora body, compact cards, dropdown menu |
 | `gadgets` | Gadgets & accessories | **Built (Phase 2A):** violet `#6D28D9` + teal, yellow accent, Poppins, rounded soft cards, mega menu |
 | `organic-food` | Organic food & grocery | **Built (Phase 2A):** leaf green `#2F6B3A` + earth brown, honey accent on pale sage, Nunito, compact cards, dropdown menu |
-| `cosmetics` | Cosmetics, beauty & personal care | **Built (2026-12-21, owner request):** berry `#8E3B5B` + plum, blush accent on warm `#FFF8F6`, Lora headings + Poppins body, rounded corners, centred logo, centred product cards, mega menu. Product data via attribute sets (shade, skin type, volume, ingredients); claims such as "dermatologist tested", "halal", "cruelty-free" or "organic" only from real supplier/certificate data |
+| `cosmetics` | Cosmetics, beauty & personal care | **Built (2026-12-21, owner request):** berry `#8E3B5B` + plum, blush accent on warm `#FFF8F6`, Lora headings + Poppins body, rounded corners, centred logo, centred product cards, mega menu, brand footer. Product data via attribute sets (shade, skin type, volume, ingredients); claims such as "dermatologist tested", "halal", "cruelty-free" or "organic" only from real supplier/certificate data |
 
 ### 1.1 What a theme is
 
@@ -58,7 +58,7 @@ preview.png           thumbnail for the Themes page
   "header_styles": ["classic", "centered-logo", "inline"],
   "menu_styles": ["dropdown", "mega", "drawer"],
   "product_card_styles": ["soft", "compact", "centered"],
-  "footer_styles": ["columns", "minimal"],
+  "footer_styles": ["columns", "minimal", "brand", "centered"],
   "section_variants": { "hero-slider-promo": ["default", "compact"], "category-showcase": ["circles", "tiles"] },
   "fonts": ["Nunito", "Hind Siliguri"],
   "default_tokens": "tokens.ts",
@@ -109,6 +109,7 @@ Navigation group **Appearance**, matching the owner's reference screenshots:
 
 - **Header layout** (`header_style`, from the theme's list): `classic` (logo, search, icons; menu row below), `centered-logo` (search, logo, icons; menu row below), `inline` (logo, menu and icons on one row; the search box joins the row from 1280px wide, below it otherwise).
 - **Header colour** (`header_color`): `light`, `primary` or `dark` (secondary colour). Only the logo row is coloured; the storefront swaps the colour tokens inside it (`.hdr-primary`/`.hdr-dark` in `globals.css`) and resets them for the search box, menu panels and the mobile menu (`.hdr-reset`). Both coloured options rely on the white-text contrast that Design already checks.
+- **Footer builder**: content comes from Widgets (`footer_1`…`footer_4`, `footer_bottom`) and Menus (`footer_1`…`footer_3`); Design picks the **footer style** (`columns`, `brand` = logo + first widget area in a wide first column, `centered`, `minimal`) and **footer colour** (`footer_color`: `light`, `primary`, `dark`, same token swap as the header, on an inner wrapper so the token copy on `<footer>` never loops).
 - **Sticky header** (`header_sticky`): the header stays at the top while scrolling; the top bar scrolls away. A theme preset keeps this choice.
 - The **top bar** comes from the Top bar menu plus "Top promo bar" banners (Appearance → Menus / Banners).
 

@@ -7,7 +7,7 @@
     "header_styles": ["classic", "centered-logo", "inline"],
     "menu_styles": ["dropdown", "mega", "drawer"],
     "product_card_styles": ["soft",  "compact",  "centered"],
-    "footer_styles": ["columns", "minimal"],
+    "footer_styles": ["columns",  "minimal",  "brand",  "centered"],
     "fonts": ["Nunito", "Hind Siliguri"],
     "default_design": {
         "colors": {

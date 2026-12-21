@@ -66,6 +66,7 @@ export type Design = {
   header_style: string;
   header_color: "light" | "primary" | "dark";
   header_sticky: boolean;
+  footer_color?: "light" | "primary" | "dark";
   menu_style: string;
   footer_style: string;
   product_card_style: string;

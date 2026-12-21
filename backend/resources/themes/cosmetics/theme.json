@@ -27,8 +27,10 @@
         "compact"
     ],
     "footer_styles": [
+        "brand",
         "minimal",
-        "columns"
+        "columns",
+        "centered"
     ],
     "fonts": [
         "Lora",
@@ -56,7 +58,7 @@
         "button_style": "solid",
         "header_style": "centered-logo",
         "menu_style": "mega",
-        "footer_style": "minimal",
+        "footer_style": "brand",
         "product_card_style": "centered"
     }
 }
