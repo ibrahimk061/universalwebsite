@@ -52,6 +52,10 @@ class ProductController extends Controller
         $primary = $product->primary_category_id === null ? null : $this->categories->visible()->get($product->primary_category_id);
         $breadcrumb = $primary === null ? [] : $this->categories->breadcrumb($primary);
 
-        return new ProductDetailResource($product, $breadcrumb);
+        // Related: other live products from the same (deepest) category, for shoppers and internal links.
+        $related = $primary === null ? [] : $this->listing->query(['category' => $primary])
+            ->whereKeyNot($product->id)->with(ProductListing::cardRelations())->latest('id')->limit(8)->get()->all();
+
+        return new ProductDetailResource($product, $breadcrumb, $related);
     }
 }

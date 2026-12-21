@@ -159,6 +159,12 @@ class ProductForm
                 Tab::make('Page content')->schema([
                     RichEditor::make('intro_html')->label('Top intro')->toolbarButtons(CategoryForm::TOOLBAR)->fileAttachments(false),
                     RichEditor::make('bottom_content_html')->label('Bottom content')->toolbarButtons(CategoryForm::TOOLBAR)->fileAttachments(false),
+                    RichEditor::make('shipping_return_html')->label('Shipping & Return tab (optional)')
+                        ->helperText('Only if this product differs. Empty shows the store-wide page chosen in Settings → Business settings.')
+                        ->toolbarButtons(CategoryForm::TOOLBAR)->fileAttachments(false),
+                    RichEditor::make('warranty_html')->label('Warranty & After Sales Support tab (optional)')
+                        ->helperText('Write only the warranty the supplier really gives. Empty shows the store-wide page.')
+                        ->toolbarButtons(CategoryForm::TOOLBAR)->fileAttachments(false),
                     Repeater::make('faqs')->label('FAQ')->relationship()
                         ->defaultItems(0)->addActionLabel('Add question')
                         ->orderColumn('sort_order')->reorderable()->collapsible()

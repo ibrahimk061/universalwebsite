@@ -35,6 +35,8 @@ use Illuminate\Database\Eloquent\Relations\MorphOne;
  * @property string|null $intro_html
  * @property string|null $description_html
  * @property string|null $bottom_content_html
+ * @property string|null $shipping_return_html
+ * @property string|null $warranty_html
  * @property list<string>|null $key_features
  * @property ProductStatus $status
  * @property bool $is_featured
@@ -72,6 +74,8 @@ class Product extends Model
             $product->intro_html = RichText::clean($product->intro_html);
             $product->description_html = RichText::clean($product->description_html);
             $product->bottom_content_html = RichText::clean($product->bottom_content_html);
+            $product->shipping_return_html = RichText::clean($product->shipping_return_html);
+            $product->warranty_html = RichText::clean($product->warranty_html);
             $product->short_description = $product->short_description === null ? null : trim(strip_tags($product->short_description));
         });
     }

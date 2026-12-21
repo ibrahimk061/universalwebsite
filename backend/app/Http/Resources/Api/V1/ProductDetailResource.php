@@ -24,8 +24,11 @@ use Illuminate\Http\Resources\Json\JsonResource;
  */
 class ProductDetailResource extends JsonResource
 {
-    /** @param list<Category> $breadcrumb */
-    public function __construct(Product $product, private readonly array $breadcrumb)
+    /**
+     * @param  list<Category>  $breadcrumb
+     * @param  list<Product>  $related
+     */
+    public function __construct(Product $product, private readonly array $breadcrumb, private readonly array $related = [])
     {
         parent::__construct($product);
     }
@@ -76,7 +79,7 @@ class ProductDetailResource extends JsonResource
                     'quantity' => $b->quantity,
                 ])->values()->all()
                 : null,
-            'related' => [],
+            'related' => array_map(fn (Product $r) => ProductPayload::card($r), $this->related),
             'seo' => [
                 'title' => $seo?->meta_title ?: $p->name,
                 'description' => $seo?->meta_description ?: $p->short_description,
@@ -91,6 +94,11 @@ class ProductDetailResource extends JsonResource
                 'faqs' => $p->faqs->where('is_active', true)
                     ->map(fn (Faq $f) => ['question' => $f->question, 'answer_html' => RichText::clean($f->answer_html) ?? ''])
                     ->values()->all(),
+            ],
+            // Tabs: this product's own text, else the store-wide page from Business settings; null hides the tab.
+            'tabs' => [
+                'shipping_return' => $this->tab($p->shipping_return_html, BusinessSettings::PRODUCT_SHIPPING_PAGE),
+                'warranty' => $this->tab($p->warranty_html, BusinessSettings::PRODUCT_WARRANTY_PAGE),
             ],
             // Approved reviews from verified buyers only; null when there are none. Never fabricated.
             'rating' => ProductPayload::rating($p),
@@ -144,5 +152,20 @@ class ProductDetailResource extends JsonResource
             ->sortBy('sort')
             ->map(fn (array $s) => ['name' => $s['name'], 'value' => $s['value']])
             ->values()->all();
+    }
+
+    /**
+     * @return array{html: string, page_url: string|null}|null
+     */
+    private function tab(?string $own, string $settingKey): ?array
+    {
+        $html = RichText::clean($own);
+        if ($html !== null && trim(strip_tags($html)) !== '') {
+            return ['html' => $html, 'page_url' => null];
+        }
+        $page = app(BusinessSettings::class)->page($settingKey);
+        $html = RichText::clean($page?->body_html);
+
+        return $page === null || $html === null || trim(strip_tags($html)) === '' ? null : ['html' => $html, 'page_url' => $page->url()];
     }
 }

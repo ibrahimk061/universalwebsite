@@ -37,7 +37,7 @@ final class ProductService
 
     private const PRODUCT_FIELDS = [
         'name', 'brand_id', 'attribute_set_id', 'short_description', 'intro_html', 'description_html',
-        'bottom_content_html', 'key_features', 'care_instructions', 'age_guidance', 'is_featured',
+        'bottom_content_html', 'shipping_return_html', 'warranty_html', 'key_features', 'care_instructions', 'age_guidance', 'is_featured',
         'weight_grams', 'length_mm', 'width_mm', 'height_mm', 'shipping_class_id',
     ];
 

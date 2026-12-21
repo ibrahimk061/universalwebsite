@@ -82,8 +82,8 @@ export default async function CatalogPage({ params }: PageProps<"/[...path]">) {
 
   if (target.kind === "product") {
     // Reviews are extra: if they fail to load the product page still renders.
-    const reviews = await getReviews(target.data.slug).catch(() => null);
-    return <ProductView product={target.data} siteUrl={siteUrl} reviews={reviews} />;
+    const [reviews, appearance] = await Promise.all([getReviews(target.data.slug).catch(() => null), getAppearance()]);
+    return <ProductView product={target.data} siteUrl={siteUrl} reviews={reviews} cardStyle={appearance?.design.product_card_style ?? "soft"} />;
   }
   if (target.kind === "page") {
     return <ContentPageView page={target.data} siteUrl={siteUrl} />;
