@@ -80,7 +80,9 @@ class DesignPage extends AppearancePage
                 Toggle::make('header_sticky')->label('Keep the header visible while scrolling (sticky)'),
                 Select::make('menu_style')->label('Main menu')->options($registry->options($theme, 'menu_styles'))->required(),
                 Select::make('product_card_style')->label('Product cards')->options($registry->options($theme, 'product_card_styles'))->required(),
-                Select::make('footer_style')->label('Footer')->options($registry->options($theme, 'footer_styles'))->required(),
+                Select::make('footer_style')->label('Footer')->options($registry->options($theme, 'footer_styles'))->required()
+                    ->helperText('Columns: widget and menu columns. Brand: logo and first widget area in a wide first column. Centred: everything centred. Minimal: one centred row.'),
+                Select::make('footer_color')->label('Footer colour')->options(AppearanceService::FOOTER_COLORS)->default('light')->required(),
             ])->columns(2),
             Section::make('Logo and icon')->schema([
                 $image('logo_media_id', 'Logo'),
