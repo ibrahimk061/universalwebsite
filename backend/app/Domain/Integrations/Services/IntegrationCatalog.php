@@ -97,15 +97,16 @@ final class IntegrationCatalog
             ]),
 
             // Marketing & tracking (docs/TRACKING.md)
-            new IntegrationProvider('google_tag_manager', C::Marketing, 'Google Tag Manager', 'Loads the dataLayer tags on the store.', [
-                F::text('container_id', 'Container ID', true, 'GTM-XXXXXXX'),
+            // When Tag Manager is on, the store loads only GTM; add GA4 and the Pixel as tags inside it.
+            new IntegrationProvider('google_tag_manager', C::Marketing, 'Google Tag Manager', 'Loads the dataLayer tags on the store. When on, GA4 and Pixel below are not loaded directly: add them as tags in GTM.', [
+                F::text('container_id', 'Container ID', true, 'GTM-XXXXXXX', '/^GTM-[A-Z0-9]{4,12}$/'),
             ]),
-            new IntegrationProvider('google_analytics', C::Marketing, 'Google Analytics 4', 'Website analytics and e-commerce events.', [
-                F::text('measurement_id', 'Measurement ID', true, 'G-XXXXXXXXXX'),
+            new IntegrationProvider('google_analytics', C::Marketing, 'Google Analytics 4', 'Website analytics and e-commerce events (loaded directly only when Tag Manager is off).', [
+                F::text('measurement_id', 'Measurement ID', true, 'G-XXXXXXXXXX', '/^G-[A-Z0-9]{4,16}$/'),
                 F::secret('api_secret', 'Measurement Protocol API secret', required: false),
             ]),
-            new IntegrationProvider('facebook_pixel', C::Marketing, 'Facebook Pixel + Conversions API', 'Conversions and retargeting.', [
-                F::text('pixel_id', 'Pixel ID', true), F::secret('access_token', 'Conversions API token', required: false),
+            new IntegrationProvider('facebook_pixel', C::Marketing, 'Facebook Pixel + Conversions API', 'Conversions and retargeting (Pixel loaded directly only when Tag Manager is off).', [
+                F::text('pixel_id', 'Pixel ID', true, 'Numbers only, from Events Manager.', '/^[0-9]{8,20}$/'), F::secret('access_token', 'Conversions API token', required: false),
                 F::text('test_event_code', 'Test event code', help: 'Only while testing in Events Manager.'),
             ]),
         ];

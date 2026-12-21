@@ -5,6 +5,7 @@ import { Header } from "@/components/layout/Header";
 import { PopupBanners } from "@/components/layout/PopupBanner";
 import { PreviewBar } from "@/components/layout/PreviewBar";
 import { TopBar } from "@/components/layout/TopBar";
+import { Tracking } from "@/components/tracking/Tracking";
 import { getAppearance } from "@/lib/appearance";
 import { readServerEnv } from "@/lib/env";
 import { fontVariables } from "@/lib/fonts";
@@ -76,6 +77,11 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
         <Suspense fallback={null}>
           <PopupBanners banners={banners.filter((b) => b.kind === "popup")} />
         </Suspense>
+        {appearance?.tracking && !appearance.preview && (
+          <Suspense fallback={null}>
+            <Tracking config={appearance.tracking} />
+          </Suspense>
+        )}
       </body>
     </html>
   );

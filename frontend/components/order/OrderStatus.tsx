@@ -2,9 +2,11 @@
 
 import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { OrderView } from "@/lib/api/types";
 import { call } from "@/lib/cart-client";
+import { consentServerSnapshot, consentSnapshot, subscribeConsent, track } from "@/lib/tracking/client";
+import { purchaseParams } from "@/lib/tracking/events";
 
 export const STATUS: Record<string, string> = {
   pending: "Received, waiting for our call",
@@ -40,6 +42,16 @@ export function OrderStatus() {
       r.ok ? setOrder(r.data) : setError(r.status === 404 ? "We couldn’t find this order. Please check the link." : r.error.message),
     );
   }, [base, query]);
+
+  // purchase: once per order (the server remembers), only after the shopper accepted tracking (D-17/D-18).
+  const consent = useSyncExternalStore(subscribeConsent, consentSnapshot, consentServerSnapshot);
+  const sent = useRef(false);
+  useEffect(() => {
+    if (!order?.tracking || order.tracking.purchase_sent || order.status === "cancelled" || consent !== "granted" || sent.current) return;
+    sent.current = true;
+    track("purchase", purchaseParams(order));
+    void call(`${base}purchase-sent/${query}`, { method: "POST", body: {} });
+  }, [order, consent, base, query]);
 
   const cancel = async () => {
     if (!window.confirm("Cancel this order?")) return;

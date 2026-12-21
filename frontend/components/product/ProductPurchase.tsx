@@ -1,14 +1,16 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { AddToCart } from "@/components/cart/AddToCart";
 import { StoreImage } from "@/components/ui/StoreImage";
 import type { ProductDetail } from "@/lib/api/types";
+import { track } from "@/lib/tracking/client";
+import { productItem, variantItem } from "@/lib/tracking/events";
 import { choose, matchVariant, valueState, type Selection } from "@/lib/variants";
 
 const SALE_END = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Dhaka" });
 
-type Props = Pick<ProductDetail, "name" | "images" | "attributes" | "variants" | "price" | "vat" | "availability">;
+type Props = Pick<ProductDetail, "id" | "name" | "images" | "attributes" | "variants" | "price" | "vat" | "availability" | "brand" | "breadcrumb">;
 
 /**
  * Gallery + variant picker + price. Prices shown are the API's (server
@@ -19,6 +21,12 @@ export function ProductPurchase({ product, heading }: { product: Props; heading:
   const [selected, setSelected] = useState<Selection>({});
   const [imageId, setImageId] = useState<number | null>(product.images[0]?.id ?? null);
   const variant = matchVariant(product.variants, slugs, selected);
+
+  // view_item when the page opens and again for each chosen variant.
+  useEffect(() => {
+    const item = variant ? variantItem(product, variant) : productItem(product, { item_id: `P${product.id}` });
+    track("view_item", { currency: product.price.min.currency, value: item.price, items: [item] });
+  }, [product, variant]);
 
   const pick = (attribute: string, value: string) => {
     const next = choose(product.variants, selected, attribute, value);
@@ -145,6 +153,7 @@ export function ProductPurchase({ product, heading }: { product: Props; heading:
 
         <AddToCart
           variant={variant}
+          product={product}
           needsChoice={product.attributes.length > 0 ? `Choose ${product.attributes.map((a) => a.name.toLowerCase()).join(" and ")} first.` : null}
         />
       </div>

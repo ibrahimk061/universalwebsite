@@ -3,6 +3,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { cacheLife } from "next/cache";
 import { Icon } from "@/components/ui/Icon";
 import { SmartLink } from "@/components/ui/SmartLink";
+import { CookieSettingsButton } from "@/components/tracking/Tracking";
 import { ArtDirectedImage } from "@/components/ui/StoreImage";
 import type { Appearance, Menu, SocialNetwork, Widget } from "@/lib/api/types";
 import { safeHref } from "@/lib/url";
@@ -76,6 +77,8 @@ export async function Footer({ appearance, storeName }: { appearance: Appearance
   pushWidgets(widgets.footer_3);
   pushWidgets(widgets.footer_4);
   const year = await currentYear();
+  const tracking = appearance?.tracking;
+  const hasTracking = !!(tracking?.gtm_id || tracking?.ga4_id || tracking?.pixel_id);
   const color = FOOTER_COLOR[appearance?.design.footer_color ?? "light"] ?? "";
   const centered = style === "centered" || style === "minimal";
 
@@ -152,6 +155,7 @@ export async function Footer({ appearance, storeName }: { appearance: Appearance
             <p>
               © {year} {storeName}
             </p>
+            {hasTracking && <CookieSettingsButton />}
             {widgets.footer_bottom?.map((widget, i) => (
               <FooterWidget key={i} widget={widget} compact />
             ))}

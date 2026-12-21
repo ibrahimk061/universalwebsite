@@ -3,10 +3,12 @@
 namespace App\Domain\Integrations\Services;
 
 use App\Domain\Identity\Enums\Permission;
+use App\Domain\Integrations\Enums\IntegrationCategory;
 use App\Domain\Integrations\Exceptions\IntegrationRuleViolation;
 use App\Domain\Integrations\Models\Integration;
 use App\Domain\Integrations\Models\IntegrationLog;
 use App\Models\User;
+use App\Support\Storefront\StorefrontRevalidator;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -17,6 +19,8 @@ use Illuminate\Support\Facades\DB;
 final class IntegrationService
 {
     private const MAX_VALUE = 2000;
+
+    public function __construct(private readonly StorefrontRevalidator $revalidator) {}
 
     /**
      * @param  array{display_name?: mixed, is_active?: mixed, values?: array<string, mixed>}  $data
@@ -59,6 +63,9 @@ final class IntegrationService
             if ($field->url && $value !== '' && (filter_var($value, FILTER_VALIDATE_URL) === false || ! str_starts_with($value, 'https://'))) {
                 throw new IntegrationRuleViolation("{$field->label} must be an https:// address.", $field->key);
             }
+            if ($field->pattern !== null && $value !== '' && preg_match($field->pattern, $value) !== 1) {
+                throw new IntegrationRuleViolation("Check the {$field->label}: it does not look right.", $field->key);
+            }
             $settings[$field->key] = $value;
         }
 
@@ -72,7 +79,7 @@ final class IntegrationService
             }
         }
 
-        return DB::transaction(function () use ($integration, $provider, $data, $credentials, $settings, $active, $changedSecrets, $actor) {
+        $saved = DB::transaction(function () use ($integration, $provider, $data, $credentials, $settings, $active, $changedSecrets, $actor) {
             $before = $integration->exists ? ['is_active' => $integration->is_active, 'settings' => $integration->settings] : null;
             $displayName = trim((string) ($data['display_name'] ?? ''));
 
@@ -94,6 +101,9 @@ final class IntegrationService
 
             return $integration;
         });
+        $this->refreshStorefront($provider->category);
+
+        return $saved;
     }
 
     public function remove(Integration $integration, User $actor): void
@@ -104,6 +114,15 @@ final class IntegrationService
                 ->log('Integration '.$integration->label().' removed');
             $integration->delete();
         });
+        $this->refreshStorefront($integration->category);
+    }
+
+    /** Tracking IDs are part of GET /appearance, so the storefront must refetch it. */
+    private function refreshStorefront(IntegrationCategory $category): void
+    {
+        if ($category === IntegrationCategory::Marketing) {
+            $this->revalidator->revalidate(['appearance'], 'tracking settings');
+        }
     }
 
     /**

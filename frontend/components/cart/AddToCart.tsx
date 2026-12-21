@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { useState } from "react";
 import { Icon } from "@/components/ui/Icon";
-import type { Cart, ProductVariant } from "@/lib/api/types";
+import type { Cart, ProductDetail, ProductVariant } from "@/lib/api/types";
+import { track } from "@/lib/tracking/client";
+import { decimal, variantItem } from "@/lib/tracking/events";
 import { announceCart, call, itemCount } from "@/lib/cart-client";
 
 /**
@@ -11,7 +13,15 @@ import { announceCart, call, itemCount } from "@/lib/cart-client";
  * quantity are sent; the server checks stock status, the quantity limit
  * (Business settings) and prices.
  */
-export function AddToCart({ variant, needsChoice }: { variant: ProductVariant | null; needsChoice: string | null }) {
+export function AddToCart({
+  variant,
+  product,
+  needsChoice,
+}: {
+  variant: ProductVariant | null;
+  product: Pick<ProductDetail, "name" | "brand" | "breadcrumb">;
+  needsChoice: string | null;
+}) {
   const [quantity, setQuantity] = useState(1);
   const [state, setState] = useState<{ kind: "idle" | "busy" | "added" } | { kind: "error"; message: string }>({ kind: "idle" });
   const max = variant?.max_qty ?? 1;
@@ -25,6 +35,9 @@ export function AddToCart({ variant, needsChoice }: { variant: ProductVariant | 
     if (result.ok) {
       announceCart(itemCount(result.data.items));
       setState({ kind: "added" });
+      // Values from the variant the API just accepted; the cart line holds the same price.
+      const item = variantItem(product, variant, qty);
+      track("add_to_cart", { currency: variant.price.currency, value: decimal(variant.price.amount * qty), items: [item] });
     } else {
       setState({ kind: "error", message: result.error.fields?.quantity?.[0] ?? result.error.message });
     }

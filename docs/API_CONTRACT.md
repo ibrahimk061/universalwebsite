@@ -100,6 +100,7 @@ The store's **published** appearance (`Cache-Control: public, max-age=60`; Next.
                 "logo": { "url": "…", "alt": "…", "width": 240, "height": 80 }, "mobile_logo": null, "favicon": null },
     "custom_css": null,
     "verification": { "google": "…" },
+    "tracking": { "gtm_id": null, "ga4_id": "G-XXXX", "pixel_id": "1234…" },
     "menus": {}, "widgets": {}, "sections": [], "banners": []
   }
 }

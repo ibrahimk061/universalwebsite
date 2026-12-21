@@ -24,8 +24,10 @@ export function Listing({
   initialProducts,
   initialMeta,
   cardStyle,
+  listName,
 }: {
   basePath: string;
+  listName?: string;
   categoryPath: string;
   filters: ListingFilters;
   initialProducts: ProductCard[];
@@ -79,7 +81,7 @@ export function Listing({
             </ul>
           ) : (
             <>
-              <ProductGrid products={products} cardStyle={cardStyle} />
+              <ProductGrid products={products} cardStyle={cardStyle} listName={listName} />
               <Pagination basePath={basePath} query={query} lastPage={meta?.last_page ?? 1} />
             </>
           )}
