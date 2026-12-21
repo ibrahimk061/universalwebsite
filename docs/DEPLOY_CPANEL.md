@@ -171,6 +171,10 @@ limit, so fix the header name before launch.
 2. API: upload and extract `backend-release.zip` over `~/store/api` (it contains no `.env` or
    uploads, so those stay), then in Terminal:
    `php artisan down && php artisan migrate --force && php artisan optimize && php artisan filament:optimize && php artisan up`.
+   Without Terminal, run the same as a cron one-shot with the CLI binary and `cache:clear` too:
+   `cd ~/store/api && P=/opt/alt/php83/usr/bin/php; $P artisan down > ~/store/out-up.txt 2>&1; $P artisan migrate --force >> ~/store/out-up.txt 2>&1; $P artisan cache:clear >> ~/store/out-up.txt 2>&1; $P artisan optimize >> ~/store/out-up.txt 2>&1; $P artisan filament:optimize >> ~/store/out-up.txt 2>&1; $P artisan up >> ~/store/out-up.txt 2>&1`.
+   If admin tables show a 500 with "The intl PHP extension is required", the **web** PHP lacks
+   `intl` (Select PHP Version → Extensions → tick `intl`); the cron CLI may have it while the web doesn't.
    Take a database backup first.
 3. Storefront: Setup Node.js App → Stop, delete the old `.next` folder and `~/store/node_modules`,
    extract the new zip, move its `node_modules` up to `~/store/` again, Start.

@@ -14,6 +14,7 @@ use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request as HttpRequest;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Spatie\Activitylog\Models\Activity;
 use Tests\TestCase;
@@ -295,5 +296,18 @@ class AppearanceServiceTest extends TestCase
     {
         $this->expectException(AuthorizationException::class);
         $this->service->saveDesign($this->designInput(), $this->staff(StaffRole::OrderSupport));
+    }
+
+    public function test_live_document_cached_by_an_older_release_gets_new_design_keys(): void
+    {
+        // An older release cached the live document before header_color/footer_color existed.
+        $old = $this->service->live();
+        unset($old['design']['header_color'], $old['design']['header_sticky'], $old['design']['footer_color']);
+        Cache::forever('appearance:live', $old);
+
+        $live = $this->service->live();
+        $this->assertSame('light', $live['design']['header_color']);
+        $this->assertFalse($live['design']['header_sticky']);
+        $this->getJson('/api/v1/appearance')->assertOk()->assertJsonPath('data.design.header_color', 'light');
     }
 }
