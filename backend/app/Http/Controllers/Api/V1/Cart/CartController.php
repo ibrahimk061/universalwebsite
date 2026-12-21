@@ -7,6 +7,7 @@ use App\Domain\Cart\Services\CartLine;
 use App\Domain\Cart\Services\CartQuote;
 use App\Domain\Cart\Services\CartQuoter;
 use App\Domain\Cart\Services\CartService;
+use App\Domain\Promotions\Models\Coupon;
 use App\Domain\Shipping\Services\BangladeshGeo;
 use App\Domain\Shipping\Services\ShippingOption;
 use App\Http\Controllers\Concerns\ResolvesOptionalCustomer;
@@ -77,6 +78,33 @@ class CartController extends Controller
         return $this->respond($cart, $this->quoter->quote($cart));
     }
 
+    /** Apply a coupon (D-7: one per cart; it replaces any earlier one). Throttled: "coupons". */
+    public function applyCoupon(Request $request): JsonResponse
+    {
+        $data = $request->validate(['code' => ['required', 'string', 'max:40']]);
+        $cart = $this->existing($request);
+        $code = Coupon::normaliseCode((string) $data['code']);
+        $previous = $cart->coupon_code;
+        $cart->coupon_code = $code;
+        $quote = $this->quoter->quote($cart, phone: $this->customer($request)?->phone);
+        if ($quote->couponError !== null || $quote->lines === []) {
+            $cart->coupon_code = $previous;
+            throw ValidationException::withMessages(['code' => $quote->couponError ?? 'Add something to your cart first.']);
+        }
+        $cart->save();
+
+        return $this->respond($cart, $quote);
+    }
+
+    public function removeCoupon(Request $request): JsonResponse
+    {
+        $cart = $this->existing($request);
+        $cart->coupon_code = null;
+        $cart->save();
+
+        return $this->respond($cart, $this->quoter->quote($cart));
+    }
+
     /** Full quote for checkout: address and chosen delivery option. */
     public function validateCart(Request $request): JsonResponse
     {
@@ -102,7 +130,29 @@ class CartController extends Controller
             throw ValidationException::withMessages(['district' => 'Choose a district first.']);
         }
 
-        return $this->respond($cart, $this->quoter->quote($cart, $district, $station, $methodId));
+        return $this->respond($cart, $this->quoter->quote($cart, $district, $station, $methodId, $this->customer($request)?->phone));
+    }
+
+    /**
+     * The cart's coupon: applied with its discount, or kept but not applying
+     * (with the reason) when the cart changed and it no longer qualifies.
+     *
+     * @return array<string, mixed>|null
+     */
+    public static function couponPayload(CartQuote $quote): ?array
+    {
+        if ($quote->couponCode === null) {
+            return null;
+        }
+
+        return [
+            'code' => $quote->couponCode,
+            'applied' => $quote->coupon !== null,
+            'message' => $quote->couponError,
+            'description' => $quote->coupon?->coupon->description,
+            'discount' => Money::toArray($quote->discount()),
+            'free_shipping' => (bool) $quote->coupon?->freeShipping,
+        ];
     }
 
     private function existing(Request $request): Cart
@@ -156,16 +206,17 @@ class CartController extends Controller
                 'quantity' => $line->quantity,
                 'unit_price' => Money::toArray($line->unitPrice),
                 'line_total' => Money::toArray($line->lineTotal),
+                'discount' => Money::toArray($line->discount),
                 'vat_rate' => rtrim(rtrim(number_format($line->vatRateBp / 100, 2, '.', ''), '0'), '.'),
                 'availability' => $line->available ? 'in_stock' : 'unavailable',
                 'max_qty' => $quote->maxQty,
                 'notices' => $line->notices,
             ], $quote->lines),
-            'coupon' => null,
+            'coupon' => self::couponPayload($quote),
             'totals' => [
                 'subtotal' => Money::toArray($quote->subtotal),
                 'vat' => Money::toArray($quote->vat),
-                'discount' => Money::toArray(0),
+                'discount' => Money::toArray($quote->discount()),
                 'shipping' => $quote->shippingAmount() === null ? null : Money::toArray($quote->shippingAmount()),
                 'total' => Money::toArray($quote->total()),
             ],

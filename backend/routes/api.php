@@ -89,6 +89,8 @@ Route::prefix('cart')->name('api.v1.cart.')->middleware('throttle:60,1')->group(
     Route::patch('/items/{item}', [CartController::class, 'updateItem'])->whereNumber('item')->name('items.update');
     Route::delete('/items/{item}', [CartController::class, 'removeItem'])->whereNumber('item')->name('items.destroy');
     Route::post('/validate', [CartController::class, 'validateCart'])->name('validate');
+    Route::post('/coupon', [CartController::class, 'applyCoupon'])->middleware('throttle:coupons')->name('coupon.store');
+    Route::delete('/coupon', [CartController::class, 'removeCoupon'])->name('coupon.destroy');
 });
 
 // Checkout and order lookup (docs/API_CONTRACT.md §5). Limiter "orders" is defined in AppServiceProvider.

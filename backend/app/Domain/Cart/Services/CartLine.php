@@ -9,6 +9,7 @@ final readonly class CartLine
 {
     /**
      * @param  list<string>  $notices  price_changed, unavailable, quantity_over_limit
+     * @param  int  $discount  this line's share of the coupon discount (VAT is on lineTotal − discount)
      */
     public function __construct(
         public CartItem $item,
@@ -20,5 +21,6 @@ final readonly class CartLine
         public int $vatAmount,
         public bool $available,
         public array $notices,
+        public int $discount = 0,
     ) {}
 }

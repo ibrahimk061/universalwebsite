@@ -146,10 +146,12 @@ class OrderController extends Controller
                 'quantity' => $item->quantity,
                 'unit_price' => Money::toArray($item->unit_price_amount),
                 'line_total' => Money::toArray($item->line_total_amount),
+                'discount' => Money::toArray($item->discount_amount),
                 'vat_rate' => rtrim(rtrim(number_format($item->vat_rate_bp / 100, 2, '.', ''), '0'), '.'),
                 'vat' => Money::toArray($item->vat_amount),
                 'bundle_components' => $item->bundle_components,
             ])->all(),
+            'coupon' => $order->coupon_code,
             'totals' => [
                 'subtotal' => Money::toArray($order->subtotal_amount),
                 'vat' => Money::toArray($order->vat_amount),

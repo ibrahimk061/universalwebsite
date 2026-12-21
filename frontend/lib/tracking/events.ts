@@ -111,6 +111,7 @@ export function purchaseParams(order: OrderView): EcommerceParams {
     shipping: decimal(order.totals.shipping),
     tax: decimal(order.totals.vat),
     payment_type: order.payment_method,
+    ...(order.coupon ? { coupon: order.coupon } : {}),
     items: order.items.map((i) => cartItem(i)),
   };
 }

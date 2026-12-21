@@ -29,6 +29,7 @@ use Illuminate\Support\Carbon;
  * @property string $currency
  * @property int $subtotal_amount
  * @property int $discount_amount
+ * @property string|null $coupon_code snapshot of the applied coupon (D-7)
  * @property int $vat_amount
  * @property int $shipping_amount
  * @property int $grand_total_amount

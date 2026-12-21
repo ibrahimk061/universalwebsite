@@ -2,6 +2,7 @@
 
 namespace App\Domain\Cart\Services;
 
+use App\Domain\Promotions\Services\CouponResult;
 use App\Domain\Shipping\Services\ShippingOption;
 use App\Domain\Shipping\Services\ShippingQuote;
 
@@ -18,16 +19,30 @@ final readonly class CartQuote
         public ?ShippingQuote $shipping,
         public ?ShippingOption $selectedShipping,
         public int $maxQty,
+        public ?string $couponCode = null,
+        public ?CouponResult $coupon = null,
+        public ?string $couponError = null,
     ) {}
 
-    public function shippingAmount(): ?int
+    public function discount(): int
     {
-        return $this->selectedShipping?->cost;
+        return $this->coupon->discount ?? 0;
     }
 
+    /** Free delivery from a coupon makes the chosen option cost nothing. */
+    public function shippingAmount(): ?int
+    {
+        if ($this->selectedShipping === null) {
+            return null;
+        }
+
+        return $this->coupon?->freeShipping ? 0 : $this->selectedShipping->cost;
+    }
+
+    /** VAT is already on the discounted prices (D-7), so: subtotal − discount + VAT + delivery. */
     public function total(): int
     {
-        return $this->subtotal + $this->vat + ($this->shippingAmount() ?? 0);
+        return $this->subtotal - $this->discount() + $this->vat + ($this->shippingAmount() ?? 0);
     }
 
     public function allAvailable(): bool

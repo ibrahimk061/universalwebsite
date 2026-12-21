@@ -16,6 +16,7 @@ use App\Domain\Media\Models\Media;
 use App\Domain\Media\Models\MediaFolder;
 use App\Domain\Orders\Models\BlockedPhone;
 use App\Domain\Orders\Models\Order;
+use App\Domain\Promotions\Models\Coupon;
 use App\Domain\Reviews\Models\ProductReview;
 use App\Domain\Shipping\Models\ShippingClass;
 use App\Domain\Shipping\Models\ShippingMethod;
@@ -25,6 +26,7 @@ use App\Policies\ActivityPolicy;
 use App\Policies\AppearancePolicy;
 use App\Policies\CatalogReferencePolicy;
 use App\Policies\CategoryPolicy;
+use App\Policies\CouponPolicy;
 use App\Policies\IntegrationPolicy;
 use App\Policies\MediaPolicy;
 use App\Policies\OrderPolicy;
@@ -57,6 +59,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(Category::class, CategoryPolicy::class);
         Gate::policy(Page::class, PagePolicy::class);
         Gate::policy(ProductReview::class, ReviewPolicy::class);
+        Gate::policy(Coupon::class, CouponPolicy::class);
         Gate::policy(Product::class, ProductPolicy::class);
         Gate::policy(Media::class, MediaPolicy::class);
         Gate::policy(MediaFolder::class, MediaPolicy::class);
@@ -122,6 +125,11 @@ class AppServiceProvider extends ServiceProvider
         });
 
         // Review submissions: 10/min and 30/day per customer (spam).
+        // Coupon guessing: per IP, and per cart token.
+        RateLimiter::for('coupons', fn (Request $request) => [
+            Limit::perMinute(10)->by('coupons-ip:'.$request->ip()),
+            Limit::perHour(40)->by('coupons-cart:'.sha1((string) $request->header('X-Cart-Token').'|'.$request->bearerToken())),
+        ]);
         RateLimiter::for('reviews', fn (Request $request) => [
             Limit::perMinute(10)->by('reviews-min:'.$request->user()?->getAuthIdentifier()),
             Limit::perDay(30)->by('reviews-day:'.$request->user()?->getAuthIdentifier()),

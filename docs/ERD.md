@@ -249,8 +249,10 @@ change. All text columns are `utf8mb4` so Bengali text already works in any fiel
 
 ## 5. Phase 2+ tables (outline)
 
-- **coupons** — code UNIQUE, type (percent/fixed/free_shipping), value, min_order_amount, max_discount_amount, starts_at, ends_at, usage_limit, per_customer_limit, stackable — **rules PENDING D-7**.
-- **coupon_usages** — coupon_id, order_id, user_id/phone, discount_amount.
+- **coupons** (built, D-7) — `code` UNIQUE (upper case), `description`, `type` (`percent`/`fixed`), `value` (whole percent, or paisa), `scope` (`all`/`categories`/`products`), `min_order_amount`, `max_discount_amount` nullable, `free_shipping`, `applies_to_sale_items`, `usage_limit`, `per_customer_limit` (by phone), `starts_at`, `ends_at`, `is_active`. One coupon per order (not stackable).
+- **coupon_targets** — `coupon_id` FK CASCADE, `target_type` (`category`/`product`), `target_id`; UNIQUE(coupon_id, target_type, target_id). Categories include their subcategories.
+- **coupon_redemptions** — `coupon_id` FK RESTRICT, `order_id` FK UNIQUE CASCADE, `user_id` nullable, `phone`, `discount_amount`; INDEX(coupon_id, phone). Cancelled orders don't count towards limits.
+- `carts.coupon_code` and `orders.coupon_code` (snapshot); `order_items.discount_amount` holds each line's share.
 - **product_reviews** — product_id, user_id, order_item_id (verified purchase), rating 1–5, body, status (moderation).
 - **wishlists / wishlist_items**.
 - **blog_posts**, **newsletter_subscribers**. (Homepage sections and menus moved to Phase 1 under Appearance.)
