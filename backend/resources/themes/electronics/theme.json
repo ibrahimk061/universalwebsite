@@ -4,7 +4,7 @@
     "version": "1.0.0",
     "description": "Crisp and technical: cobalt blue with an amber accent on a cool grey background, slightly rounded corners, compact cards that fit more products per row and a clean sans-serif.",
     "industries": ["electronics", "computers", "phones", "appliances"],
-    "header_styles": ["classic", "centered-logo"],
+    "header_styles": ["classic", "centered-logo", "inline"],
     "menu_styles": ["mega", "dropdown", "drawer"],
     "product_card_styles": ["compact", "soft"],
     "footer_styles": ["columns", "minimal"],

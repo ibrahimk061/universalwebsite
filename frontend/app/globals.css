@@ -182,3 +182,45 @@ h4 {
     scroll-behavior: smooth;
   }
 }
+
+/*
+ * Coloured header (Appearance → Design → Header colour). The <header> keeps a
+ * copy of the page tokens (--o-*); the coloured row swaps them so every child
+ * (logo text, icons, cart badge, buttons, hover tints) stays readable on the
+ * brand or dark colour, whose white-text contrast Design already checks.
+ * Anything that opens a light panel inside the row (search box, mobile menu)
+ * gets .hdr-reset to go back to the page tokens.
+ */
+.hdr-tokens {
+  --o-primary: var(--c-primary);
+  --o-on-primary: var(--c-on-primary);
+  --o-text: var(--c-text);
+  --o-muted: var(--c-muted);
+  --o-surface: var(--c-surface);
+}
+.hdr-primary,
+.hdr-dark {
+  --c-primary: var(--hdr-fg);
+  --c-on-primary: var(--hdr-bg);
+  --c-text: var(--hdr-fg);
+  --c-muted: var(--hdr-fg);
+  --c-surface: var(--hdr-bg);
+  background: var(--hdr-bg);
+  color: var(--hdr-fg);
+}
+.hdr-primary {
+  --hdr-bg: var(--o-primary);
+  --hdr-fg: var(--o-on-primary);
+}
+.hdr-dark {
+  --hdr-bg: var(--c-secondary);
+  --hdr-fg: var(--c-on-secondary);
+}
+.hdr-reset {
+  --c-primary: var(--o-primary);
+  --c-on-primary: var(--o-on-primary);
+  --c-text: var(--o-text);
+  --c-muted: var(--o-muted);
+  --c-surface: var(--o-surface);
+  color: var(--o-text);
+}
