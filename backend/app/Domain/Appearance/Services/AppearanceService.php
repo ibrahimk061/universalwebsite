@@ -69,7 +69,9 @@ final class AppearanceService
             return $published !== null ? $this->normalise($published->data) : $this->defaults($this->themes->defaultId());
         });
 
-        return $live;
+        // The cached copy may come from an older release that had fewer design keys:
+        // normalising it again (cheap, idempotent) fills them in after an update.
+        return $this->normalise($live);
     }
 
     public function latestPublished(): ?AppearanceVersion
