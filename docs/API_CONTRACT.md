@@ -377,7 +377,7 @@ Replaying the same key + payload returns the same `201` body (stored encrypted f
 ### `GET /orders/{reference}?t={access_token}`
 Guest order lookup (30/min). Needs the access token from placement, or a customer Bearer token for the customer's own order; anything else is `404` (no reference probing). Returns status, timeline, items, totals, masked phone (`017******78`) and district/police station only (no street address, since links get forwarded).
 
-`POST /orders/{reference}/tracking/purchase-sent?t=…` marks the browser `purchase` event as sent (idempotent), so the confirmation page never fires it twice (`docs/TRACKING.md` §3).
+`POST /orders/{reference}/tracking/purchase-sent?t=…` marks the browser `purchase` event as sent (idempotent), so the confirmation page never fires it twice (`docs/TRACKING.md` §3). Optional body: `ga_client_id`, `fbp`, `fbc`, `user_agent` (format-checked, dropped if invalid); the first call starts the server-side Meta Purchase (§3.1).
 
 ### `POST /orders/{reference}/cancel?t={access_token}` (customer, built)
 Same access rules as the lookup (token, or the owning customer's Bearer token; otherwise `404`). Body: `{ "reason": "…" }` (optional, ≤200). Allowed only while `status = pending` (D-8); otherwise `409 cannot_cancel`. Returns the order payload (`status: cancelled`). The lookup payload has `can_cancel`.

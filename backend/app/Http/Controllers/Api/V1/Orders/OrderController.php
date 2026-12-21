@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1\Orders;
 
 use App\Domain\Cart\Services\CartService;
+use App\Domain\Integrations\Services\ServerTracking;
 use App\Domain\Orders\Enums\OrderStatus;
 use App\Domain\Orders\Exceptions\OrderRuleViolation;
 use App\Domain\Orders\Models\Order;
@@ -43,6 +44,7 @@ class OrderController extends Controller
         private readonly IdempotencyGuard $idempotency,
         private readonly OrderWorkflow $workflow,
         private readonly ReturnService $returns,
+        private readonly ServerTracking $tracking,
     ) {}
 
     public function store(PlaceOrderRequest $request): JsonResponse
@@ -82,7 +84,15 @@ class OrderController extends Controller
     public function purchaseSent(Request $request, string $reference): JsonResponse
     {
         $order = $this->authorisedOrder($request, $reference);
-        Order::query()->whereKey($order->id)->whereNull('purchase_tracked_at')->update(['purchase_tracked_at' => now()]);
+        $ids = $request->validate([
+            'ga_client_id' => ['nullable', 'string', 'max:50'],
+            'fbp' => ['nullable', 'string', 'max:100'],
+            'fbc' => ['nullable', 'string', 'max:600'],
+            'user_agent' => ['nullable', 'string', 'max:500'],
+        ]);
+        // The storefront calls this only after the shopper accepted cookies (D-18); it also starts the server-side Purchase.
+        // The IP is the shopper's (TrustStorefrontClientIp); the storefront forwards the browser's user agent.
+        $this->tracking->purchaseReported($order, $ids, $request->ip(), $ids['user_agent'] ?? null);
 
         return response()->json(['data' => ['purchase_sent' => true]]);
     }

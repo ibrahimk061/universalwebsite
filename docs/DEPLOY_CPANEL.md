@@ -63,7 +63,7 @@ They hold no secrets; the `.env` lives only on the server.
    SESSION_DRIVER=database
    SESSION_SECURE_COOKIE=true
    CACHE_STORE=database
-   QUEUE_CONNECTION=sync       # no queued jobs yet; switch to database + a worker cron when added
+   QUEUE_CONNECTION=sync       # tracking calls run after the response; for retries use database + a worker cron (queue:work --stop-when-empty every minute)
    FILESYSTEM_DISK=local
    MAIL_MAILER=smtp
    MAIL_SCHEME=smtps

@@ -43,6 +43,9 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $confirmed_at
  * @property Carbon|null $cancelled_at
  * @property Carbon|null $purchase_tracked_at
+ * @property array<string, string>|null $tracking_ids browser ids + IP/UA, only for shoppers who accepted cookies
+ * @property Carbon|null $capi_purchase_sent_at
+ * @property Carbon|null $refund_tracked_at
  */
 class Order extends Model
 {
@@ -69,6 +72,9 @@ class Order extends Model
             'delivered_at' => 'datetime',
             'cancelled_at' => 'datetime',
             'purchase_tracked_at' => 'datetime',
+            'tracking_ids' => 'array',
+            'capi_purchase_sent_at' => 'datetime',
+            'refund_tracked_at' => 'datetime',
         ];
     }
 

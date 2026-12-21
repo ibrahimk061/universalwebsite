@@ -1,8 +1,8 @@
 # Analytics and Marketing Tracking
 
 **Status:** Browser side built (P1-11a, 2026-12-21): consent banner, GTM/GA4/Pixel loader,
-e-commerce events, purchase once. Server side (Meta Conversions API, refund on cancel) is the
-next step (P1-11b). Owner requirement 2026-12-13: "must maintain data layer, Google
+e-commerce events, purchase once. Server side built (P1-11b, 2026-12-21): Meta Conversions API
+Purchase and GA4 refund events (§3.1). Owner requirement 2026-12-13: "must maintain data layer, Google
 Analytics, Pixel and all". Applies to every store and every theme. Tracking code lives
 in the shared storefront, never inside a theme.
 
@@ -97,12 +97,38 @@ Every e-commerce push first clears the previous object: `dataLayer.push({ ecomme
 - The Conversions API job sends hashed (SHA-256, normalised) phone/email only, plus IP and
   user agent from the order, from a queue with retries. It never blocks order placement.
 - **D-17 (owner, 2026-12-21):** a COD order counts as a purchase when it is placed. If it is
-  later cancelled, the server sends a `refund` event (P1-11b, not built yet).
+  later cancelled, the server sends a `refund` event (§3.1).
 - Built: `GET /appearance` → `tracking: {gtm_id, ga4_id, pixel_id}` (active integrations,
   public IDs only; GA4/Pixel are null while GTM is on). The order page fires `purchase`
   only when `tracking.purchase_sent` is false and the shopper accepted cookies, then calls
   `POST /api/orders/{ref}/purchase-sent/`. Code: `frontend/lib/tracking/`,
   `frontend/components/tracking/`.
+
+### 3.1 Server-side events (built, P1-11b)
+
+- **Consent first (D-18):** server events run only for orders whose shopper accepted cookies.
+  The browser calls `purchase-sent` only after Accept, and that call is what starts them.
+  Orders from shoppers who declined send nothing to Meta or Google.
+- `POST /orders/{ref}/tracking/purchase-sent` takes `ga_client_id` (from `_ga`), `fbp`, `fbc`
+  (from `_fbp`/`_fbc`) and `user_agent`, forwarded by the storefront; values that don't match
+  the cookie formats are dropped. With the shopper IP they are stored in `orders.tracking_ids`.
+- **Meta Conversions API Purchase** (when Facebook Pixel is active and has a Conversions API
+  token): `event_id` = order reference (same as the Pixel `eventID`, so Meta de-duplicates),
+  hashed phone (E.164 digits) and email, hashed customer id, IP, user agent, fbp/fbc, value,
+  currency, SKUs. Sent once (`orders.capi_purchase_sent_at`); the token goes in the request
+  body, never the URL. Graph API version: `META_GRAPH_VERSION` (default `v26.0`). The
+  "Test event code" setting sends events to Events Manager → Test Events.
+- **GA4 refund** (when Google Analytics has a Measurement Protocol API secret): whole order
+  when it is cancelled or refused at delivery (`Returned`), once (`orders.refund_tracked_at`);
+  the amount recorded when staff record a return refund (D-9). Needs the GA client id, so it
+  is skipped (and logged) if the `_ga` cookie wasn't there. With GTM on, fill in the GA4
+  Measurement ID and API secret too: they are used only by the server then.
+- Meta has no standard refund event, so cancellations are not sent to Meta.
+- Calls run from the queue (3 tries) after the database commit; with the cPanel `sync` queue
+  they run after the response is sent, without retries. Every call is written to
+  Integrations → Sync logs (order reference only, no secrets or personal data).
+- Known gap: on the very first Accept the Pixel may not have set `_fbp` before the order page
+  reports the purchase; matching then relies on the hashed phone/email, IP and user agent.
 
 ---
 
