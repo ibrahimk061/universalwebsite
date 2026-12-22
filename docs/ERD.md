@@ -265,4 +265,4 @@ change. All text columns are `utf8mb4` so Bengali text already works in any fiel
 ### Product links, tags and SEO fields (2026-12-22)
 - `product_links` (product_id → products, linked_product_id → products, type `upsell|cross_sell|related|fbt`, sort_order; unique per product/type/linked product). Managed by `ProductMerchandising::syncLinks` (no self-links, max 20 per type). Frequently bought together uses normal prices; no extra discount.
 - `product_tags` (name, unique slug) + pivot `product_product_tag`. Internal grouping only; tags have no public pages.
-- `seo_metadata` gains `focus_keyphrase`, `keyphrase_synonyms` (json), `meta_keywords` (json), `canonical_url`.
+- `seo_metadata` gains `focus_keyphrase`, `keyphrase_synonyms` (json), `meta_keywords` (json), `canonical_url`, `cornerstone` (editor-only flag: stricter text-length check in the SEO suite).

@@ -25,12 +25,12 @@ class SeoMetadata extends Model
 
     protected $fillable = [
         'meta_title', 'meta_description', 'robots', 'og_title', 'og_description', 'og_image_path',
-        'focus_keyphrase', 'keyphrase_synonyms', 'meta_keywords', 'canonical_url',
+        'focus_keyphrase', 'keyphrase_synonyms', 'meta_keywords', 'canonical_url', 'cornerstone',
     ];
 
     protected function casts(): array
     {
-        return ['keyphrase_synonyms' => 'array', 'meta_keywords' => 'array'];
+        return ['keyphrase_synonyms' => 'array', 'meta_keywords' => 'array', 'cornerstone' => 'boolean'];
     }
 
     public function seoable(): MorphTo

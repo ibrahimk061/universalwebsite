@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { AddToCart } from "@/components/cart/AddToCart";
+import { BoughtTogether } from "@/components/product/BoughtTogether";
 import { StoreImage } from "@/components/ui/StoreImage";
 import type { ProductDetail } from "@/lib/api/types";
 import { track } from "@/lib/tracking/client";
@@ -10,7 +11,7 @@ import { choose, matchVariant, valueState, type Selection } from "@/lib/variants
 
 const SALE_END = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Dhaka" });
 
-type Props = Pick<ProductDetail, "id" | "name" | "images" | "attributes" | "variants" | "price" | "vat" | "availability" | "brand" | "breadcrumb">;
+type Props = Pick<ProductDetail, "id" | "name" | "images" | "attributes" | "variants" | "price" | "vat" | "availability" | "brand" | "breadcrumb" | "frequently_bought_together">;
 
 /**
  * Gallery + variant picker + price. Prices shown are the API's (server
@@ -156,6 +157,10 @@ export function ProductPurchase({ product, heading }: { product: Props; heading:
           product={product}
           needsChoice={product.attributes.length > 0 ? `Choose ${product.attributes.map((a) => a.name.toLowerCase()).join(" and ")} first.` : null}
         />
+
+        {product.frequently_bought_together && product.frequently_bought_together.length > 0 && (
+          <BoughtTogether product={product} items={product.frequently_bought_together} variant={variant} />
+        )}
       </div>
     </div>
   );

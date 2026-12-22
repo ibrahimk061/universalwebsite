@@ -219,42 +219,64 @@ class ProductForm
                         ->placeholder('One or two sentences shown near the price and in search results.'),
                 ]),
 
-                Section::make('SEO')->collapsible()->schema([
-                    Html::make(fn (Get $get) => self::serpPreview(
-                        (string) ($get('seo.meta_title') ?: $get('name')),
-                        (string) $get('slug'),
-                        (string) ($get('seo.meta_description') ?: $get('short_description')),
-                    )),
-                    Group::make()->relationship('seo')->statePath('seo')->columns(2)->schema([
-                        TextInput::make('focus_keyphrase')->label('Focus keyphrase')->maxLength(191)->live(onBlur: true)
-                            ->placeholder('e.g. organic cotton baby romper')
-                            ->helperText('The search phrase this page should rank for. Checked below.'),
-                        TagsInput::make('keyphrase_synonyms')->label('Synonyms / related keyphrases')->placeholder('Add and press Enter'),
-                        TextInput::make('meta_title')->label('SEO title')->maxLength(191)->live(onBlur: true)->columnSpanFull()
-                            ->helperText('Leave empty to use the product name. About 60 characters show in Google.'),
-                        Textarea::make('meta_description')->maxLength(320)->rows(3)->live(onBlur: true)->columnSpanFull()
-                            ->helperText('About 155 characters show in Google.'),
-                        TagsInput::make('meta_keywords')->label('Meta keywords')->placeholder('Add and press Enter')->columnSpanFull()
-                            ->helperText('Google ignores this tag; other search engines and site search may use it.'),
-                        Select::make('robots')->label('Search engines')->options([
-                            'index,follow' => 'Show in Google (index)',
-                            'noindex,follow' => 'Hide from Google (noindex)',
-                            'noindex,nofollow' => 'Hide and do not follow links',
-                        ])->placeholder('Default: show in Google'),
-                        TextInput::make('canonical_url')->label('Canonical URL (optional)')->url()->maxLength(500)
-                            ->helperText('Only when another page is the main version. Empty = this product\'s own URL.'),
-                        TextInput::make('og_title')->label('Facebook / WhatsApp title')->maxLength(191),
-                        Textarea::make('og_description')->label('Facebook / WhatsApp description')->maxLength(320)->rows(2),
+                // SEO & Google search suite, following the FlowTech reference (SeoSuite.tsx).
+                Section::make('SEO & Google search suite')->icon(Heroicon::OutlinedGlobeAlt)->collapsible()
+                    ->afterHeader([
+                        Html::make(fn (Get $get, $livewire) => self::scoreBadges($get, self::productOf($livewire))),
+                    ])
+                    ->schema([
+                        Group::make()->relationship('seo')->statePath('seo')->schema([
+                            Tabs::make('SEO suite')->contained(false)->tabs([
+                                Tab::make('SEO & Google snippet')->schema([
+                                    Html::make(fn (Get $get) => self::serpPreview(
+                                        (string) ($get('meta_title') ?: $get('../name')),
+                                        (string) $get('../slug'),
+                                        (string) ($get('meta_description') ?: $get('../short_description')),
+                                    )),
+                                    Group::make()->columns(2)->schema([
+                                        TextInput::make('focus_keyphrase')->label('Focus keyphrase')->maxLength(191)->live(onBlur: true)
+                                            ->placeholder('e.g. organic cotton baby romper')
+                                            ->helperText('The main phrase buyers search for. The checks below use it.'),
+                                        TagsInput::make('keyphrase_synonyms')->label('Synonyms / related keyphrases')->placeholder('Add and press Enter')->live(),
+                                        TextInput::make('meta_title')->label('SEO title')->maxLength(191)->live(onBlur: true)->columnSpanFull()
+                                            ->helperText('Leave empty to use the product name. About 60 characters show in Google.'),
+                                        Textarea::make('meta_description')->label('Meta description')->maxLength(320)->rows(3)->live(onBlur: true)->columnSpanFull()
+                                            ->helperText('120-160 characters work best.'),
+                                    ]),
+                                    Html::make(fn (Get $get, $livewire) => SeoChecklist::render(self::seoChecks($get, self::productOf($livewire)), 'SEO analysis')),
+                                ]),
+                                Tab::make('Readability')->schema([
+                                    Html::make(fn (Get $get) => SeoChecklist::render(
+                                        SeoChecklist::readability((string) $get('../description_html'), (string) $get('../short_description')),
+                                        'Readability analysis',
+                                    )),
+                                ]),
+                                Tab::make('Schema (JSON-LD)')->schema([
+                                    Html::make(fn (Get $get, $livewire) => self::schemaPreview($get, self::productOf($livewire))),
+                                ]),
+                                Tab::make('Social card')->columns(2)->schema([
+                                    TextInput::make('og_title')->label('Facebook / WhatsApp title')->maxLength(191)->live(onBlur: true)
+                                        ->placeholder('Empty = SEO title'),
+                                    Textarea::make('og_description')->label('Facebook / WhatsApp description')->maxLength(320)->rows(2)->live(onBlur: true)
+                                        ->placeholder('Empty = meta description'),
+                                    Html::make(fn (Get $get) => self::socialCard($get))->columnSpanFull(),
+                                ]),
+                                Tab::make('Advanced')->icon(Heroicon::OutlinedCog6Tooth)->columns(2)->schema([
+                                    Select::make('robots')->label('Search engines')->options([
+                                        'index,follow' => 'Show in Google (index)',
+                                        'noindex,follow' => 'Hide from Google (noindex)',
+                                        'noindex,nofollow' => 'Hide and do not follow links',
+                                    ])->placeholder('Default: show in Google')->live(),
+                                    TextInput::make('canonical_url')->label('Canonical URL (optional)')->url()->maxLength(500)
+                                        ->helperText('Only when another page is the main version. Empty = this product\'s own URL.'),
+                                    Toggle::make('cornerstone')->label('Cornerstone content')->live()
+                                        ->helperText('Mark your most important products. The text length check then asks for 900+ words.'),
+                                    TagsInput::make('meta_keywords')->label('Meta keywords')->placeholder('Add and press Enter')
+                                        ->helperText('Google ignores this tag; other search engines and site search may use it.'),
+                                ]),
+                            ]),
+                        ]),
                     ]),
-                    Html::make(fn (Get $get) => SeoChecklist::render(SeoChecklist::analyse(
-                        keyphrase: (string) $get('seo.focus_keyphrase'),
-                        title: (string) ($get('seo.meta_title') ?: $get('name')),
-                        description: (string) ($get('seo.meta_description') ?: $get('short_description')),
-                        slug: (string) $get('slug'),
-                        body: (string) $get('description_html'),
-                        imageCount: (int) filled($get('main_media_id')) + count((array) $get('gallery')),
-                    ))),
-                ]),
             ]),
 
             Group::make()->columnSpan(1)->schema([
@@ -396,6 +418,99 @@ class ProductForm
     }
 
     /** Google result preview (escaped; same title/description rules as the storefront). */
+    /**
+     * Inputs for the SEO analysis from the live form state. $get is scoped to the "seo" group
+     * inside the suite, or to the form root in the section header.
+     *
+     * @return list<array{id: string, level: string, label: string, text: string}>
+     */
+    private static function seoChecks(Get $get, ?Product $record, string $root = '../'): array
+    {
+        $seo = $root === '' ? 'seo.' : '';
+        $altText = (string) $get($root.'main_alt_text');
+        if ($altText === '' && filled($get($root.'main_media_id'))) {
+            $altText = (string) Media::query()->whereKey((int) $get($root.'main_media_id'))->value('alt_text');
+        }
+
+        return SeoChecklist::analyse([
+            'name' => (string) $get($root.'name'),
+            'seo_title' => (string) $get($seo.'meta_title'),
+            'seo_description' => (string) $get($seo.'meta_description'),
+            'short_description' => (string) $get($root.'short_description'),
+            'description_html' => (string) $get($root.'description_html'),
+            'slug' => (string) $get($root.'slug'),
+            'focus_keyphrase' => (string) $get($seo.'focus_keyphrase'),
+            'synonyms' => array_values(array_filter((array) $get($seo.'keyphrase_synonyms'), 'is_string')),
+            'cornerstone' => (bool) $get($seo.'cornerstone'),
+            'image_alt' => $altText !== '' ? $altText : (string) $get($root.'name'),
+            'has_image' => filled($get($root.'main_media_id')) || filled($get($root.'gallery')),
+            'has_price' => filled($get($root.'variant_regular_price')) || ($record?->variants()->where('is_active', true)->exists() ?? false),
+            'spec_count' => count((array) $get($root.'descriptive_value_ids')),
+            'faq_count' => count((array) $get($root.'faqs')),
+            'noindex' => str_contains((string) $get($seo.'robots'), 'noindex'),
+            'site_host' => (string) parse_url((string) config('store.storefront_url'), PHP_URL_HOST),
+        ]);
+    }
+
+    private static function productOf(mixed $livewire): ?Product
+    {
+        $record = method_exists($livewire, 'getRecord') ? $livewire->getRecord() : null;
+
+        return $record instanceof Product ? $record : null;
+    }
+
+    private static function scoreBadges(Get $get, ?Product $record): HtmlString
+    {
+        $seo = SeoChecklist::score(self::seoChecks($get, $record, ''));
+        $read = SeoChecklist::score(SeoChecklist::readability((string) $get('description_html'), (string) $get('short_description')));
+
+        return new HtmlString('<span style="display:inline-flex;gap:.4rem">'
+            .SeoChecklist::badge("SEO: {$seo}/100", $seo)
+            .SeoChecklist::badge('Readability: '.SeoChecklist::scoreLabel($read)['label']." ({$read}/100)", $read)
+            .'</span>');
+    }
+
+    /** Preview of the Product JSON-LD the storefront outputs (prices are checked server-side there). */
+    private static function schemaPreview(Get $get, ?Product $record): HtmlString
+    {
+        $base = rtrim((string) config('store.storefront_url'), '/');
+        $variant = $record?->variants()->where('is_active', true)->first();
+        $price = $variant?->currentPrice() ?? (filled($get('../variant_regular_price')) ? (int) round((float) $get('../variant_regular_price') * 100) : null);
+        $image = filled($get('../main_media_id')) ? Media::query()->find((int) $get('../main_media_id'))?->url() : null;
+        $data = array_filter([
+            '@context' => 'https://schema.org',
+            '@type' => 'Product',
+            'name' => (string) $get('../name'),
+            'url' => $base.'/'.$get('../slug').'/',
+            'image' => $image ? [$image] : null,
+            'description' => (string) ($get('../short_description') ?: null),
+            'sku' => $variant?->sku,
+            'offers' => $price === null ? null : [
+                '@type' => 'Offer',
+                'price' => number_format($price / 100, 2, '.', ''),
+                'priceCurrency' => (string) config('store.currency', 'BDT'),
+                'availability' => 'https://schema.org/'.(($variant?->stock_status->value ?? 'in_stock') === 'in_stock' ? 'InStock' : 'OutOfStock'),
+            ],
+        ]);
+
+        return new HtmlString('<p style="font-size:.8rem;opacity:.7;margin-bottom:.5rem">Structured data for Google. Ratings are added only from approved reviews; FAQ data comes from the FAQ box.</p>'
+            .'<pre style="font-size:.75rem;line-height:1.4;overflow:auto;max-height:22rem;border-radius:.5rem;padding:.75rem;background:rgba(127,127,127,.08)">'
+            .e((string) json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)).'</pre>');
+    }
+
+    private static function socialCard(Get $get): HtmlString
+    {
+        $title = (string) ($get('og_title') ?: $get('meta_title') ?: $get('../name'));
+        $desc = Str::limit(strip_tags((string) ($get('og_description') ?: $get('meta_description') ?: $get('../short_description'))), 120);
+        $host = (string) parse_url((string) config('store.storefront_url'), PHP_URL_HOST);
+        $image = filled($get('../main_media_id')) ? Media::query()->find((int) $get('../main_media_id'))?->url() : null;
+
+        return new HtmlString('<div aria-label="Social share preview" style="max-width:30rem;border:1px solid rgba(127,127,127,.25);border-radius:.5rem;overflow:hidden">'
+            .($image ? '<img src="'.e($image).'" alt="" style="width:100%;aspect-ratio:1.91/1;object-fit:cover">' : '<div style="aspect-ratio:1.91/1;background:rgba(127,127,127,.12);display:flex;align-items:center;justify-content:center;font-size:.8rem;opacity:.6">Main product image appears here</div>')
+            .'<div style="padding:.6rem .8rem;background:rgba(127,127,127,.06)"><p style="font-size:.7rem;text-transform:uppercase;opacity:.6">'.e($host).'</p>'
+            .'<p style="font-weight:600">'.e(Str::limit($title, 80)).'</p><p style="font-size:.8rem;opacity:.75">'.e($desc).'</p></div></div>');
+    }
+
     private static function serpPreview(string $title, string $slug, string $description): HtmlString
     {
         $site = (string) config('store.name');

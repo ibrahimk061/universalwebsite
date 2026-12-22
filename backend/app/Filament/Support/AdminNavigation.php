@@ -46,7 +46,6 @@ final class AdminNavigation
             ]],
             'Media' => ['icon' => 'heroicon-o-photo', 'items' => [
                 Resources\Media\MediaResource::class,
-                Resources\MediaFolders\MediaFolderResource::class,
             ]],
             'Marketing' => ['icon' => 'heroicon-o-megaphone', 'items' => [
                 Resources\Coupons\CouponResource::class,
