@@ -15,6 +15,7 @@ use App\Filament\Resources\Brands\Pages\ManageBrands;
 use App\Filament\Resources\Categories\Pages\EditCategory;
 use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
+use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
@@ -86,12 +87,12 @@ class MediaPickerAdminTest extends TestCase
         $this->assertSame($logo->id, app(AppearanceService::class)->draftData()['design']['logo_media_id']);
 
         Livewire::test(SectionsPage::class)
-            ->set('data.sections', ['x' => ['type' => 'hero_slider', 'data' => [
+            ->callAction(TestAction::make('addSection')->arguments(['type' => 'hero_slider']), [
                 'enabled' => true, 'visible_on' => 'all', 'variant' => 'default',
-                'slides' => ['s' => ['image_media_id' => (string) $slide->id, 'heading' => 'New in']],
+                'slides' => [['image_media_id' => $slide->id, 'heading' => 'New in']],
                 'tiles' => [],
-            ]]])
-            ->call('save')->assertHasNoErrors();
+            ])
+            ->assertHasNoActionErrors();
         $sections = app(AppearanceService::class)->draftData()['sections'];
         $this->assertSame($slide->id, $sections[0]['data']['slides'][0]['image_media_id']);
     }

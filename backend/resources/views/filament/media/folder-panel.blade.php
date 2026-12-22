@@ -8,7 +8,7 @@
         $active = $current === $key;
         return [
             'key' => $key, 'label' => $label, 'count' => $count, 'active' => $active,
-            'style' => 'padding-left:'.(0.5 + ($depth - 1) * 0.9).'rem;'.($active ? 'background:rgba(var(--primary-500),.12);color:rgb(var(--primary-600));font-weight:600;' : ''),
+            'style' => 'padding-left:'.(0.5 + ($depth - 1) * 0.9).'rem;'.($active ? 'background:color-mix(in oklab, var(--primary-500) 12%, transparent);color:var(--primary-600);font-weight:600;' : ''),
         ];
     };
 @endphp
