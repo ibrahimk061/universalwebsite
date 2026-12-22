@@ -15,6 +15,7 @@ use App\Filament\Pages\Appearance\BannersPage;
 use App\Filament\Pages\Appearance\SectionsPage;
 use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
+use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -400,14 +401,32 @@ class SectionsBannersTest extends TestCase
         $this->get(SectionsPage::getUrl())->assertOk()->assertSee('Add a section');
         $this->get(BannersPage::getUrl())->assertOk()->assertSee('Add banner');
 
-        Livewire::test(SectionsPage::class)
-            ->set('data.sections', ['x' => ['type' => 'service_cards', 'data' => [
+        $page = Livewire::test(SectionsPage::class)
+            ->callAction(TestAction::make('addSection')->arguments(['type' => 'service_cards']), [
                 'enabled' => true, 'visible_on' => 'all', 'variant' => 'default',
-                'cards' => ['c' => ['icon' => 'truck', 'title' => 'Fast delivery', 'text' => 'Across Bangladesh']],
-            ]]])
-            ->call('save')->assertHasNoErrors();
+                'cards' => [['icon' => 'truck', 'title' => 'Fast delivery', 'text' => 'Across Bangladesh']],
+            ])
+            ->assertHasNoActionErrors();
         $sections = $this->service->draftData()['sections'];
         $this->assertSame('Fast delivery', $sections[0]['data']['cards'][0]['title']);
         $this->assertTrue(Str::isUuid($sections[0]['data']['id']));
+        $id = $sections[0]['data']['id'];
+
+        // Edit keeps the id; duplicate, move, hide and delete save straight to the draft.
+        $page->callAction(TestAction::make('editSection')->arguments(['index' => 0]), ['title' => 'Why shop with us'])
+            ->assertHasNoActionErrors()
+            ->call('duplicateSection', 0)
+            ->call('toggleSection', 1)
+            ->call('moveSection', 1, -1)
+            ->assertSee('Why shop with us')->assertSee('1 of 2 showing');
+        $sections = $this->service->draftData()['sections'];
+        $this->assertCount(2, $sections);
+        $this->assertSame('Why shop with us', $sections[1]['data']['title']);
+        $this->assertSame($id, $sections[1]['data']['id']);
+        $this->assertFalse($sections[0]['data']['enabled']);
+        $this->assertNotSame($id, $sections[0]['data']['id']);
+
+        $page->callAction(TestAction::make('deleteSection')->arguments(['index' => 0]));
+        $this->assertCount(1, $this->service->draftData()['sections']);
     }
 }
