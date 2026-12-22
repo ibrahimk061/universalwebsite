@@ -147,7 +147,7 @@ class MediaLibraryTest extends TestCase
         $product = app(ProductService::class)->create(['type' => 'simple', 'name' => 'Romper', 'product_code' => 'R1', 'variant' => ['regular_price' => 1000]], $owner);
 
         Livewire::test(EditProduct::class, ['record' => $product->getRouteKey()])
-            ->fillForm(['images' => [['folder' => (string) $folder->id, 'media_id' => $item->id, 'alt_text' => '']]])
+            ->fillForm(['main_media_id' => $item->id, 'main_alt_text' => ''])
             ->call('save')
             ->assertHasNoFormErrors();
 

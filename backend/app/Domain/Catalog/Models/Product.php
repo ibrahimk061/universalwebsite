@@ -2,6 +2,7 @@
 
 namespace App\Domain\Catalog\Models;
 
+use App\Domain\Catalog\Enums\ProductLinkType;
 use App\Domain\Catalog\Enums\ProductStatus;
 use App\Domain\Catalog\Enums\ProductType;
 use App\Domain\Content\Models\Faq;
@@ -90,6 +91,23 @@ class Product extends Model
     public function images(): HasMany
     {
         return $this->hasMany(ProductImage::class)->orderBy('sort_order')->orderBy('id');
+    }
+
+    public function links(): HasMany
+    {
+        return $this->hasMany(ProductLink::class)->orderBy('sort_order')->orderBy('id');
+    }
+
+    /** Linked products of one kind, in staff order. */
+    public function linkedProducts(ProductLinkType $type): BelongsToMany
+    {
+        return $this->belongsToMany(self::class, 'product_links', 'product_id', 'linked_product_id')
+            ->wherePivot('type', $type->value)->withPivot('sort_order')->orderByPivot('sort_order');
+    }
+
+    public function tags(): BelongsToMany
+    {
+        return $this->belongsToMany(ProductTag::class, 'product_product_tag')->orderBy('name');
     }
 
     public function brand(): BelongsTo

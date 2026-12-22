@@ -2,9 +2,11 @@
 
 namespace Tests\Feature\Admin;
 
+use App\Domain\Catalog\Enums\ProductLinkType;
 use App\Domain\Catalog\Enums\ProductStatus;
 use App\Domain\Catalog\Enums\StockStatus;
 use App\Domain\Catalog\Models\Attribute;
+use App\Domain\Catalog\Models\Brand;
 use App\Domain\Catalog\Models\Category;
 use App\Domain\Catalog\Models\Product;
 use App\Domain\Catalog\Services\CategoryService;
@@ -172,18 +174,74 @@ class ProductAdminTest extends TestCase
             'type' => 'simple', 'name' => 'Rattle', 'product_code' => 'RTL', 'category_ids' => [$this->category->id],
             'variant' => ['regular_price' => 30000],
         ], $owner);
-        $media = collect(['a.jpg', 'b.jpg'])->map(fn ($name) => Media::query()->forceCreate([
+        $media = collect(['main.jpg', 'a.jpg', 'b.jpg'])->map(fn ($name) => Media::query()->forceCreate([
             'disk' => 'public', 'path' => 'media/'.$name, 'original_name' => $name, 'mime_type' => 'image/jpeg',
             'size_bytes' => 1000, 'width' => 800, 'height' => 800,
         ]));
 
         Livewire::test(EditProduct::class, ['record' => $product->getRouteKey()])
-            ->callAction(TestAction::make('add_images')->schemaComponent('images'), ['media_ids' => $media->pluck('id')->all()])
+            ->fillForm(['main_media_id' => $media[0]->id, 'main_alt_text' => 'Red rattle'])
+            ->callAction(TestAction::make('add_images')->schemaComponent('gallery'), ['media_ids' => [$media[1]->id, $media[2]->id]])
             ->assertHasNoFormErrors()
             ->call('save')
             ->assertHasNoFormErrors();
 
         $this->assertSame($media->pluck('id')->all(), $product->images()->orderBy('sort_order')->pluck('media_id')->all());
+        $this->assertSame('Red rattle', $product->images()->orderBy('sort_order')->value('alt_text'));
+
+        // Reopening shows the main image and the gallery separately.
+        Livewire::test(EditProduct::class, ['record' => $product->getRouteKey()])
+            ->assertSchemaStateSet(['main_media_id' => $media[0]->id]);
+    }
+
+    public function test_linked_products_tags_and_seo_fields_are_saved(): void
+    {
+        $owner = $this->signIn(StaffRole::Owner);
+        $make = fn (string $name, string $code) => app(ProductService::class)->create([
+            'type' => 'simple', 'name' => $name, 'product_code' => $code, 'category_ids' => [$this->category->id],
+            'variant' => ['regular_price' => 30000],
+        ], $owner);
+        $product = $make('Rattle', 'RTL');
+        $bib = $make('Bib', 'BIB');
+        $cap = $make('Cap', 'CAP');
+
+        Livewire::test(EditProduct::class, ['record' => $product->getRouteKey()])
+            ->fillForm([
+                'links' => ['upsell' => [$cap->id], 'cross_sell' => [$bib->id], 'related' => [], 'fbt' => [$bib->id, $cap->id]],
+                'tag_names' => ['Newborn', 'Gift idea', 'newborn'],
+                'seo' => ['focus_keyphrase' => 'baby rattle', 'meta_keywords' => ['rattle', 'toy'], 'canonical_url' => 'https://example.com/rattle/'],
+            ])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $this->assertSame([$bib->id, $cap->id], $product->linkedProducts(ProductLinkType::FrequentlyBoughtTogether)->pluck('products.id')->all());
+        $this->assertSame([$cap->id], $product->linkedProducts(ProductLinkType::Upsell)->pluck('products.id')->all());
+        $this->assertSame(['Gift idea', 'Newborn'], $product->tags()->pluck('name')->all());
+        $this->assertSame(['rattle', 'toy'], $product->seo->meta_keywords);
+        $this->assertSame('baby rattle', $product->seo->focus_keyphrase);
+
+        Livewire::test(EditProduct::class, ['record' => $product->getRouteKey()])
+            ->fillForm(['links' => ['upsell' => [$product->id]]])
+            ->call('save')
+            ->assertHasFormErrors(['links.upsell']);
+    }
+
+    public function test_brand_and_category_can_be_created_from_the_product_page(): void
+    {
+        $owner = $this->signIn(StaffRole::Owner);
+        $product = app(ProductService::class)->create([
+            'type' => 'simple', 'name' => 'Rattle', 'product_code' => 'RTL', 'category_ids' => [$this->category->id],
+            'variant' => ['regular_price' => 30000],
+        ], $owner);
+
+        Livewire::test(EditProduct::class, ['record' => $product->getRouteKey()])
+            ->callAction(TestAction::make('createOption')->schemaComponent('brand_id'), ['name' => 'Little Star'])
+            ->assertHasNoFormErrors()
+            ->callAction(TestAction::make('createOption')->schemaComponent('category_ids'), ['name' => 'Rattles', 'parent_id' => null])
+            ->assertHasNoFormErrors();
+
+        $this->assertTrue(Brand::query()->where('slug', 'little-star')->exists());
+        $this->assertTrue(Category::query()->where('slug', 'rattles')->exists());
     }
 
     public function test_list_has_status_tabs_and_bulk_publish_skips_products_that_are_not_ready(): void

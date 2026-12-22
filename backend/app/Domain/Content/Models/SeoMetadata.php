@@ -12,6 +12,10 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
  * @property string|null $og_title
  * @property string|null $og_description
  * @property string|null $og_image_path
+ * @property string|null $focus_keyphrase
+ * @property list<string>|null $keyphrase_synonyms
+ * @property list<string>|null $meta_keywords
+ * @property string|null $canonical_url
  */
 class SeoMetadata extends Model
 {
@@ -19,7 +23,15 @@ class SeoMetadata extends Model
 
     public const ROBOTS_OPTIONS = ['index,follow', 'noindex,follow', 'noindex,nofollow'];
 
-    protected $fillable = ['meta_title', 'meta_description', 'robots', 'og_title', 'og_description', 'og_image_path'];
+    protected $fillable = [
+        'meta_title', 'meta_description', 'robots', 'og_title', 'og_description', 'og_image_path',
+        'focus_keyphrase', 'keyphrase_synonyms', 'meta_keywords', 'canonical_url',
+    ];
+
+    protected function casts(): array
+    {
+        return ['keyphrase_synonyms' => 'array', 'meta_keywords' => 'array'];
+    }
 
     public function seoable(): MorphTo
     {

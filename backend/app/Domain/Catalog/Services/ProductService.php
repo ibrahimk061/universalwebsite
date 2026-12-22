@@ -46,6 +46,7 @@ final class ProductService
     public function __construct(
         private readonly SlugRegistry $slugs,
         private readonly RedirectManager $redirects,
+        private readonly ProductMerchandising $merchandising,
     ) {}
 
     /**
@@ -82,6 +83,7 @@ final class ProductService
             if ($type === ProductType::Bundle) {
                 $this->syncBundleItems($product, (array) ($data['bundle_items'] ?? []));
             }
+            $this->syncMerchandising($product, $data);
 
             $this->refreshPriceRange($product);
             $this->setStatus($product, ProductStatus::tryFrom((string) ($data['status'] ?? 'draft')) ?? ProductStatus::Draft);
@@ -129,6 +131,7 @@ final class ProductService
             if (array_key_exists('bundle_items', $data) && $product->type === ProductType::Bundle) {
                 $this->syncBundleItems($product, (array) $data['bundle_items']);
             }
+            $this->syncMerchandising($product, $data);
             if (isset($data['status'])) {
                 $this->setStatus($product, ProductStatus::tryFrom((string) $data['status'])
                     ?? throw new ProductRuleViolation('Unknown status.', 'status'));
@@ -597,6 +600,20 @@ final class ProductService
     {
         if ($product->shipping_class_id !== null && ! ShippingClass::query()->whereKey($product->shipping_class_id)->exists()) {
             throw new ProductRuleViolation('Choose an existing shipping class.', 'shipping_class_id');
+        }
+    }
+
+    /** images (main first), links (type => ids) and tag_names, each only when given. */
+    private function syncMerchandising(Product $product, array $data): void
+    {
+        if (array_key_exists('images', $data)) {
+            $this->merchandising->syncImages($product, array_values((array) $data['images']));
+        }
+        if (array_key_exists('links', $data)) {
+            $this->merchandising->syncLinks($product, (array) $data['links']);
+        }
+        if (array_key_exists('tag_names', $data)) {
+            $this->merchandising->syncTags($product, array_values((array) $data['tag_names']));
         }
     }
 
