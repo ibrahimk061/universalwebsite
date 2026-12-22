@@ -1,0 +1,53 @@
+<?php
+
+namespace Tests\Feature\Console;
+
+use App\Domain\Catalog\Enums\ProductLinkType;
+use App\Domain\Catalog\Enums\ProductStatus;
+use App\Domain\Catalog\Models\Category;
+use App\Domain\Catalog\Models\Product;
+use App\Domain\Identity\Enums\StaffRole;
+use App\Models\User;
+use Database\Seeders\RolesAndPermissionsSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
+use Tests\TestCase;
+
+class DemoCatalogTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Storage::fake('public');
+        $this->seed(RolesAndPermissionsSeeder::class);
+    }
+
+    public function test_needs_an_owner(): void
+    {
+        $this->artisan('store:demo-catalog')->assertFailed();
+        $this->assertSame(0, Product::query()->count());
+    }
+
+    public function test_adds_categories_and_ten_published_products_once_and_can_archive_them(): void
+    {
+        User::factory()->staff(StaffRole::Owner)->create();
+
+        $this->artisan('store:demo-catalog')->assertSuccessful();
+        $this->assertSame(10, Product::query()->published()->where('product_code', 'like', 'DEMO-%')->count());
+        $this->assertSame(6, Category::query()->count());
+        $romper = Product::query()->where('product_code', 'DEMO-01')->sole();
+        $this->assertSame(1, $romper->images()->count());
+        $this->assertCount(2, $romper->linkedProducts(ProductLinkType::FrequentlyBoughtTogether)->get());
+        $this->getJson('/api/v1/products/'.$romper->slug)->assertOk()->assertJsonCount(2, 'data.frequently_bought_together');
+
+        // Second run adds nothing.
+        $this->artisan('store:demo-catalog')->assertSuccessful();
+        $this->assertSame(10, Product::query()->count());
+
+        $this->artisan('store:demo-catalog --remove')->assertSuccessful();
+        $this->assertSame(10, Product::query()->where('status', ProductStatus::Archived->value)->count());
+        $this->assertSame(6, Category::query()->count());
+    }
+}

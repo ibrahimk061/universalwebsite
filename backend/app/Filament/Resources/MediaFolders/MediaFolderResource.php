@@ -31,6 +31,9 @@ class MediaFolderResource extends Resource
 
     protected static ?int $navigationSort = 2;
 
+    /** Folders are managed in the Media library page's folder panel (FlowTech layout); this page stays reachable by URL. */
+    protected static bool $shouldRegisterNavigation = false;
+
     public static function table(Table $table): Table
     {
         return $table

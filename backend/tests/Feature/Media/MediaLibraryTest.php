@@ -14,6 +14,7 @@ use App\Filament\Resources\MediaFolders\MediaFolderResource;
 use App\Filament\Resources\Products\Pages\EditProduct;
 use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
+use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -164,5 +165,38 @@ class MediaLibraryTest extends TestCase
 
         $this->signIn(StaffRole::Owner);
         $this->get(MediaFolderResource::getUrl('index'))->assertOk();
+    }
+
+    public function test_library_page_has_folder_panel_filter_and_bulk_move(): void
+    {
+        $owner = $this->signIn(StaffRole::Owner);
+        $banners = $this->media->createFolder('Banners', null);
+        $products = $this->media->createFolder('Products', null);
+        $a = $this->media->registerUpload($this->storedImage(), 'a.jpg', $banners->id, null, $owner);
+        $b = $this->media->registerUpload($this->storedImage(), 'b.jpg', null, null, $owner);
+
+        $page = Livewire::test(ListMedia::class)
+            ->assertSee('Folders')->assertSee('Banners')
+            ->call('selectFolder', (string) $banners->id)
+            ->assertCanSeeTableRecords([$a])->assertCanNotSeeTableRecords([$b])
+            ->call('selectFolder', 'none')
+            ->assertCanSeeTableRecords([$b])->assertCanNotSeeTableRecords([$a]);
+
+        $page->call('selectFolder', 'all')
+            ->callTableBulkAction('move', [$a, $b], ['folder_id' => $products->id])
+            ->assertNotified();
+        $this->assertSame(2, $products->media()->count());
+
+        $page->callAction(TestAction::make('newFolder'), ['name' => 'Blog', 'parent_id' => null])->assertNotified();
+        $blog = MediaFolder::query()->where('name', 'Blog')->sole();
+        $page->assertSet('folder', (string) $blog->id)
+            ->callAction(TestAction::make('renameFolder')->arguments(['folder' => $blog->id]), ['name' => 'Journal'])
+            ->callAction(TestAction::make('deleteFolder')->arguments(['folder' => $banners->id]));
+        $this->assertSame('Journal', $blog->fresh()->name);
+        $this->assertFalse(MediaFolder::query()->whereKey($banners->id)->exists());
+
+        // A folder that still has files is refused.
+        $page->callAction(TestAction::make('deleteFolder')->arguments(['folder' => $products->id]));
+        $this->assertTrue(MediaFolder::query()->whereKey($products->id)->exists());
     }
 }

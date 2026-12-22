@@ -119,6 +119,7 @@ the "Once Per Minute" setting, wait two minutes, read the output file in File Ma
 | Shared secret | `openssl rand -hex 32 > ~/store/secret.txt` (copy into both `.env` and the Node app, then delete the file) |
 | Install | `cd ~/store/api && (grep -q '^APP_KEY=base64' .env \|\| php artisan key:generate --force) > ~/store/out-1.txt 2>&1 && php artisan migrate --force >> ~/store/out-1.txt 2>&1 && php artisan storage:link >> ~/store/out-1.txt 2>&1 && php artisan optimize >> ~/store/out-1.txt 2>&1 && php artisan filament:optimize >> ~/store/out-1.txt 2>&1` |
 | Owner | Create `~/store/owner-password.txt` holding only the password (12+ characters, letters and numbers), then: `cd ~/store/api && php artisan store:create-owner --name="Owner Name" --email=owner@example.com --password-file=/home/USER/store/owner-password.txt > ~/store/out-2.txt 2>&1` (the command deletes the password file, success or not) |
+| Demo catalogue (staging only, optional) | `cd ~/store/api && /opt/alt/php83/usr/bin/php artisan store:demo-catalog > ~/store/out-demo.txt 2>&1` adds 6 categories and 10 products marked "Demo" with placeholder photos and prices (safe to run twice). Hide them later with `store:demo-catalog --remove` (archives only `DEMO-` products). |
 
 `key:generate` must only ever run once: running it again changes `APP_KEY` and breaks
 encrypted settings (integration keys) and sessions. The `grep` guard above skips it when a key
