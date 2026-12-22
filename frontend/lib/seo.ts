@@ -7,21 +7,24 @@ import type { Seo } from "@/lib/api/types";
  */
 export function pageMetadata(
   seo: Seo,
-  opts: { siteIndexable: boolean; siteUrl: string; path: string; image?: string | null; type?: "website" | "article" },
+  opts: { siteIndexable: boolean; siteUrl: string; path: string; image?: string | null; type?: "website" | "article"; customCanonical?: boolean },
 ): Metadata {
   const robots = seo.robots.toLowerCase();
   const index = opts.siteIndexable && !robots.includes("noindex");
   const follow = opts.siteIndexable && !robots.includes("nofollow");
-  // Canonical always on this storefront's origin, at the page's clean URL (no filters or tracking).
-  const canonical = `${opts.siteUrl}${opts.path}`;
+  // Canonical on this storefront's origin at the page's clean URL (no filters or tracking),
+  // unless staff pointed it at another main version of the page.
+  const own = `${opts.siteUrl}${opts.path}`;
+  const canonical = opts.customCanonical && /^https?:\/\//i.test(seo.canonical) ? seo.canonical : own;
   return {
     title: seo.title,
     description: seo.description ?? undefined,
     alternates: { canonical },
+    keywords: seo.keywords && seo.keywords.length > 0 ? seo.keywords : undefined,
     robots: { index, follow },
     openGraph: {
       type: opts.type ?? "website",
-      url: canonical,
+      url: own,
       title: seo.og_title ?? seo.title,
       description: seo.og_description ?? seo.description ?? undefined,
       images: opts.image ? [{ url: opts.image }] : undefined,

@@ -68,7 +68,7 @@ export async function generateMetadata({ params }: PageProps<"/[...path]">): Pro
   const { siteIndexable, siteUrl } = readServerEnv();
   const image =
     target.kind === "product" ? (target.data.images[0]?.url ?? null) : target.kind === "category" ? (target.data.image?.url ?? null) : null;
-  return pageMetadata(target.data.seo, { siteIndexable, siteUrl, path: target.data.url, image });
+  return pageMetadata(target.data.seo, { siteIndexable, siteUrl, path: target.data.url, image, customCanonical: target.kind === "product" });
 }
 
 export default async function CatalogPage({ params }: PageProps<"/[...path]">) {

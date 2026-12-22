@@ -7,6 +7,9 @@ use App\Domain\Cart\Services\CartLine;
 use App\Domain\Cart\Services\CartQuote;
 use App\Domain\Cart\Services\CartQuoter;
 use App\Domain\Cart\Services\CartService;
+use App\Domain\Catalog\Enums\ProductLinkType;
+use App\Domain\Catalog\Models\Product;
+use App\Domain\Catalog\Queries\LinkedProducts;
 use App\Domain\Promotions\Models\Coupon;
 use App\Domain\Shipping\Services\BangladeshGeo;
 use App\Domain\Shipping\Services\ShippingOption;
@@ -33,6 +36,7 @@ class CartController extends Controller
     public function __construct(
         private readonly CartService $carts,
         private readonly CartQuoter $quoter,
+        private readonly LinkedProducts $linked,
     ) {}
 
     public function store(Request $request): JsonResponse
@@ -183,7 +187,7 @@ class CartController extends Controller
         return response()->json(['data' => [
             'token' => null, 'items' => [], 'coupon' => null,
             'totals' => ['subtotal' => Money::toArray(0), 'vat' => Money::toArray(0), 'discount' => Money::toArray(0), 'shipping' => null, 'total' => Money::toArray(0)],
-            'shipping_options' => null, 'valid_for_checkout' => false,
+            'shipping_options' => null, 'valid_for_checkout' => false, 'cross_sells' => [],
         ]]);
     }
 
@@ -225,6 +229,12 @@ class CartController extends Controller
                 'selected' => $quote->selectedShipping?->methodId === $o->methodId,
             ], $quote->shipping->options),
             'valid_for_checkout' => $quote->validForCheckout(),
+            // Staff-chosen cross-sells of the products in the cart, minus what is already there.
+            'cross_sells' => array_map(fn (Product $p) => ProductPayload::card($p), $this->linked->for(
+                array_values(array_unique(array_map(fn (CartLine $l) => $l->variant->product_id, $quote->lines))),
+                ProductLinkType::CrossSell,
+                limit: 4,
+            )),
         ]], $status);
     }
 }

@@ -27,8 +27,9 @@ class ProductDetailResource extends JsonResource
     /**
      * @param  list<Category>  $breadcrumb
      * @param  list<Product>  $related
+     * @param  array<string, list<Product>>  $linked  upsells / frequently_bought_together
      */
-    public function __construct(Product $product, private readonly array $breadcrumb, private readonly array $related = [])
+    public function __construct(Product $product, private readonly array $breadcrumb, private readonly array $related = [], private readonly array $linked = [])
     {
         parent::__construct($product);
     }
@@ -80,10 +81,18 @@ class ProductDetailResource extends JsonResource
                 ])->values()->all()
                 : null,
             'related' => array_map(fn (Product $r) => ProductPayload::card($r), $this->related),
+            'upsells' => array_map(fn (Product $r) => ProductPayload::card($r), $this->linked['upsells'] ?? []),
+            // Bought together at normal prices: no bundle discount.
+            // variant_id is set only for one-variant products, which can be added straight from the box.
+            'frequently_bought_together' => array_map(fn (Product $r) => [
+                ...ProductPayload::card($r),
+                'variant_id' => $r->variants->count() === 1 ? $r->variants->first()?->id : null,
+            ], $this->linked['frequently_bought_together'] ?? []),
             'seo' => [
                 'title' => $seo?->meta_title ?: $p->name,
                 'description' => $seo?->meta_description ?: $p->short_description,
-                'canonical' => config('store.storefront_url').$p->url(),
+                'canonical' => $seo?->canonical_url ?: config('store.storefront_url').$p->url(),
+                'keywords' => array_values(array_filter((array) ($seo?->meta_keywords ?? []), 'is_string')),
                 'robots' => $seo?->robots ?: 'index,follow',
                 'og_title' => $seo?->og_title ?: null,
                 'og_description' => $seo?->og_description ?: null,

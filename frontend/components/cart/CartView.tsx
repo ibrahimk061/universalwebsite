@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { CouponBox } from "@/components/cart/CouponBox";
 import { Summary } from "@/components/cart/Summary";
+import { ProductCard } from "@/components/product/ProductCard";
 import { StoreImage } from "@/components/ui/StoreImage";
 import type { Cart, CartItem } from "@/lib/api/types";
 import { announceCart, call, itemCount } from "@/lib/cart-client";
@@ -143,6 +144,20 @@ export function CartView() {
         )}
         <p className="text-xs text-muted">Prices exclude VAT, which is shown above. Delivery is charged by your area.</p>
       </aside>
+      {cart.cross_sells && cart.cross_sells.length > 0 && (
+        <section aria-labelledby="cross-sells" className="space-y-4 lg:col-span-3">
+          <h2 id="cross-sells" className="font-display text-2xl font-extrabold">
+            You may also need
+          </h2>
+          <ul className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+            {cart.cross_sells.map((p) => (
+              <li key={p.id}>
+                <ProductCard product={p} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   );
 }
