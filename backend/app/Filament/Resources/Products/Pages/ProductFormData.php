@@ -42,6 +42,26 @@ final class ProductFormData
             ], (array) $form['bundle_items']));
         }
 
+        if (array_key_exists('gallery', $form) || array_key_exists('main_media_id', $form)) {
+            $images = filled($form['main_media_id'] ?? null)
+                ? [['media_id' => $form['main_media_id'], 'alt_text' => $form['main_alt_text'] ?? null]]
+                : [];
+            foreach ((array) ($form['gallery'] ?? []) as $item) {
+                $images[] = [
+                    'media_id' => $item['media_id'] ?? null,
+                    'alt_text' => $item['alt_text'] ?? null,
+                    'variant_id' => $item['variant_id'] ?? null,
+                ];
+            }
+            $data['images'] = $images;
+        }
+        if (array_key_exists('links', $form)) {
+            $data['links'] = array_map(fn ($ids) => array_map('intval', (array) $ids), (array) $form['links']);
+        }
+        if (array_key_exists('tag_names', $form)) {
+            $data['tag_names'] = array_values((array) $form['tag_names']);
+        }
+
         if ($creating) {
             try {
                 $variant = [
@@ -71,6 +91,9 @@ final class ProductFormData
         $field = $e->field;
         if ($creating && in_array($field, ['sku', 'regular_price', 'sale_price', 'sale_starts_at', 'sale_ends_at', 'cost_price'], true)) {
             $field = 'variant_'.$field;
+        }
+        if (str_starts_with($field, 'links.')) {
+            return ValidationException::withMessages(['data.'.$field => $e->getMessage()]);
         }
         if ($field === 'permission') {
             $field = 'name';

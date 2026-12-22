@@ -2,26 +2,33 @@
 
 namespace App\Filament\Resources\Products\Schemas;
 
+use App\Domain\Catalog\Enums\ProductLinkType;
 use App\Domain\Catalog\Enums\ProductStatus;
 use App\Domain\Catalog\Enums\ProductType;
 use App\Domain\Catalog\Enums\StockStatus;
+use App\Domain\Catalog\Exceptions\CategoryRuleViolation;
 use App\Domain\Catalog\Models\AttributeValue;
 use App\Domain\Catalog\Models\Brand;
 use App\Domain\Catalog\Models\Category;
 use App\Domain\Catalog\Models\Product;
+use App\Domain\Catalog\Models\ProductTag;
 use App\Domain\Catalog\Models\ProductVariant;
-use App\Domain\Content\Models\SeoMetadata;
+use App\Domain\Catalog\Services\CategoryService;
+use App\Domain\Catalog\Services\ProductMerchandising;
 use App\Domain\Identity\Enums\Permission;
 use App\Domain\Media\Models\Media;
 use App\Domain\Routing\Services\SlugRegistry;
 use App\Domain\Shipping\Models\ShippingClass;
 use App\Domain\Tax\Models\VatRate;
+use App\Filament\Resources\Categories\CategoryResource;
 use App\Filament\Resources\Categories\Schemas\CategoryForm;
 use App\Filament\Resources\Products\Pages\EditProduct;
 use App\Filament\Resources\Products\RelationManagers\VariantsRelationManager;
-use App\Filament\Support\MediaOptions;
+use App\Filament\Resources\ShippingZones\ShippingZoneResource;
+use App\Filament\Support\MediaPicker;
 use App\Filament\Support\MediaPickerTable;
 use App\Filament\Support\MoneyInput;
+use App\Filament\Support\SeoChecklist;
 use Filament\Actions\Action;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\ModalTableSelect;
@@ -45,8 +52,10 @@ use Filament\Schemas\Schema;
 use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\HtmlString;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class ProductForm
 {
@@ -153,6 +162,8 @@ class ProductForm
                             TextInput::make('length_mm')->label('Length (mm)')->numeric()->integer()->minValue(0),
                             TextInput::make('width_mm')->label('Width (mm)')->numeric()->integer()->minValue(0),
                             TextInput::make('height_mm')->label('Height (mm)')->numeric()->integer()->minValue(0),
+                            Text::make(fn () => new HtmlString('Delivery charges come from <a href="'.e(ShippingZoneResource::getUrl('index')).'" target="_blank" style="text-decoration:underline">Shipping zones</a> (flat rate, free delivery, pickup per zone); a flat rate charged per shipping class uses the class chosen above.'))
+                                ->columnSpanFull(),
                         ]),
 
                         Tab::make('Attributes')->icon(Heroicon::OutlinedSwatch)->schema([
@@ -177,6 +188,16 @@ class ProductForm
                                         ->options(fn () => self::componentOptions())->searchable()->required()->distinct(),
                                     TextInput::make('quantity')->numeric()->integer()->minValue(1)->maxValue(99)->default(1)->required(),
                                 ]),
+                        ]),
+
+                        Tab::make('Linked products')->icon(Heroicon::OutlinedLink)->schema([
+                            self::linkSelect(ProductLinkType::Upsell),
+                            self::linkSelect(ProductLinkType::CrossSell),
+                            self::linkSelect(ProductLinkType::Related),
+                        ]),
+
+                        Tab::make('Frequently bought together')->icon(Heroicon::OutlinedShoppingCart)->schema([
+                            self::linkSelect(ProductLinkType::FrequentlyBoughtTogether),
                         ]),
 
                         Tab::make('Advanced')->icon(Heroicon::OutlinedAdjustmentsHorizontal)->schema([
@@ -204,14 +225,35 @@ class ProductForm
                         (string) $get('slug'),
                         (string) ($get('seo.meta_description') ?: $get('short_description')),
                     )),
-                    Group::make()->relationship('seo')->statePath('seo')->schema([
-                        TextInput::make('meta_title')->maxLength(191)->live(onBlur: true)->helperText('Leave empty to use the product name. About 60 characters show in Google.'),
-                        Textarea::make('meta_description')->maxLength(320)->rows(3)->live(onBlur: true)->helperText('About 155 characters show in Google.'),
-                        Select::make('robots')->options(array_combine(SeoMetadata::ROBOTS_OPTIONS, SeoMetadata::ROBOTS_OPTIONS))
-                            ->placeholder('Default (index, follow)'),
-                        TextInput::make('og_title')->label('Social title')->maxLength(191),
-                        Textarea::make('og_description')->label('Social description')->maxLength(320)->rows(2),
+                    Group::make()->relationship('seo')->statePath('seo')->columns(2)->schema([
+                        TextInput::make('focus_keyphrase')->label('Focus keyphrase')->maxLength(191)->live(onBlur: true)
+                            ->placeholder('e.g. organic cotton baby romper')
+                            ->helperText('The search phrase this page should rank for. Checked below.'),
+                        TagsInput::make('keyphrase_synonyms')->label('Synonyms / related keyphrases')->placeholder('Add and press Enter'),
+                        TextInput::make('meta_title')->label('SEO title')->maxLength(191)->live(onBlur: true)->columnSpanFull()
+                            ->helperText('Leave empty to use the product name. About 60 characters show in Google.'),
+                        Textarea::make('meta_description')->maxLength(320)->rows(3)->live(onBlur: true)->columnSpanFull()
+                            ->helperText('About 155 characters show in Google.'),
+                        TagsInput::make('meta_keywords')->label('Meta keywords')->placeholder('Add and press Enter')->columnSpanFull()
+                            ->helperText('Google ignores this tag; other search engines and site search may use it.'),
+                        Select::make('robots')->label('Search engines')->options([
+                            'index,follow' => 'Show in Google (index)',
+                            'noindex,follow' => 'Hide from Google (noindex)',
+                            'noindex,nofollow' => 'Hide and do not follow links',
+                        ])->placeholder('Default: show in Google'),
+                        TextInput::make('canonical_url')->label('Canonical URL (optional)')->url()->maxLength(500)
+                            ->helperText('Only when another page is the main version. Empty = this product\'s own URL.'),
+                        TextInput::make('og_title')->label('Facebook / WhatsApp title')->maxLength(191),
+                        Textarea::make('og_description')->label('Facebook / WhatsApp description')->maxLength(320)->rows(2),
                     ]),
+                    Html::make(fn (Get $get) => SeoChecklist::render(SeoChecklist::analyse(
+                        keyphrase: (string) $get('seo.focus_keyphrase'),
+                        title: (string) ($get('seo.meta_title') ?: $get('name')),
+                        description: (string) ($get('seo.meta_description') ?: $get('short_description')),
+                        slug: (string) $get('slug'),
+                        body: (string) $get('description_html'),
+                        imageCount: (int) filled($get('main_media_id')) + count((array) $get('gallery')),
+                    ))),
                 ]),
             ]),
 
@@ -225,12 +267,19 @@ class ProductForm
                         ->helperText('Off = "Not returnable": customers can’t ask to return it.'),
                 ]),
 
-                Section::make('Product images')->description('The first image is the main image; the rest are the gallery.')
+                Section::make('Product image')->description('Main image, shown first on the product page and in lists.')
                     ->schema([
-                        Repeater::make('images')->label('Images')->relationship()
+                        MediaPicker::make('main_media_id')->hiddenLabel(),
+                        TextInput::make('main_alt_text')->label('Alt text (optional)')->maxLength(191)
+                            ->helperText('Describe the photo. Empty uses the product name.'),
+                    ]),
+
+                Section::make('Product gallery')->description('More photos, in order. Link a photo to a variant to show it when that variant is chosen.')
+                    ->schema([
+                        Repeater::make('gallery')->hiddenLabel()
                             // Pick several images in the media library grid at once; each becomes an item.
-                            ->hintAction(Action::make('add_images')->label('Add images')->icon(Heroicon::OutlinedPhoto)
-                                ->modalHeading('Add images')->modalSubmitActionLabel('Add')
+                            ->hintAction(Action::make('add_images')->label('Add gallery images')->icon(Heroicon::OutlinedPhoto)
+                                ->modalHeading('Add gallery images')->modalSubmitActionLabel('Add')
                                 ->schema([
                                     ModalTableSelect::make('media_ids')->label('Images')->multiple()->required()
                                         ->model(Media::class)
@@ -256,19 +305,11 @@ class ProductForm
                                     }
                                     $component->callAfterStateUpdated();
                                 }))
-                            ->defaultItems(0)->addActionLabel('Add one image')
-
-                            ->orderColumn('sort_order')->reorderable()->collapsible()
+                            ->defaultItems(0)->addActionLabel('Add one image')->reorderable()->collapsible()
                             ->schema([
-                                ModalTableSelect::make('media_id')->label('Image')->required()
-                                    ->relationship('media', 'original_name')
-                                    ->tableConfiguration(MediaPickerTable::class)
-                                    ->getOptionLabelFromRecordUsing(fn (Media $record) => new HtmlString(MediaOptions::label($record)))
-                                    ->selectAction(fn (Action $action) => $action->label('Choose from media library')
-                                        ->modalHeading('Media library')->modalSubmitActionLabel('Use this image')->modalWidth(Width::SevenExtraLarge)),
+                                MediaPicker::make('media_id')->label('Image')->required(),
                                 TextInput::make('alt_text')->label('Alt text (optional)')->maxLength(191),
                                 Select::make('variant_id')->label('Variant (optional)')
-                                    // $record here is the repeater item; the product is the page's record.
                                     ->options(fn ($livewire) => ($product = method_exists($livewire, 'getRecord') ? $livewire->getRecord() : null) instanceof Product
                                         ? $product->variants()->pluck('sku', 'id')->all()
                                         : [])
@@ -278,7 +319,11 @@ class ProductForm
 
                 Section::make('Product categories')->schema([
                     Select::make('category_ids')->label('Categories')->multiple()
-                        ->options(fn () => self::categoryOptions())->searchable(),
+                        ->options(fn () => self::categoryOptions())->searchable()
+                        ->createOptionForm(self::newCategoryForm())
+                        ->createOptionUsing(fn (array $data): int => self::createCategory($data))
+                        ->createOptionAction(fn (Action $action) => $action->label('Add new category')
+                            ->visible(fn () => CategoryResource::canCreate())),
                     Select::make('primary_category_id')->label('Main category')
                         ->options(fn () => self::categoryOptions())->searchable()
                         ->helperText('Used for the breadcrumb and canonical URL.'),
@@ -287,10 +332,67 @@ class ProductForm
                 Section::make('Brand')->schema([
                     Select::make('brand_id')->hiddenLabel()
                         ->options(fn () => Brand::query()->orderBy('name')->pluck('name', 'id')->all())
-                        ->searchable()->placeholder('No brand'),
+                        ->searchable()->placeholder('No brand')
+                        ->createOptionForm([TextInput::make('name')->label('Brand name')->required()->maxLength(120)])
+                        ->createOptionUsing(fn (array $data): int => self::createBrand((string) $data['name']))
+                        ->createOptionAction(fn (Action $action) => $action->label('Add new brand')
+                            ->visible(fn () => auth()->user()?->can('create', Brand::class) ?? false)),
+                ]),
+
+                Section::make('Product tags')->schema([
+                    TagsInput::make('tag_names')->hiddenLabel()->placeholder('Type a tag and press Enter')
+                        ->suggestions(fn () => ProductTag::query()->orderBy('name')->limit(200)->pluck('name')->all())
+                        ->helperText('Help staff and site search group products. Tags have no pages of their own.'),
                 ]),
             ]),
         ]);
+    }
+
+    private static function linkSelect(ProductLinkType $type): Select
+    {
+        return Select::make('links.'.$type->value)->label($type->label())->helperText($type->hint())
+            ->multiple()->searchable()->maxItems(ProductMerchandising::MAX_LINKS_PER_TYPE)
+            ->getSearchResultsUsing(fn (string $search, ?Model $record) => Product::query()
+                ->when($record, fn ($q) => $q->whereKeyNot($record->getKey()))
+                ->where(fn ($q) => $q->where('name', 'like', '%'.$search.'%')->orWhere('product_code', 'like', '%'.$search.'%'))
+                ->orderBy('name')->limit(30)->pluck('name', 'id')->all())
+            ->getOptionLabelsUsing(fn (array $values) => Product::query()->whereKey($values)->pluck('name', 'id')->all());
+    }
+
+    /** @return list<mixed> */
+    private static function newCategoryForm(): array
+    {
+        return [
+            TextInput::make('name')->label('Category name')->required()->maxLength(191),
+            Select::make('parent_id')->label('Parent category')->placeholder('None (top level)')
+                ->options(fn () => Category::query()->where('depth', '<', Category::MAX_DEPTH)->orderBy('path')->pluck('path', 'id')->all())->searchable(),
+        ];
+    }
+
+    private static function createCategory(array $data): int
+    {
+        abort_unless(CategoryResource::canCreate(), 403);
+        try {
+            return app(CategoryService::class)->create([
+                'name' => (string) $data['name'],
+                'parent_id' => filled($data['parent_id'] ?? null) ? (int) $data['parent_id'] : null,
+            ])->id;
+        } catch (CategoryRuleViolation $e) {
+            throw ValidationException::withMessages(['name' => $e->getMessage()]);
+        }
+    }
+
+    private static function createBrand(string $name): int
+    {
+        Gate::authorize('create', Brand::class);
+        $name = trim($name);
+        $base = Str::slug($name) ?: 'brand';
+        $slug = $base;
+        for ($i = 2; Brand::query()->where('slug', $slug)->exists(); $i++) {
+            $slug = $base.'-'.$i;
+        }
+
+        return Brand::query()->create(['name' => $name, 'slug' => $slug, 'is_active' => true])->id;
     }
 
     /** Google result preview (escaped; same title/description rules as the storefront). */
