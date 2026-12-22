@@ -213,6 +213,8 @@ Product card shape:
     ],
     "bundle_items": null,
     "related": [ …product cards ],
+    "upsells": [ …product cards ],
+    "frequently_bought_together": [ …product cards + "variant_id" ],
     "seo": { "title": "…", "description": "…", "canonical": "…", "robots": "index,follow", "og_image": "…" },
     "content": { "intro_html": "…", "bottom_html": "…", "faqs": [ { "question": "…", "answer_html": "…" } ] },
     "rating": null
@@ -220,7 +222,7 @@ Product card shape:
 }
 ```
 
-`rating` is `{average, count}` from approved reviews by verified buyers (average rounded to 1 decimal), or `null` when there are none. As implemented: inactive variants are omitted; each variant also has `label` ("0–3M / Pink"); `max_qty` is the Business settings "max quantity per item" (default 5); `vat` is `{ rate: "15", included_in_price: false }`: prices are VAT-exclusive and VAT is added at checkout (D-12); `specifications` lists descriptive attributes `[{name, value}]`; `seo.description` falls back to `short_description`; `related` is up to 8 other live products from the product's primary category (newest first, card shape); `tabs` is `{shipping_return, warranty}`, each `{html, page_url}` or `null`: the product's own text (`shipping_return_html`/`warranty_html`), else the published content page chosen in Business settings (`page_url` set), else `null` so the storefront hides the tab. Draft/archived products → 404. `bundle_items` (bundles only): `[{ product_name, variant_label, quantity }]`, contents for display.
+`rating` is `{average, count}` from approved reviews by verified buyers (average rounded to 1 decimal), or `null` when there are none. As implemented: inactive variants are omitted; each variant also has `label` ("0–3M / Pink"); `max_qty` is the Business settings "max quantity per item" (default 5); `vat` is `{ rate: "15", included_in_price: false }`: prices are VAT-exclusive and VAT is added at checkout (D-12); `specifications` lists descriptive attributes `[{name, value}]`; `seo.description` falls back to `short_description`; `related` is the staff-chosen Related products (Product data → Linked products), else up to 8 other live products from the product's primary category (newest first, card shape); `upsells` and `frequently_bought_together` (max 4) are staff-chosen, live products only, in staff order; FBT items keep normal prices (no extra discount) and carry `variant_id` only for one-variant products (null → shopper must choose options on that product's page); `seo.canonical` is the staff canonical URL when set, else the product URL; `seo.keywords` lists meta keywords; `tabs` is `{shipping_return, warranty}`, each `{html, page_url}` or `null`: the product's own text (`shipping_return_html`/`warranty_html`), else the published content page chosen in Business settings (`page_url` set), else `null` so the storefront hides the tab. Draft/archived products → 404. `bundle_items` (bundles only): `[{ product_name, variant_label, quantity }]`, contents for display.
 
 ### `GET /products/{slug}/reviews?page=1` (built)
 Approved reviews, newest first, 10 per page: `data[{id, author, verified_buyer: true, rating, title, body, created_at}]` (`author` is first name + last initial, e.g. "Rina K."), `summary{average, count, distribution{"5":n,…,"1":n}}`, `meta` (pagination). 404 for unpublished products. `Cache-Control: public, max-age=60`.
@@ -311,7 +313,8 @@ Cart response:
     "coupon": null,
     "totals": { "subtotal": {…}, "vat": {…}, "discount": {…}, "shipping": null, "total": {…} },
     "shipping_options": null,
-    "valid_for_checkout": true
+    "valid_for_checkout": true,
+    "cross_sells": [ …product cards ]
   }
 }
 ```
@@ -319,6 +322,7 @@ Cart response:
 - Totals are recalculated by the server on every response from current prices; the client never sends prices (extra fields are ignored).
 - Prices are VAT-exclusive (D-12). VAT per line = round-half-up(line total × rate); `total = subtotal + vat + shipping`.
 - `notices`: `price_changed` (price differs from when it was added), `unavailable` (inactive, out of stock or unpublished; left out of totals), `quantity_over_limit` (the max was lowered after adding). Any of the last two → `valid_for_checkout: false`.
+- `cross_sells`: up to 4 staff-chosen cross-sells of the products in the cart (live only, minus products already in the cart).
 - Errors: variant not purchasable → `409 item_unavailable`; quantity outside 1…`max_qty` → `422 fields.quantity`; more than 50 lines → `422 fields.variant_id`; item of another cart → `404`.
 - `/cart/validate`: with `district` (and optional `police_station`) returns `shipping_options` (`[{id, type, title, cost, selected}]`) for that address; `shipping_method_id` must be one of them (`422 fields.shipping_method_id`), and then `totals.shipping` is set.
 - Rate limit 60/min per IP.

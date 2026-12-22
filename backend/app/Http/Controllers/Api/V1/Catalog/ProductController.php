@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers\Api\V1\Catalog;
 
+use App\Domain\Catalog\Enums\ProductLinkType;
 use App\Domain\Catalog\Models\Product;
 use App\Domain\Catalog\Queries\CategoryTree;
+use App\Domain\Catalog\Queries\LinkedProducts;
 use App\Domain\Catalog\Queries\ProductListing;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\Catalog\ProductIndexRequest;
@@ -17,6 +19,7 @@ class ProductController extends Controller
     public function __construct(
         private readonly ProductListing $listing,
         private readonly CategoryTree $categories,
+        private readonly LinkedProducts $linked,
     ) {}
 
     public function index(ProductIndexRequest $request): AnonymousResourceCollection
@@ -52,10 +55,16 @@ class ProductController extends Controller
         $primary = $product->primary_category_id === null ? null : $this->categories->visible()->get($product->primary_category_id);
         $breadcrumb = $primary === null ? [] : $this->categories->breadcrumb($primary);
 
-        // Related: other live products from the same (deepest) category, for shoppers and internal links.
-        $related = $primary === null ? [] : $this->listing->query(['category' => $primary])
-            ->whereKeyNot($product->id)->with(ProductListing::cardRelations())->latest('id')->limit(8)->get()->all();
+        // Related: staff-chosen first, else other live products from the same (deepest) category.
+        $related = $this->linked->for([$product->id], ProductLinkType::Related);
+        if ($related === [] && $primary !== null) {
+            $related = $this->listing->query(['category' => $primary])
+                ->whereKeyNot($product->id)->with(ProductListing::cardRelations())->latest('id')->limit(8)->get()->all();
+        }
 
-        return new ProductDetailResource($product, $breadcrumb, $related);
+        return new ProductDetailResource($product, $breadcrumb, $related, [
+            'upsells' => $this->linked->for([$product->id], ProductLinkType::Upsell),
+            'frequently_bought_together' => $this->linked->for([$product->id], ProductLinkType::FrequentlyBoughtTogether, limit: 4),
+        ]);
     }
 }

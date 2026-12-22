@@ -259,4 +259,29 @@ class ProductApiTest extends TestCase
             ->assertJsonPath('data.tabs.warranty.page_url', null);
         $this->assertNotNull($romper->id);
     }
+
+    public function test_staff_chosen_links_replace_category_related_and_hide_unpublished_products(): void
+    {
+        $romper = $this->simple('Romper', 100000);
+        $bib = $this->simple('Bib', 20000);
+        $cap = $this->simple('Cap', 30000);
+        $draft = $this->simple('Draft Sock', 10000, ['status' => 'draft']);
+        $this->products->update($romper, [
+            'links' => ['upsell' => [$cap->id, $draft->id], 'related' => [$cap->id], 'fbt' => [$bib->id, $cap->id]],
+        ], $this->owner);
+        $romper->seo()->create(['canonical_url' => 'https://shop.example/rompers/', 'meta_keywords' => ['romper']]);
+
+        $this->getJson('/api/v1/products/romper')->assertOk()
+            ->assertJsonPath('data.upsells.*.name', ['Cap'])
+            ->assertJsonPath('data.related.*.name', ['Cap'])
+            ->assertJsonPath('data.frequently_bought_together.*.name', ['Bib', 'Cap'])
+            ->assertJsonPath('data.seo.canonical', 'https://shop.example/rompers/')
+            ->assertJsonPath('data.seo.keywords', ['romper']);
+
+        // No manual related: falls back to the same category.
+        $this->getJson('/api/v1/products/bib')->assertOk()
+            ->assertJsonPath('data.upsells', [])
+            ->assertJsonPath('data.seo.canonical', 'https://shop.example/bib/')
+            ->assertJsonCount(2, 'data.related');
+    }
 }

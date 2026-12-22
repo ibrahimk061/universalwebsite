@@ -4,6 +4,7 @@ import { ProductReviews } from "@/components/product/ProductReviews";
 import { RatingLine } from "@/components/product/Stars";
 import { FaqAccordion } from "@/components/ui/FaqAccordion";
 import type { ReactNode } from "react";
+import { BoughtTogether } from "@/components/product/BoughtTogether";
 import { ProductCard } from "@/components/product/ProductCard";
 import { Scroller } from "@/components/sections/Scroller";
 import { Tabs } from "@/components/sections/Tabs";
@@ -180,6 +181,21 @@ export function ProductView({
             Questions
           </h2>
           <FaqAccordion items={product.content.faqs.map((f) => ({ question: f.question, answer: f.answer_html }))} />
+        </section>
+      )}
+
+      {product.frequently_bought_together && product.frequently_bought_together.length > 0 && <BoughtTogether product={product} />}
+
+      {product.upsells && product.upsells.length > 0 && (
+        <section aria-labelledby="upsells" className="space-y-4">
+          <h2 id="upsells" className="font-display text-2xl font-extrabold">
+            You may prefer
+          </h2>
+          <Scroller label="You may prefer" itemClass="w-[46%] sm:w-[31%] lg:w-[23.5%]">
+            {product.upsells.map((p) => (
+              <ProductCard key={p.id} product={p} variant={cardStyle} />
+            ))}
+          </Scroller>
         </section>
       )}
 

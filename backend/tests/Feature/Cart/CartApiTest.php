@@ -217,4 +217,18 @@ class CartApiTest extends TestCase
         $staffToken = $staff->createToken('t', [CustomerAuthService::TOKEN_ABILITY])->plainTextToken;
         $this->req('GET', '/api/v1/cart', [], null, $staffToken)->assertUnauthorized();
     }
+
+    public function test_cart_suggests_cross_sells_not_already_in_the_cart(): void
+    {
+        $romper = $this->variant('R-1', 100000);
+        $bib = $this->variant('B-1', 20000);
+        $cap = $this->variant('C-1', 30000);
+        app(ProductService::class)->update($romper->product, ['links' => ['cross_sell' => [$bib->product_id, $cap->product_id]]], $this->owner);
+
+        [$token, $data] = $this->add($romper, 1);
+        $this->assertSame(['Item B-1', 'Item C-1'], array_column($data['cross_sells'], 'name'));
+
+        [, $data] = $this->add($bib, 1, $token);
+        $this->assertSame(['Item C-1'], array_column($data['cross_sells'], 'name'));
+    }
 }

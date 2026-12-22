@@ -161,6 +161,8 @@ export type Seo = {
   robots: string;
   og_title: string | null;
   og_description: string | null;
+  /** Meta keywords set by staff (products only). */
+  keywords?: string[];
 };
 
 export type ResolvedPath =
@@ -241,6 +243,10 @@ export type ProductDetail = Omit<ProductCard, "image"> & {
   /** Product page tabs; null hides the tab. page_url = the store-wide page the text came from. */
   tabs?: { shipping_return: ProductTab | null; warranty: ProductTab | null };
   related?: ProductCard[];
+  /** Staff-chosen better alternatives. */
+  upsells?: ProductCard[];
+  /** Bought together at normal prices. variant_id is set when the product can be added without choosing options. */
+  frequently_bought_together?: (ProductCard & { variant_id: number | null })[];
 };
 
 export type ProductTab = { html: string; page_url: string | null };
@@ -317,6 +323,8 @@ export type Cart = {
   totals: Totals;
   shipping_options: ShippingOption[] | null;
   valid_for_checkout: boolean;
+  /** Staff-chosen suggestions for the products in the cart. */
+  cross_sells?: ProductCard[];
 };
 
 export type ShippingArea = { district: string; police_stations: string[]; served: boolean };
