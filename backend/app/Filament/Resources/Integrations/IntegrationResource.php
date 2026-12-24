@@ -146,10 +146,12 @@ abstract class IntegrationResource extends Resource
                 ->visible(fn (Get $get) => $provider($get) !== null && ! $provider($get)->hasApi),
             Placeholder::make('webhook_url')->label('Webhook URL')
                 ->content(fn (Get $get) => route('api.v1.webhooks.couriers.'.$provider($get)?->key))
-                ->helperText(fn (Get $get) => $provider($get)?->key === 'pathao'
-                    ? 'Paste this in the Pathao merchant panel (Developers API → Webhook) with the same webhook secret you save below.'
-                    : 'Paste this in the Steadfast portal (Settings → Webhook) with the same bearer token you save below.')
-                ->visible(fn (Get $get) => in_array($provider($get)?->key, ['steadfast', 'pathao'], true)),
+                ->helperText(fn (Get $get) => match ($provider($get)?->key) {
+                    'pathao' => 'Paste this in the Pathao merchant panel (Developers API → Webhook) with the same webhook secret you save below.',
+                    'carrybee' => 'Paste this in the Carrybee merchant panel (Webhook) with the same webhook signature you save below.',
+                    default => 'Paste this in the Steadfast portal (Settings → Webhook) with the same bearer token you save below.',
+                })
+                ->visible(fn (Get $get) => array_key_exists((string) $provider($get)?->key, CourierBookingService::BOOKABLE)),
         ];
 
         foreach (IntegrationCatalog::all() as $definition) {

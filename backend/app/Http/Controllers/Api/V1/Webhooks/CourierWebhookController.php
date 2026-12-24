@@ -68,4 +68,31 @@ class CourierWebhookController extends Controller
 
         return response()->json(['status' => 'success'], 202, $headers);
     }
+
+    /** Carrybee's documented default for X-CB-Webhook-Integration-Header. */
+    public const CARRYBEE_INTEGRATION_HEADER = '40489fe0-9386-4fc9-8e92-2b2fcb9d451c';
+
+    /** Carrybee sends the saved signature in X-Carrybee-Webhook-Signature and expects 202 with its integration header. */
+    public function carrybee(Request $request, CourierBookingService $couriers): JsonResponse
+    {
+        $integration = CourierBookingService::integration('carrybee');
+        $expected = $integration?->credential('webhook_secret');
+        if ($integration === null || ! $expected) {
+            return response()->json(['status' => 'error', 'message' => 'Webhook is not configured.'], 404);
+        }
+        $headers = ['X-CB-Webhook-Integration-Header' => $integration->setting('webhook_integration_header') ?? self::CARRYBEE_INTEGRATION_HEADER];
+        $given = trim((string) $request->header('X-Carrybee-Webhook-Signature', ''));
+        if ($given === '' || ! hash_equals($expected, $given)) {
+            return response()->json(['status' => 'error', 'message' => 'Unauthorized.'], 401, $headers);
+        }
+
+        $payload = $request->json()->all();
+        $event = is_array($payload) ? ($payload['event'] ?? ($payload['data']['event'] ?? null)) : null;
+        if (is_string($event) && $event !== '') { // an empty body is Carrybee's "add webhook" check
+            $couriers->handleCarrybeeWebhook($payload);
+        }
+        IntegrationService::log($integration, 'webhook', true, mb_substr('Carrybee '.(is_string($event) ? $event : 'verification'), 0, 200));
+
+        return response()->json(['status' => 'success'], 202, $headers);
+    }
 }
