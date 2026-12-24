@@ -460,6 +460,8 @@ Body (Steadfast): `notification_type` (`delivery_status` | `tracking_update`), `
 
 `POST /api/v1/webhooks/couriers/pathao` (built 2026-12-24) — set in the Pathao merchant panel. Header `X-PATHAO-Signature` must equal the "Webhook secret" saved in Integrations → Pathao (`hash_equals`); same 404/401/422 rules (422 when `event` is missing). Success is `202` with header `X-Pathao-Merchant-Webhook-Integration-Secret` (the "Webhook integration secret" setting, else Pathao's documented default), which Pathao checks when the webhook is added (`event: webhook_integration`, nothing stored). Body: `event` (`order.created`, `order.in-transit`, `order.delivered`, `order.partial-delivery`, `order.returned`, …), `consignment_id`, `merchant_order_id` (= our reference), `collected_amount`, `delivery_fee` (taka), `updated_at`. The event becomes the courier status (`order.partial-delivery` → `partial_delivery`); the same rules as Steadfast apply (only `delivered` moves the order).
 
+`POST /api/v1/webhooks/couriers/carrybee` (built 2026-12-24) — header `X-Carrybee-Webhook-Signature` must equal the "Webhook signature" saved in Integrations → Carrybee. Every answer carries `X-CB-Webhook-Integration-Header` (setting, else Carrybee's documented default); an empty body is Carrybee's verification call (`202`, nothing stored). Body (top level or under `data`): `event` (`order.picked`, `order.delivery-on-hold`, `order.delivered`, `order.partial-delivery`, `order.returned`, …), `consignment_id`, `merchant_order_id`, `collected_amount`, `reason`/`remarks`, `timestamptz`. `order.created` / `order.updated` are stored without a status. Same status rules as the other couriers.
+
 ---
 
 ## 9. Contract tests

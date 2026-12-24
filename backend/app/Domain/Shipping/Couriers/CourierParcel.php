@@ -14,5 +14,6 @@ final readonly class CourierParcel
         public ?string $note = null,
         public ?string $district = null,
         public ?string $policeStation = null,
+        public int $itemQuantity = 1,
     ) {}
 }

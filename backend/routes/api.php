@@ -112,4 +112,5 @@ Route::prefix('orders')->name('api.v1.orders.')->group(function () {
 Route::prefix('webhooks/couriers')->name('api.v1.webhooks.couriers.')->middleware('throttle:240,1')->group(function () {
     Route::post('/steadfast', [CourierWebhookController::class, 'steadfast'])->name('steadfast');
     Route::post('/pathao', [CourierWebhookController::class, 'pathao'])->name('pathao');
+    Route::post('/carrybee', [CourierWebhookController::class, 'carrybee'])->name('carrybee');
 });

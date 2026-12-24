@@ -31,7 +31,7 @@ final class CourierBookingService
     public const MAX_BULK = 50;
 
     /** Couriers that have an API adapter. */
-    public const BOOKABLE = ['steadfast' => SteadfastGateway::class, 'pathao' => PathaoGateway::class];
+    public const BOOKABLE = ['steadfast' => SteadfastGateway::class, 'pathao' => PathaoGateway::class, 'carrybee' => CarrybeeGateway::class];
 
     /**
      * Courier statuses that mean the whole parcel reached the customer.
@@ -125,6 +125,7 @@ final class CourierBookingService
             note: $order->customer_note,
             district: $address->district,
             policeStation: $address->police_station,
+            itemQuantity: max(1, (int) $order->items()->sum('quantity')),
         ));
 
         try {
@@ -224,6 +225,30 @@ final class CourierBookingService
             'delivery_charge' => self::paisa($p['delivery_fee'] ?? null),
             'event_at' => self::eventTime($p['updated_at'] ?? null),
         ]);
+    }
+
+    /**
+     * A Carrybee webhook body (already authenticated by the controller).
+     * Like Pathao, every event is a status ("order.delivery-on-hold").
+     *
+     * @param  array<string, mixed>  $p
+     */
+    public function handleCarrybeeWebhook(array $p): void
+    {
+        if (isset($p['data']) && is_array($p['data']) && ! isset($p['event'])) {
+            $p = $p['data'];
+        }
+        $event = self::str($p['event'] ?? null, 40);
+        $status = $event !== null ? PathaoGateway::normalise((string) preg_replace('/^order\./', '', $event)) : null;
+        $reason = trim(implode(' · ', array_filter([self::str($p['reason'] ?? null, 250), self::str($p['remarks'] ?? null, 240)])));
+        $this->handleWebhook('carrybee', self::str($p['consignment_id'] ?? null, 64), self::str($p['merchant_order_id'] ?? null, 40),
+            in_array($status, ['created', 'updated'], true) ? null : $status, [
+                'notification_type' => $event,
+                'message' => $reason !== '' ? $reason : null,
+                'cod_amount' => self::paisa($p['collected_amount'] ?? null),
+                'delivery_charge' => self::paisa($p['delivery_fee'] ?? null),
+                'event_at' => self::eventTime($p['timestamptz'] ?? $p['updated_at'] ?? null),
+            ]);
     }
 
     /**
