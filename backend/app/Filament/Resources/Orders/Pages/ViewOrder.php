@@ -8,6 +8,8 @@ use App\Domain\Orders\Exceptions\OrderRuleViolation;
 use App\Domain\Orders\Models\Order;
 use App\Domain\Orders\Models\Shipment;
 use App\Domain\Orders\Services\OrderWorkflow;
+use App\Domain\Shipping\Couriers\CourierBookingService;
+use App\Domain\Shipping\Couriers\CourierException;
 use App\Filament\Resources\Orders\OrderResource;
 use App\Support\Money\Money;
 use Filament\Actions\Action;
@@ -36,6 +38,29 @@ class ViewOrder extends ViewRecord
                 'Confirm only after you have called the customer and checked the items are in stock.'),
             $this->statusAction('process', OrderStatus::Processing, 'Start processing', 'info', Heroicon::OutlinedCog6Tooth),
             $this->statusAction('pack', OrderStatus::Packed, 'Mark packed', 'info', Heroicon::OutlinedArchiveBox),
+            Action::make('book')->label('Book courier')->icon(Heroicon::OutlinedPaperAirplane)->color('primary')
+                ->visible(fn () => $this->allows(OrderStatus::Shipped) && CourierBookingService::available() !== [])
+                ->schema([
+                    Select::make('courier')->options(fn () => CourierBookingService::available())
+                        ->default(fn () => array_key_first(CourierBookingService::available()))->required(),
+                ])
+                ->modalDescription(fn () => 'Sends the parcel to the courier and marks the order shipped. COD amount: '
+                    .Money::format($this->order()->payment_status === PaymentStatus::Unpaid ? $this->order()->grand_total_amount : 0).'.')
+                ->action(fn (array $data) => $this->book((string) $data['courier'])),
+            Action::make('refreshCourier')->label('Refresh courier status')->icon(Heroicon::OutlinedArrowPath)->color('gray')
+                ->visible(fn () => $this->order()->latestShipment?->consignment_id !== null
+                    && array_key_exists($this->order()->latestShipment->courier, CourierBookingService::BOOKABLE))
+                ->action(function () {
+                    try {
+                        $status = app(CourierBookingService::class)->refresh($this->order()->latestShipment, OrderResource::actor());
+                    } catch (CourierException|OrderRuleViolation|AuthorizationException $e) {
+                        Notification::make()->danger()->title($e->getMessage())->send();
+
+                        throw new Halt;
+                    }
+                    $this->record = $this->order()->fresh();
+                    Notification::make()->success()->title('Courier status: '.str_replace('_', ' ', $status))->send();
+                }),
             Action::make('ship')->label('Mark shipped')->icon(Heroicon::OutlinedTruck)->color('primary')
                 ->visible(fn () => $this->allows(OrderStatus::Shipped))
                 ->schema([
@@ -90,6 +115,24 @@ class ViewOrder extends ViewRecord
         }
 
         return $action;
+    }
+
+    private function book(string $courier): void
+    {
+        try {
+            $result = app(CourierBookingService::class)->book(collect([$this->order()]), $courier, OrderResource::actor());
+        } catch (CourierException|AuthorizationException $e) {
+            Notification::make()->danger()->title($e->getMessage())->send();
+
+            throw new Halt;
+        }
+        if ($result['failed'] !== []) {
+            Notification::make()->danger()->title('Booking failed')->body(reset($result['failed']))->persistent()->send();
+
+            throw new Halt;
+        }
+        $this->record = $this->order()->fresh();
+        Notification::make()->success()->title('Booked. Tracking '.$this->order()->latestShipment?->tracking_number)->send();
     }
 
     private function allows(OrderStatus $to): bool

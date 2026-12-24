@@ -52,6 +52,7 @@ erDiagram
   orders ||--o{ payments : ""
   payments ||--o{ payment_transactions : ""
   orders ||--o{ shipments : ""
+  shipments ||--o{ courier_events : ""
   shipping_zones ||--o{ shipping_zone_regions : ""
   shipping_zones ||--o{ shipping_methods : ""
   shipping_methods ||--o{ shipping_method_class_costs : ""
@@ -175,7 +176,9 @@ Delivery follows the owner's FlowTech store (D-5, 2026-12-13). Amounts are paisa
 
 **shipping_method_class_costs** — `id`, `shipping_method_id` FK cascade, `shipping_class_id` FK cascade, `cost`. UNIQUE(method, class).
 
-**shipments** (built in P1-7) — `id`, `order_id` FK CASCADE, `courier` (`steadfast`,`pathao`,`carrybee`,`custom`), `tracking_number`, `status` (`shipped`,`delivered`,`returned`), `cod_collected_amount` nullable (paisa), `created_by` FK users, `shipped_at`, `delivered_at`, timestamps. Courier API bookings (D-5) will add consignment fields.
+**shipments** (built in P1-7) — `id`, `order_id` FK CASCADE, `courier` (`steadfast`,`pathao`,`carrybee`,`custom`), `tracking_number`, `status` (`shipped`,`delivered`,`returned`), `cod_collected_amount` nullable (paisa), `created_by` FK users, `shipped_at`, `delivered_at`, timestamps. Courier API bookings (D-5, built 2026-12-24) add `consignment_id` (indexed with `courier`), `courier_status` (the courier's own word, e.g. `in_review`, `delivered`, `cancelled`), `courier_status_at`, `courier_charge_amount` (paisa, as reported).
+
+**courier_events** (built 2026-12-24) — `id`, `shipment_id` FK nullable SET NULL (null = webhook for an unknown consignment, kept for audit), `courier`, `source` (`booking`,`webhook`,`refresh`), `consignment_id`, `invoice`, `notification_type`, `status`, `message`, `cod_amount`/`delivery_charge` (paisa), `fingerprint` UNIQUE (sha256 of the event; replays are ignored), `event_at` (courier time, UTC), timestamps.
 
 ### Tax and business settings
 

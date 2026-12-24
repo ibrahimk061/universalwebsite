@@ -15,6 +15,7 @@ use App\Http\Controllers\Api\V1\MeController;
 use App\Http\Controllers\Api\V1\Orders\OrderController;
 use App\Http\Controllers\Api\V1\Reviews\ReviewController;
 use App\Http\Controllers\Api\V1\Shipping\ShippingController;
+use App\Http\Controllers\Api\V1\Webhooks\CourierWebhookController;
 use App\Http\Middleware\EnsureActiveCustomer;
 use Illuminate\Support\Facades\Route;
 
@@ -105,4 +106,9 @@ Route::prefix('orders')->name('api.v1.orders.')->group(function () {
         Route::post('/{reference}/tracking/purchase-sent', [OrderController::class, 'purchaseSent'])
             ->where('reference', '[A-Za-z0-9\-]{3,20}')->name('tracking.purchase-sent');
     });
+});
+
+// Courier status webhooks (docs/API_CONTRACT.md §9). Authenticated by the courier's Bearer token.
+Route::prefix('webhooks/couriers')->name('api.v1.webhooks.couriers.')->middleware('throttle:240,1')->group(function () {
+    Route::post('/steadfast', [CourierWebhookController::class, 'steadfast'])->name('steadfast');
 });

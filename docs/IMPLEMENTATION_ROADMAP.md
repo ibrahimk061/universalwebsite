@@ -102,7 +102,8 @@ Delivered in parts: **P1-3a** slugs, redirects, categories (admin + public API),
 
 ### P1-5b Integrations menu (owner request 2026-12-13)
 - **Built:** Filament **Integrations** group like the owner's FlowTech admin: Courier providers (Steadfast, Pathao, Carrybee API; RedX, Paperfly, Sundarban, SA Paribahan, other as manual), SMS gateways (BulkSMSBD, Mimsms, Twilio), Email (SMTP, Resend, SendGrid, Amazon SES, Mailchimp), Messaging (WhatsApp, Messenger, Instagram, Telegram), Marketing & tracking (GTM, GA4, Facebook Pixel + CAPI) and Sync logs. Owner only; secrets encrypted with APP_KEY, write-only in the UI, changes logged without values.
-- **Next:** provider adapters (courier booking/labels/webhooks after P1-7, SMS for order notifications in P1-6/P1-7, tracking in P1-11), each with a "Test connection" action and Sync log entries.
+- **Built (2026-12-24):** Steadfast courier adapter (`Domain/Shipping/Couriers`): "Book courier" on a packed order and as a bulk action on the Orders list (max 50, each order on its own, failures listed), COD amount = order grand total while unpaid (else 0), tracking code + consignment id saved on the shipment, "Refresh courier status", "Test connection" on the integration, status webhook (see API_CONTRACT §8), every call in Sync logs.
+- **Next:** Pathao and Carrybee adapters on the same `CourierGateway` interface, courier labels (A5/bulk), SMS for order notifications.
 
 ### P1-6 Cart & COD checkout
 - **Do:** guest + user cart, merge on login, quote calculation, `POST /orders` with idempotency, stock-status check, snapshots, COD payment record, fraud controls per D-4, order confirmation SMS/email queued.

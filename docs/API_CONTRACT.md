@@ -452,6 +452,12 @@ Rules: phones are stored as E.164 (`+8801XXXXXXXXX`); customer passwords need 8+
 | BFF | Next.js `/api/cart/`, `/api/cart/items/`, `/api/cart/items/{id}/`, `/api/cart/quote/`, `/api/orders/`, `/api/orders/{reference}/`, `/api/orders/{reference}/cancel/` (built, P1-9c), `/api/orders/{reference}/returns/` (multipart: whitelisted fields, 1–3 photos checked for type/size before forwarding), `/api/search/`, `/api/search/suggest/` (built, P1-9d; GET, no cart token, shopper IP forwarded) | The browser only talks to the storefront. These routes forward to the Laravel endpoints above, keep the cart token in an httpOnly `cart` cookie (sent as `X-Cart-Token`, never returned to the browser), add `X-Storefront-Secret` + `X-Client-IP`, whitelist request fields, and reject writes whose `Origin` is not the store or whose body is not JSON (403/415). |
 | — | Admin | No public admin API. Filament uses Laravel services directly (blueprint §18). |
 
+### Courier webhooks (built 2026-12-24, D-5)
+
+`POST /api/v1/webhooks/couriers/steadfast` — set this URL in the Steadfast portal. Header `Authorization: Bearer <token>`, where the token is the "Webhook bearer token" saved in Integrations → Courier → Steadfast (compared with `hash_equals`). No token saved or provider inactive → `404`; wrong token → `401`; no `notification_type` → `422`; otherwise `200 {"status":"success"}`. Throttle 240/min.
+
+Body (Steadfast): `notification_type` (`delivery_status` | `tracking_update`), `consignment_id`, `invoice` (= our order reference), `status`, `cod_amount`, `delivery_charge` (taka), `tracking_message`, `updated_at` (`Y-m-d H:i:s`, Bangladesh time). Every event is stored in `courier_events`; an identical replay is ignored. Matching is by consignment id, then invoice. Only `delivery_status` = `delivered` moves a Shipped order to Delivered (no staff actor in history). `partial_delivered`, `cancelled`, `hold` etc. are recorded on the shipment only; staff act on them. Payment is never marked paid by a webhook: staff record "Cash collected" when the money arrives. An update older than the newest applied one does not overwrite it.
+
 ---
 
 ## 9. Contract tests

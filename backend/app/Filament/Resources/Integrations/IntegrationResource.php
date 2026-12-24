@@ -9,6 +9,8 @@ use App\Domain\Integrations\Services\IntegrationCatalog;
 use App\Domain\Integrations\Services\IntegrationField;
 use App\Domain\Integrations\Services\IntegrationProvider;
 use App\Domain\Integrations\Services\IntegrationService;
+use App\Domain\Shipping\Couriers\CourierBookingService;
+use App\Domain\Shipping\Couriers\CourierException;
 use App\Models\User;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Placeholder;
@@ -77,6 +79,21 @@ abstract class IntegrationResource extends Resource
             ])
             ->recordActions([
                 static::configureAction(),
+                Action::make('testConnection')->label('Test connection')->icon(Heroicon::OutlinedSignal)->color('gray')
+                    ->visible(fn (Integration $record) => array_key_exists($record->provider, CourierBookingService::BOOKABLE))
+                    ->action(function (Integration $record) {
+                        try {
+                            if (! $record->is_active) {
+                                throw new CourierException('Turn the provider on (Active) first.');
+                            }
+                            $message = app(CourierBookingService::class)->gateway($record->provider)->ping();
+                            IntegrationService::log($record, 'test_connection', true, $message);
+                            Notification::make()->success()->title($message)->send();
+                        } catch (CourierException $e) {
+                            IntegrationService::log($record, 'test_connection', false, $e->getMessage());
+                            Notification::make()->danger()->title('Connection failed')->body($e->getMessage())->send();
+                        }
+                    }),
                 Action::make('remove')->label('Remove')->color('danger')->icon(Heroicon::OutlinedTrash)
                     ->requiresConfirmation()
                     ->modalDescription('Deletes the saved keys for this provider. Sync logs are kept.')
@@ -127,6 +144,10 @@ abstract class IntegrationResource extends Resource
             Placeholder::make('manual')->hiddenLabel()
                 ->content('This provider has no API connection. Staff record tracking numbers on orders by hand.')
                 ->visible(fn (Get $get) => $provider($get) !== null && ! $provider($get)->hasApi),
+            Placeholder::make('webhook_url')->label('Webhook URL')
+                ->content(fn () => route('api.v1.webhooks.couriers.steadfast'))
+                ->helperText('Paste this in the Steadfast portal (Settings → Webhook) with the same bearer token you save below.')
+                ->visible(fn (Get $get) => $provider($get)?->key === 'steadfast'),
         ];
 
         foreach (IntegrationCatalog::all() as $definition) {

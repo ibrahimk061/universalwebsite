@@ -11,6 +11,8 @@ use App\Domain\Orders\Models\Order;
 use App\Domain\Orders\Models\OrderItem;
 use App\Domain\Orders\Models\OrderStatusHistory;
 use App\Domain\Orders\Services\OrderWorkflow;
+use App\Domain\Shipping\Couriers\CourierBookingService;
+use App\Domain\Shipping\Couriers\CourierException;
 use App\Filament\Resources\Orders\Pages\ListOrders;
 use App\Filament\Resources\Orders\Pages\ViewOrder;
 use App\Models\User;
@@ -20,6 +22,7 @@ use Filament\Actions\BulkAction;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\ViewAction;
 use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Infolists\Components\RepeatableEntry;
 use Filament\Infolists\Components\RepeatableEntry\TableColumn;
@@ -105,6 +108,12 @@ class OrderResource extends Resource
                         ->suffix(fn (Order $record) => $record->shipping_zone_name ? ' ('.$record->shipping_zone_name.')' : ''),
                     TextEntry::make('latestShipment.tracking_number')->label('Courier / tracking')->placeholder('Not shipped yet')
                         ->formatStateUsing(fn (Order $record) => $record->latestShipment?->courierLabel().' · '.$record->latestShipment?->tracking_number),
+                    TextEntry::make('latestShipment.courier_status')->label('Courier status')->badge()
+                        ->visible(fn (Order $record) => $record->latestShipment?->consignment_id !== null)
+                        ->placeholder('Waiting for courier')
+                        ->formatStateUsing(fn (?string $state) => $state ? ucfirst(str_replace('_', ' ', $state)) : null)
+                        ->helperText(fn (Order $record) => 'Consignment '.$record->latestShipment?->consignment_id
+                            .($record->latestShipment?->courier_status_at ? ' · updated '.$record->latestShipment->courier_status_at->diffForHumans() : '')),
                 ]),
             ]),
             Section::make('Items')->columnSpanFull()->schema([
@@ -205,6 +214,14 @@ class OrderResource extends Resource
                 BulkActionGroup::make([
                     self::bulkStatus('bulk_process', OrderStatus::Processing, 'Start processing'),
                     self::bulkStatus('bulk_pack', OrderStatus::Packed, 'Mark packed'),
+                    BulkAction::make('bulk_book')->label('Book courier')->icon(Heroicon::OutlinedPaperAirplane)
+                        ->visible(fn () => CourierBookingService::available() !== [])
+                        ->modalDescription('Only packed orders are booked; each order is sent on its own and failures are listed. COD amount = order total for unpaid orders. Up to '.CourierBookingService::MAX_BULK.' at a time.')
+                        ->schema([
+                            Select::make('courier')->options(fn () => CourierBookingService::available())
+                                ->default(fn () => array_key_first(CourierBookingService::available()))->required(),
+                        ])
+                        ->action(fn (Collection $records, array $data) => self::bulkBook($records, (string) $data['courier'])),
                     self::bulkStatus('bulk_deliver', OrderStatus::Delivered, 'Mark delivered'),
                     BulkAction::make('bulk_cancel')->label('Cancel selected')->color('danger')->icon(Heroicon::OutlinedXCircle)
                         ->requiresConfirmation()
@@ -215,6 +232,28 @@ class OrderResource extends Resource
                             fn (OrderWorkflow $w, Order $o) => $w->cancel($o, self::actor(), (string) $data['reason']))),
                 ])->visible(fn () => self::actor()->can(Permission::OrdersManage->value)),
             ]);
+    }
+
+    /** @param  Collection<int, Order>  $records */
+    private static function bulkBook(Collection $records, string $courier): void
+    {
+        try {
+            $result = app(CourierBookingService::class)->book($records, $courier, self::actor());
+        } catch (CourierException|AuthorizationException $e) {
+            Notification::make()->danger()->title($e->getMessage())->send();
+
+            return;
+        }
+        $ok = count($result['booked']);
+        $failed = array_map(fn ($ref, $msg) => $ref.': '.$msg, array_keys($result['failed']), $result['failed']);
+        $note = Notification::make()->title($ok.' '.($ok === 1 ? 'order' : 'orders').' booked');
+        if ($failed === []) {
+            $note->success();
+        } else {
+            $note->warning()->body(count($failed).' not booked:<br>'.implode('<br>', array_map('e', array_slice($failed, 0, 10)))
+                .(count($failed) > 10 ? '<br>…' : ''))->persistent();
+        }
+        $note->send();
     }
 
     private static function bulkStatus(string $name, OrderStatus $to, string $label): BulkAction
