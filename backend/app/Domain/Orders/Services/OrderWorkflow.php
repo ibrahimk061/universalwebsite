@@ -140,6 +140,22 @@ final class OrderWorkflow
     }
 
     /**
+     * The courier reported the parcel delivered (webhook or status refresh).
+     * No staff actor: the history row says which courier said so.
+     */
+    public function markDeliveredByCourier(Order $order, string $note): Order
+    {
+        return $this->locked($order, function (Order $order) use ($note) {
+            if ($order->status !== OrderStatus::Shipped) {
+                return $order; // already moved on (delivered, returned) — never go backwards
+            }
+            $this->apply($order, OrderStatus::Delivered, null, $note);
+
+            return $order;
+        });
+    }
+
+    /**
      * Cash collected for a COD order. Only the full order total can be
      * recorded; partial collection is part of the return policy (D-9).
      */
