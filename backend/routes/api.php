@@ -111,4 +111,5 @@ Route::prefix('orders')->name('api.v1.orders.')->group(function () {
 // Courier status webhooks (docs/API_CONTRACT.md §9). Authenticated by the courier's Bearer token.
 Route::prefix('webhooks/couriers')->name('api.v1.webhooks.couriers.')->middleware('throttle:240,1')->group(function () {
     Route::post('/steadfast', [CourierWebhookController::class, 'steadfast'])->name('steadfast');
+    Route::post('/pathao', [CourierWebhookController::class, 'pathao'])->name('pathao');
 });

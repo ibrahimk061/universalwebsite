@@ -31,7 +31,7 @@ final class CourierBookingService
     public const MAX_BULK = 50;
 
     /** Couriers that have an API adapter. */
-    public const BOOKABLE = ['steadfast' => SteadfastGateway::class];
+    public const BOOKABLE = ['steadfast' => SteadfastGateway::class, 'pathao' => PathaoGateway::class];
 
     /**
      * Courier statuses that mean the whole parcel reached the customer.
@@ -123,6 +123,8 @@ final class CourierBookingService
             recipientAddress: implode(', ', array_filter([$address->address_line, $address->landmark, $address->police_station, $address->district])),
             codAmount: $order->payment_status === PaymentStatus::Unpaid ? (int) $order->grand_total_amount : 0,
             note: $order->customer_note,
+            district: $address->district,
+            policeStation: $address->police_station,
         ));
 
         try {
@@ -168,8 +170,7 @@ final class CourierBookingService
         }
         $at = $extra['event_at'] ?? now();
         // Courier time of the newest status already applied from a webhook.
-        $newest = $shipment->courierEvents()->where('source', 'webhook')->whereNotNull('status')
-            ->where('notification_type', 'delivery_status')->max('event_at');
+        $newest = $shipment->courierEvents()->where('source', 'webhook')->whereNotNull('status')->max('event_at');
         if (! $this->record($shipment, $shipment->courier, $source, ['status' => $status] + $extra)) {
             return; // already processed
         }
@@ -190,40 +191,71 @@ final class CourierBookingService
 
     /**
      * A Steadfast webhook body (already authenticated by the controller).
-     * Every event is stored for audit, even when no shipment matches.
      *
      * @param  array<string, mixed>  $p
      */
     public function handleSteadfastWebhook(array $p): void
     {
-        $cid = isset($p['consignment_id']) && is_scalar($p['consignment_id']) ? mb_substr((string) $p['consignment_id'], 0, 64) : null;
-        $invoice = isset($p['invoice']) && is_scalar($p['invoice']) ? mb_substr((string) $p['invoice'], 0, 40) : null;
+        $type = self::str($p['notification_type'] ?? null, 40);
+        $this->handleWebhook('steadfast', self::str($p['consignment_id'] ?? null, 64), self::str($p['invoice'] ?? null, 40),
+            $type === 'delivery_status' ? self::str($p['status'] ?? null, 40) : null, [
+                'notification_type' => $type,
+                'message' => self::str($p['tracking_message'] ?? null, 500),
+                'cod_amount' => self::paisa($p['cod_amount'] ?? null),
+                'delivery_charge' => self::paisa($p['delivery_charge'] ?? null),
+                'event_at' => self::eventTime($p['updated_at'] ?? null),
+            ]);
+    }
+
+    /**
+     * A Pathao webhook body (already authenticated by the controller).
+     * Every Pathao event is a status: "order.partial-delivery" → partial_delivery.
+     *
+     * @param  array<string, mixed>  $p
+     */
+    public function handlePathaoWebhook(array $p): void
+    {
+        $event = self::str($p['event'] ?? null, 40);
+        $status = $event !== null && str_starts_with($event, 'order.') ? PathaoGateway::normalise(substr($event, 6)) : null;
+        $this->handleWebhook('pathao', self::str($p['consignment_id'] ?? null, 64), self::str($p['merchant_order_id'] ?? null, 40), $status, [
+            'notification_type' => $event,
+            'message' => self::str($p['reason'] ?? null, 500),
+            'cod_amount' => self::paisa($p['collected_amount'] ?? null),
+            'delivery_charge' => self::paisa($p['delivery_fee'] ?? null),
+            'event_at' => self::eventTime($p['updated_at'] ?? null),
+        ]);
+    }
+
+    /**
+     * Matches the shipment by consignment id, then by our order reference,
+     * and applies a status (null = tracking note only). Every event is
+     * stored for audit, even when no shipment matches.
+     *
+     * @param  array<string, mixed>  $extra
+     */
+    private function handleWebhook(string $courier, ?string $cid, ?string $invoice, ?string $status, array $extra): void
+    {
         $shipment = null;
-        if ($cid !== null && $cid !== '') {
-            $shipment = Shipment::query()->where('courier', 'steadfast')->where('consignment_id', $cid)->latest('id')->first();
+        if ($cid !== null) {
+            $shipment = Shipment::query()->where('courier', $courier)->where('consignment_id', $cid)->latest('id')->first();
         }
-        if ($shipment === null && $invoice !== null && $invoice !== '') {
-            $shipment = Shipment::query()->where('courier', 'steadfast')->whereNotNull('consignment_id')
+        if ($shipment === null && $invoice !== null) {
+            $shipment = Shipment::query()->where('courier', $courier)->whereNotNull('consignment_id')
                 ->whereHas('order', fn ($q) => $q->where('reference', $invoice))->latest('id')->first();
         }
-        $type = isset($p['notification_type']) && is_string($p['notification_type']) ? $p['notification_type'] : null;
-        $status = isset($p['status']) && is_string($p['status']) ? $p['status'] : null;
-        $extra = [
-            'consignment_id' => $cid,
-            'invoice' => $invoice,
-            'notification_type' => $type,
-            'message' => isset($p['tracking_message']) && is_string($p['tracking_message']) ? $p['tracking_message'] : null,
-            'cod_amount' => self::paisa($p['cod_amount'] ?? null),
-            'delivery_charge' => self::paisa($p['delivery_charge'] ?? null),
-            'event_at' => self::eventTime($p['updated_at'] ?? null),
-        ];
+        $extra = ['consignment_id' => $cid, 'invoice' => $invoice] + $extra;
 
-        if ($shipment !== null && $type === 'delivery_status' && $status !== null && $status !== '') {
+        if ($shipment !== null && $status !== null) {
             $this->applyStatus($shipment, $status, 'webhook', $extra);
 
             return;
         }
-        $this->record($shipment, 'steadfast', 'webhook', ['status' => $status !== null ? mb_strtolower($status) : null] + $extra);
+        $this->record($shipment, $courier, 'webhook', ['status' => $status !== null ? mb_strtolower($status) : null] + $extra);
+    }
+
+    private static function str(mixed $v, int $max): ?string
+    {
+        return is_scalar($v) && trim((string) $v) !== '' ? mb_substr(trim((string) $v), 0, $max) : null;
     }
 
     private static function paisa(mixed $taka): ?int
@@ -231,7 +263,7 @@ final class CourierBookingService
         return is_numeric($taka) && (float) $taka >= 0 ? (int) round(((float) $taka) * 100) : null;
     }
 
-    /** Steadfast sends "Y-m-d H:i:s" in Bangladesh time. */
+    /** Couriers send "Y-m-d H:i:s" in Bangladesh time (ISO strings with an offset also work). */
     private static function eventTime(mixed $value): ?Carbon
     {
         if (! is_string($value) || $value === '') {

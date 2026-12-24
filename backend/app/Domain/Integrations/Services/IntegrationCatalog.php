@@ -35,7 +35,9 @@ final class IntegrationCatalog
                 F::secret('client_id', 'Client ID'), F::secret('client_secret', 'Client secret'),
                 F::text('username', 'Merchant username (email)', true), F::secret('password', 'Merchant password'),
                 F::text('store_id', 'Store ID', true), F::text('delivery_type', 'Delivery type', help: '48 = normal, 12 = on demand'),
+                F::text('item_weight', 'Default parcel weight (kg)', help: 'Sent with every parcel, 0.5 to 10. Leave empty for 0.5.', pattern: '/^(?:[0-9](?:\.[0-9])?|10)$/'),
                 F::secret('webhook_secret', 'Webhook secret', required: false),
+                F::text('webhook_integration_secret', 'Webhook integration secret', help: 'The value Pathao shows when you add the webhook. Leave empty to use Pathao\'s documented default.'),
             ]),
             new IntegrationProvider('carrybee', C::Courier, 'Carrybee', 'Book parcels with Carrybee.', [
                 F::choice('environment', 'Environment', ['sandbox', 'live']),

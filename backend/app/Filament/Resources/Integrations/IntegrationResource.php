@@ -145,9 +145,11 @@ abstract class IntegrationResource extends Resource
                 ->content('This provider has no API connection. Staff record tracking numbers on orders by hand.')
                 ->visible(fn (Get $get) => $provider($get) !== null && ! $provider($get)->hasApi),
             Placeholder::make('webhook_url')->label('Webhook URL')
-                ->content(fn () => route('api.v1.webhooks.couriers.steadfast'))
-                ->helperText('Paste this in the Steadfast portal (Settings → Webhook) with the same bearer token you save below.')
-                ->visible(fn (Get $get) => $provider($get)?->key === 'steadfast'),
+                ->content(fn (Get $get) => route('api.v1.webhooks.couriers.'.$provider($get)?->key))
+                ->helperText(fn (Get $get) => $provider($get)?->key === 'pathao'
+                    ? 'Paste this in the Pathao merchant panel (Developers API → Webhook) with the same webhook secret you save below.'
+                    : 'Paste this in the Steadfast portal (Settings → Webhook) with the same bearer token you save below.')
+                ->visible(fn (Get $get) => in_array($provider($get)?->key, ['steadfast', 'pathao'], true)),
         ];
 
         foreach (IntegrationCatalog::all() as $definition) {

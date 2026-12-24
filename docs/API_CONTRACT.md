@@ -458,6 +458,8 @@ Rules: phones are stored as E.164 (`+8801XXXXXXXXX`); customer passwords need 8+
 
 Body (Steadfast): `notification_type` (`delivery_status` | `tracking_update`), `consignment_id`, `invoice` (= our order reference), `status`, `cod_amount`, `delivery_charge` (taka), `tracking_message`, `updated_at` (`Y-m-d H:i:s`, Bangladesh time). Every event is stored in `courier_events`; an identical replay is ignored. Matching is by consignment id, then invoice. Only `delivery_status` = `delivered` moves a Shipped order to Delivered (no staff actor in history). `partial_delivered`, `cancelled`, `hold` etc. are recorded on the shipment only; staff act on them. Payment is never marked paid by a webhook: staff record "Cash collected" when the money arrives. An update older than the newest applied one does not overwrite it.
 
+`POST /api/v1/webhooks/couriers/pathao` (built 2026-12-24) — set in the Pathao merchant panel. Header `X-PATHAO-Signature` must equal the "Webhook secret" saved in Integrations → Pathao (`hash_equals`); same 404/401/422 rules (422 when `event` is missing). Success is `202` with header `X-Pathao-Merchant-Webhook-Integration-Secret` (the "Webhook integration secret" setting, else Pathao's documented default), which Pathao checks when the webhook is added (`event: webhook_integration`, nothing stored). Body: `event` (`order.created`, `order.in-transit`, `order.delivered`, `order.partial-delivery`, `order.returned`, …), `consignment_id`, `merchant_order_id` (= our reference), `collected_amount`, `delivery_fee` (taka), `updated_at`. The event becomes the courier status (`order.partial-delivery` → `partial_delivery`); the same rules as Steadfast apply (only `delivered` moves the order).
+
 ---
 
 ## 9. Contract tests
