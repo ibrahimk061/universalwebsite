@@ -78,6 +78,8 @@ class ViewOrder extends ViewRecord
                 ->requiresConfirmation()
                 ->modalDescription(fn () => 'Record that the full amount of '.Money::format($this->order()->grand_total_amount).' was collected.')
                 ->action(fn () => $this->run(fn (OrderWorkflow $w, Order $o) => $w->markCodCollected($o, OrderResource::actor()), 'Payment recorded')),
+            Action::make('label')->label('Courier label')->icon(Heroicon::OutlinedTag)->color('gray')
+                ->url(fn () => route('filament.admin.orders.labels', ['orders' => $this->order()->reference]), shouldOpenInNewTab: true),
             Action::make('invoice')->label('Invoice')->icon(Heroicon::OutlinedPrinter)->color('gray')
                 ->url(fn () => route('filament.admin.orders.invoice', ['order' => $this->order()->reference]), shouldOpenInNewTab: true),
             ActionGroup::make([
