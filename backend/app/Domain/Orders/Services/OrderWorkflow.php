@@ -4,6 +4,7 @@ namespace App\Domain\Orders\Services;
 
 use App\Domain\Identity\Enums\Permission;
 use App\Domain\Integrations\Services\ServerTracking;
+use App\Domain\Notifications\Services\OrderEmailNotifier;
 use App\Domain\Notifications\Services\OrderSmsNotifier;
 use App\Domain\Orders\Enums\FulfilmentStatus;
 use App\Domain\Orders\Enums\OrderStatus;
@@ -222,6 +223,7 @@ final class OrderWorkflow
         };
         if ($sms !== null) {
             OrderSmsNotifier::queue($order, $sms);
+            OrderEmailNotifier::queue($order, $sms);
         }
 
         $fulfilment = match ($to) {

@@ -4,6 +4,7 @@ namespace App\Filament\Support;
 
 use App\Filament\Pages\Appearance;
 use App\Filament\Pages\BusinessSettingsPage;
+use App\Filament\Pages\EmailMessagesPage;
 use App\Filament\Pages\SmsMessagesPage;
 use App\Filament\Resources;
 use Filament\Navigation\NavigationBuilder;
@@ -71,6 +72,7 @@ final class AdminNavigation
                 Resources\Integrations\SmsIntegrationResource::class,
                 SmsMessagesPage::class,
                 Resources\Integrations\EmailIntegrationResource::class,
+                EmailMessagesPage::class,
                 Resources\Integrations\MessagingIntegrationResource::class,
                 Resources\Integrations\MarketingIntegrationResource::class,
                 Resources\IntegrationLogs\IntegrationLogResource::class,

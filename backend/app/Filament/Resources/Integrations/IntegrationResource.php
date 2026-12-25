@@ -9,6 +9,9 @@ use App\Domain\Integrations\Services\IntegrationCatalog;
 use App\Domain\Integrations\Services\IntegrationField;
 use App\Domain\Integrations\Services\IntegrationProvider;
 use App\Domain\Integrations\Services\IntegrationService;
+use App\Domain\Notifications\Email\EmailException;
+use App\Domain\Notifications\Email\EmailMessage;
+use App\Domain\Notifications\Services\OrderEmailNotifier;
 use App\Domain\Notifications\Services\OrderSmsNotifier;
 use App\Domain\Notifications\Sms\SmsException;
 use App\Domain\Shipping\Couriers\CourierBookingService;
@@ -114,6 +117,26 @@ abstract class IntegrationResource extends Resource
                         } catch (SmsException $e) {
                             IntegrationService::log($record, 'test_sms', false, $e->getMessage());
                             Notification::make()->danger()->title('SMS failed')->body($e->getMessage())->send();
+                        }
+                    }),
+                Action::make('testEmail')->label('Send test email')->icon(Heroicon::OutlinedEnvelope)->color('gray')
+                    ->visible(fn (Integration $record) => array_key_exists($record->provider, OrderEmailNotifier::GATEWAYS))
+                    ->schema([TextInput::make('email')->label('Send to')->required()->email()->maxLength(191)])
+                    ->action(function (Integration $record, array $data) {
+                        $to = trim((string) $data['email']);
+                        $store = (string) config('store.name');
+                        try {
+                            OrderEmailNotifier::gateway($record)->send(new EmailMessage(
+                                [$to],
+                                'Test email from '.$store,
+                                '<p>This is a test email from '.e($store).'. Order emails will be sent with these settings.</p>',
+                                'This is a test email from '.$store.'. Order emails will be sent with these settings.',
+                            ));
+                            IntegrationService::log($record, 'test_email', true, 'Test email sent to '.OrderEmailNotifier::mask($to));
+                            Notification::make()->success()->title('Test email sent')->send();
+                        } catch (EmailException $e) {
+                            IntegrationService::log($record, 'test_email', false, $e->getMessage());
+                            Notification::make()->danger()->title('Email failed')->body($e->getMessage())->send();
                         }
                     }),
                 Action::make('remove')->label('Remove')->color('danger')->icon(Heroicon::OutlinedTrash)

@@ -74,16 +74,16 @@ final class IntegrationCatalog
                 F::text('from_email', 'From email', true), F::text('notify_to', 'New order alert to', help: 'Admin emails, comma separated'),
             ]),
             new IntegrationProvider('resend', C::Email, 'Resend', 'Transactional email API.', [
-                F::secret('api_key', 'API key'), F::text('from_email', 'From email', true), F::text('notify_to', 'New order alert to'),
+                F::secret('api_key', 'API key'), F::text('from_email', 'From email', true), F::text('notify_to', 'New order alert to', help: 'Admin emails, comma separated'),
             ]),
             new IntegrationProvider('sendgrid', C::Email, 'SendGrid', 'Email delivery service.', [
-                F::secret('api_key', 'API key'), F::text('from_email', 'From email', true), F::text('notify_to', 'New order alert to'),
+                F::secret('api_key', 'API key'), F::text('from_email', 'From email', true), F::text('notify_to', 'New order alert to', help: 'Admin emails, comma separated'),
             ]),
-            new IntegrationProvider('amazon_ses', C::Email, 'Amazon SES', 'Low-cost bulk email.', [
+            new IntegrationProvider('amazon_ses', C::Email, 'Amazon SES', 'Keys saved for later. For order emails, use the SMTP option with your SES SMTP credentials.', [
                 F::text('access_key', 'Access key ID', true), F::secret('secret_key', 'Secret access key'),
                 F::text('region', 'Region', true), F::text('from_email', 'From email', true),
             ]),
-            new IntegrationProvider('mailchimp', C::Email, 'Mailchimp', 'Email marketing audience.', [
+            new IntegrationProvider('mailchimp', C::Email, 'Mailchimp', 'Email marketing audience (not used for order emails).', [
                 F::secret('api_key', 'API key'), F::text('list_id', 'Audience / list ID', true),
             ]),
 
