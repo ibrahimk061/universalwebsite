@@ -105,7 +105,8 @@ Delivered in parts: **P1-3a** slugs, redirects, categories (admin + public API),
 - **Built (2026-12-24):** Steadfast courier adapter (`Domain/Shipping/Couriers`): "Book courier" on a packed order and as a bulk action on the Orders list (max 50, each order on its own, failures listed), COD amount = order grand total while unpaid (else 0), tracking code + consignment id saved on the shipment, "Refresh courier status", "Test connection" on the integration, status webhook (see API_CONTRACT §8), every call in Sync logs.
 - **Built (2026-12-24):** Pathao adapter (password-grant token cached per credentials, sandbox/live, city/zone matched from district/police station else left to Pathao's address parsing, whole-taka COD, parcel weight setting) and its webhook.
 - **Built (2026-12-24):** Carrybee adapter (Client-ID/Secret/Context headers, city/zone from Carrybee's address lookup, item quantity from the order, refuses COD over Carrybee's 100,000 Tk limit instead of capping it) and its webhook. All three D-5 couriers are done.
-- **Next:** courier labels (A5/bulk), SMS for order notifications.
+- **Built (2026-12-25):** courier labels (`/admin/orders/labels/print?orders=REF,…&size=a5`): one label per page, 100×150 mm thermal or A5, Code 128 barcode of the consignment id (else tracking number, else order reference), recipient, COD amount (order total while unpaid, else PAID), item count; "Courier label" on the order page and "Print courier labels" bulk action (max 100).
+- **Next:** SMS for order notifications.
 
 ### P1-6 Cart & COD checkout
 - **Do:** guest + user cart, merge on login, quote calculation, `POST /orders` with idempotency, stock-status check, snapshots, COD payment record, fraud controls per D-4, order confirmation SMS/email queued.

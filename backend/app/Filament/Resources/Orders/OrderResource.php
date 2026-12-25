@@ -15,6 +15,7 @@ use App\Domain\Shipping\Couriers\CourierBookingService;
 use App\Domain\Shipping\Couriers\CourierException;
 use App\Filament\Resources\Orders\Pages\ListOrders;
 use App\Filament\Resources\Orders\Pages\ViewOrder;
+use App\Http\Controllers\Admin\CourierLabelController;
 use App\Models\User;
 use App\Support\Money\Money;
 use BackedEnum;
@@ -222,6 +223,17 @@ class OrderResource extends Resource
                                 ->default(fn () => array_key_first(CourierBookingService::available()))->required(),
                         ])
                         ->action(fn (Collection $records, array $data) => self::bulkBook($records, (string) $data['courier'])),
+                    BulkAction::make('bulk_labels')->label('Print courier labels')->icon(Heroicon::OutlinedTag)
+                        ->deselectRecordsAfterCompletion()
+                        ->action(function (Collection $records) {
+                            if ($records->count() > CourierLabelController::MAX) {
+                                Notification::make()->danger()->title('Print at most '.CourierLabelController::MAX.' labels at a time.')->send();
+
+                                return null;
+                            }
+
+                            return redirect()->route('filament.admin.orders.labels', ['orders' => $records->pluck('reference')->implode(',')]);
+                        }),
                     self::bulkStatus('bulk_deliver', OrderStatus::Delivered, 'Mark delivered'),
                     BulkAction::make('bulk_cancel')->label('Cancel selected')->color('danger')->icon(Heroicon::OutlinedXCircle)
                         ->requiresConfirmation()
