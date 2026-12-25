@@ -274,6 +274,7 @@ export type SitemapData = {
   categories: { url: string; updated_at: string | null }[];
   products: { url: string; updated_at: string | null }[];
   pages: { url: string; updated_at: string | null }[];
+  posts?: { url: string; updated_at: string | null }[];
 };
 
 export type ContentPage = {
@@ -283,6 +284,25 @@ export type ContentPage = {
   url: string;
   body_html: string;
   updated_at: string | null;
+  seo: Seo;
+  faqs: { question: string; answer_html: string }[];
+};
+
+export type BlogCard = {
+  id: number;
+  title: string;
+  slug: string;
+  url: string;
+  excerpt: string | null;
+  author_name: string | null;
+  image: Image | null;
+  published_at: string | null;
+  updated_at: string | null;
+};
+
+export type BlogPost = BlogCard & {
+  body_html: string;
+  reading_minutes: number;
   seo: Seo;
   faqs: { question: string; answer_html: string }[];
 };

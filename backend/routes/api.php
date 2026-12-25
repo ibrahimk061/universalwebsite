@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\V1\Catalog\ProductController;
 use App\Http\Controllers\Api\V1\Catalog\ResolvePathController;
 use App\Http\Controllers\Api\V1\Catalog\SearchController;
 use App\Http\Controllers\Api\V1\Catalog\SitemapController;
+use App\Http\Controllers\Api\V1\Content\BlogController;
 use App\Http\Controllers\Api\V1\Content\PageController;
 use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\MeController;
@@ -69,6 +70,10 @@ Route::middleware('throttle:120,1')->name('api.v1.')->group(function () {
     Route::get('/pages/{slug}', [PageController::class, 'show'])
         ->where('slug', '[a-z0-9\-]+')
         ->name('pages.show');
+    Route::get('/blog', [BlogController::class, 'index'])->name('blog.index');
+    Route::get('/blog/{slug}', [BlogController::class, 'show'])
+        ->where('slug', '[a-z0-9\-]+')
+        ->name('blog.show');
     Route::get('/resolve', ResolvePathController::class)->name('resolve');
     Route::get('/sitemap', SitemapController::class)->name('sitemap');
     Route::get('/appearance', [AppearanceController::class, 'show'])->name('appearance');

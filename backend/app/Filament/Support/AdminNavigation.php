@@ -52,6 +52,7 @@ final class AdminNavigation
                 Resources\Coupons\CouponResource::class,
             ]],
             'CMS' => ['icon' => 'heroicon-o-document-text', 'items' => [
+                Resources\BlogPosts\BlogPostResource::class,
                 Resources\ContentPages\ContentPageResource::class,
             ]],
             'Appearance' => ['icon' => 'heroicon-o-paint-brush', 'items' => [
