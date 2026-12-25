@@ -16,6 +16,7 @@ use App\Http\Controllers\Api\V1\Orders\OrderController;
 use App\Http\Controllers\Api\V1\Reviews\ReviewController;
 use App\Http\Controllers\Api\V1\Shipping\ShippingController;
 use App\Http\Controllers\Api\V1\Webhooks\CourierWebhookController;
+use App\Http\Controllers\Api\V1\WishlistController;
 use App\Http\Middleware\EnsureActiveCustomer;
 use Illuminate\Support\Facades\Route;
 
@@ -46,6 +47,10 @@ Route::middleware(['auth:sanctum', EnsureActiveCustomer::class, 'throttle:60,1']
         Route::get('/orders', [MeController::class, 'orders'])->name('orders');
         Route::get('/reviewable', [ReviewController::class, 'reviewable'])->name('reviewable');
         Route::post('/reviews', [ReviewController::class, 'store'])->middleware('throttle:reviews')->name('reviews.store');
+        Route::get('/wishlist', [WishlistController::class, 'index'])->name('wishlist.index');
+        Route::get('/wishlist/ids', [WishlistController::class, 'ids'])->name('wishlist.ids');
+        Route::post('/wishlist', [WishlistController::class, 'store'])->name('wishlist.store');
+        Route::delete('/wishlist/{product}', [WishlistController::class, 'destroy'])->whereNumber('product')->name('wishlist.destroy');
     });
 
 // Public catalog (docs/API_CONTRACT.md §2). 120/min per IP.

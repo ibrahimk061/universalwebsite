@@ -438,6 +438,19 @@ Rules: phones are stored as E.164 (`+8801XXXXXXXXX`); customer passwords need 8+
 
 ---
 
+### Wishlist (built 2026-12-25)
+
+Signed-in customers only (Sanctum customer token, throttle 60/min); guests get `401` and the storefront sends them to sign in.
+
+| Method | Path | Notes |
+|---|---|---|
+| `GET` | `/me/wishlist` | Saved products as product cards, newest first. Unpublished products drop out (the row is kept). |
+| `GET` | `/me/wishlist/ids` | `{"data":[ids]}` so hearts can show filled. |
+| `POST` | `/me/wishlist` | `{product_id}` → `201 {"data":[ids]}`; adding twice is fine; `422 product_id` when the product is not visible or the list has 200 items. |
+| `DELETE` | `/me/wishlist/{product}` | → `200 {"data":[ids]}`; removing a missing item is fine. |
+
+BFF: `/api/me/wishlist/`, `/api/me/wishlist/ids/`, `/api/me/wishlist/{id}/`. GA4 `add_to_wishlist` fires on save.
+
 ### Reviews (built, owner decision 2026-12-21)
 - `GET /me/reviewable`: products from the customer's **delivered** orders (placed while signed in) that they have not reviewed: `data[{id, name, url}]`.
 - `POST /me/reviews` `{product_id, rating 1–5, title? ≤100, body 10–2000}` → 201 `{data:{id, status:"pending"}}`. 422 `product_id` when the customer has no delivered order with the product ("You can review products from your delivered orders.") or already reviewed it. Plain text only (tags stripped). Limit `reviews`: 10/min and 30/day per customer. The review is hidden until staff approve it in Admin → Catalog → Reviews.
