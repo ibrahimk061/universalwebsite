@@ -9,6 +9,7 @@ use App\Domain\Catalog\Models\Brand;
 use App\Domain\Catalog\Models\Category;
 use App\Domain\Catalog\Models\Product;
 use App\Domain\Catalog\Models\ProductVariant;
+use App\Domain\Content\Models\BlogPost;
 use App\Domain\Content\Models\Page;
 use App\Domain\Integrations\Models\Integration;
 use App\Domain\Integrations\Models\IntegrationLog;
@@ -25,6 +26,7 @@ use App\Domain\Shipping\Models\ShippingZone;
 use App\Domain\Tax\Models\VatRate;
 use App\Policies\ActivityPolicy;
 use App\Policies\AppearancePolicy;
+use App\Policies\BlogPostPolicy;
 use App\Policies\CatalogReferencePolicy;
 use App\Policies\CategoryPolicy;
 use App\Policies\CouponPolicy;
@@ -59,6 +61,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(Activity::class, ActivityPolicy::class);
         Gate::policy(Category::class, CategoryPolicy::class);
         Gate::policy(Page::class, PagePolicy::class);
+        Gate::policy(BlogPost::class, BlogPostPolicy::class);
         Gate::policy(ProductReview::class, ReviewPolicy::class);
         Gate::policy(Coupon::class, CouponPolicy::class);
         Gate::policy(Product::class, ProductPolicy::class);
@@ -80,7 +83,7 @@ class AppServiceProvider extends ServiceProvider
         }
 
         // Short, stable type names in polymorphic columns (slugs, faqs, seo_metadata).
-        Relation::morphMap(['category' => Category::class, 'page' => Page::class, 'product' => Product::class, 'product_variant' => ProductVariant::class, 'product_review' => ProductReview::class]);
+        Relation::morphMap(['category' => Category::class, 'page' => Page::class, 'blog_post' => BlogPost::class, 'product' => Product::class, 'product_variant' => ProductVariant::class, 'product_review' => ProductReview::class]);
 
         // Staff (and later customer) passwords. In production, also reject
         // passwords found in known data breaches.

@@ -246,10 +246,13 @@ Root-level URLs are the owner's choice (2026-12-13), so the storefront calls thi
 ### `GET /pages/{slug}` (built, P1-9e)
 A published content page (delivery, returns, privacy, terms, about …): `{ id, title, slug, url, body_html (sanitised), updated_at, seo { title, description, canonical, robots, og_title, og_description }, faqs [{ question, answer_html }] }`. Drafts and unknown slugs → `404`. Page text is written by the store in Content → Pages; nothing is generated.
 
+### `GET /blog?page=1` and `GET /blog/{slug}` (built, Phase 2B)
+Blog list, 12 per page, newest first: `{ data: [{ id, title, slug, url: "/blog/{slug}/", excerpt, author_name, image { url, alt, width, height } | null, published_at, updated_at }], meta { current_page, per_page, total, last_page } }`. A post: the same fields plus `body_html` (sanitised), `reading_minutes`, `seo { … }` (description falls back to the excerpt) and `faqs`. Only Published posts whose `published_at` has passed are shown; drafts, scheduled posts and unknown slugs → `404`. A renamed post's old URL is a redirect in `GET /resolve?path=/blog/old-slug/`. Text is written by the store in Content → Blog posts.
+
 ### `GET /settings/public` (store name, currency, support phone, WhatsApp link). Homepage data comes from `GET /sections?page=home`.
 
 ### `GET /sitemap` (built, P1-9b)
-Used by the storefront's `/sitemap.xml`: `{ "data": { "categories": [{ "url": "/baby/", "updated_at": "…" }], "products": [{ "url": "/cotton-romper/", "updated_at": "…" }], "pages": [{ "url": "/delivery-policy/", "updated_at": "…" }] } }`. Visible categories, published pages and published products with an active variant only; pages whose SEO robots contains `noindex` are left out; max 45,000 products. `Cache-Control: public, max-age=300`.
+Used by the storefront's `/sitemap.xml`: `{ "data": { "categories": [{ "url": "/baby/", "updated_at": "…" }], "products": [{ "url": "/cotton-romper/", "updated_at": "…" }], "pages": [{ "url": "/delivery-policy/", "updated_at": "…" }], "posts": [{ "url": "/blog/newborn-checklist/", "updated_at": "…" }] } }`. Visible categories, published pages and published products with an active variant only; pages whose SEO robots contains `noindex` are left out; max 45,000 products. `Cache-Control: public, max-age=300`.
 
 ---
 

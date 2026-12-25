@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1\Catalog;
 use App\Domain\Catalog\Models\Category;
 use App\Domain\Catalog\Models\Product;
 use App\Domain\Catalog\Queries\CategoryTree;
+use App\Domain\Content\Models\BlogPost;
 use App\Domain\Content\Models\Page;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
@@ -12,8 +13,8 @@ use Illuminate\Http\JsonResponse;
 /**
  * GET /sitemap (docs/API_CONTRACT.md §2): every indexable public URL with
  * its last change, for the storefront's sitemap.xml. Only visible
- * categories, published products with an active variant and published pages; pages whose
- * SEO robots setting says "noindex" are left out.
+ * categories, published products with an active variant, published pages
+ * and visible blog posts; entries whose SEO robots setting says "noindex" are left out.
  */
 class SitemapController extends Controller
 {
@@ -50,7 +51,14 @@ class SitemapController extends Controller
             ->map(fn (Page $p) => ['url' => $p->url(), 'updated_at' => $p->updated_at?->toIso8601String()])
             ->values()->all();
 
-        return response()->json(['data' => ['categories' => $categories, 'products' => $products, 'pages' => $pages]])
+        $posts = BlogPost::query()->visible()
+            ->whereDoesntHave('seo', $noindex)
+            ->orderByDesc('published_at')
+            ->get(['id', 'slug', 'updated_at'])
+            ->map(fn (BlogPost $p) => ['url' => $p->url(), 'updated_at' => $p->updated_at?->toIso8601String()])
+            ->values()->all();
+
+        return response()->json(['data' => ['categories' => $categories, 'products' => $products, 'pages' => $pages, 'posts' => $posts]])
             ->header('Cache-Control', 'public, max-age=300');
     }
 }

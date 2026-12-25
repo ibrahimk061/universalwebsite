@@ -1,7 +1,7 @@
 import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
 import { ApiError, apiFetch } from "@/lib/api/client";
-import type { CategoryDetail, ContentPage, Paginated, ProductCard, ProductDetail, ResolvedPath, ReviewPage, ShippingArea, SitemapData } from "@/lib/api/types";
+import type { BlogCard, BlogPost, CategoryDetail, ContentPage, Paginated, ProductCard, ProductDetail, ResolvedPath, ReviewPage, ShippingArea, SitemapData } from "@/lib/api/types";
 
 /**
  * Cached catalogue reads. Prices and stock status change during the day,
@@ -70,6 +70,23 @@ export async function getPage(slug: string): Promise<ContentPage | null> {
   return body?.data ?? null;
 }
 
+/** One page of published blog posts, newest first. Null = page past the end. */
+export async function getBlogPage(page: number): Promise<Paginated<BlogCard> | null> {
+  "use cache";
+  cacheTag("pages");
+  cacheLife("minutes");
+  return orNull(apiFetch<Paginated<BlogCard>>(`/blog?page=${page}`));
+}
+
+/** A published blog post. Null = not found, draft or scheduled for later. */
+export async function getBlogPost(slug: string): Promise<BlogPost | null> {
+  "use cache";
+  cacheTag("pages");
+  cacheLife("minutes");
+  const body = await orNull(apiFetch<{ data: BlogPost }>(`/blog/${encodeURIComponent(slug)}`));
+  return body?.data ?? null;
+}
+
 /** Top-level categories (name and path). Empty when the API is unreachable. */
 export async function getTopCategories(): Promise<{ name: string; path: string }[]> {
   "use cache";
@@ -90,7 +107,7 @@ export async function getTopCategoryPaths(): Promise<string[]> {
 
 export async function getSitemap(): Promise<SitemapData> {
   "use cache";
-  cacheTag("categories", "products");
+  cacheTag("categories", "products", "pages");
   cacheLife("hours");
   try {
     return (await apiFetch<{ data: SitemapData }>("/sitemap")).data;

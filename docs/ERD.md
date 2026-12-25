@@ -268,7 +268,8 @@ change. All text columns are `utf8mb4` so Bengali text already works in any fiel
 - `products.is_returnable` (default true) and `orders.delivered_at` (set by the workflow; backfilled from status history).
 - **product_reviews** — product_id, user_id, order_item_id (verified purchase), rating 1–5, body, status (moderation).
 - **wishlists / wishlist_items**.
-- **blog_posts**, **newsletter_subscribers**. (Homepage sections and menus moved to Phase 1 under Appearance.)
+- **blog_posts** (built 2026-12-25) — `title`, `slug` UNIQUE (URL `/blog/{slug}/`, own namespace; `page` reserved), `excerpt`, `body_html`, `image_path` (media library), `image_alt`, `author_name`, `status` draft|published, `published_at` (future = scheduled), INDEX(status, published_at). FAQs and SEO via the `faqs` / `seo_metadata` morphs (`blog_post`). Renames add a 301 in `redirects` (`blog/old` → `blog/new`).
+- **newsletter_subscribers**. (Homepage sections and menus moved to Phase 1 under Appearance.)
 - **suppliers, purchase_orders, goods_receipts** (Phase 3).
 
 ### Product links, tags and SEO fields (2026-12-22)
