@@ -9,8 +9,8 @@ import { readServerEnv } from "@/lib/env";
 export const ensureStatic = "navigation";
 
 export async function generateStaticParams(): Promise<{ n: string }[]> {
-  // Cache Components needs at least one entry; later pages render on first visit.
-  return [{ n: "2" }];
+  // Cache Components needs at least one entry; the placeholder renders a 404 without calling the API.
+  return [{ n: "_build-placeholder" }];
 }
 
 async function load(segment: string) {

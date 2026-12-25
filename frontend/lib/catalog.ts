@@ -70,12 +70,25 @@ export async function getPage(slug: string): Promise<ContentPage | null> {
   return body?.data ?? null;
 }
 
-/** One page of published blog posts, newest first. Null = page past the end. */
+/** One page of published blog posts, newest first. Later pages throw when the API fails. */
 export async function getBlogPage(page: number): Promise<Paginated<BlogCard> | null> {
   "use cache";
   cacheTag("pages");
   cacheLife("minutes");
   return orNull(apiFetch<Paginated<BlogCard>>(`/blog?page=${page}`));
+}
+
+/** The first blog page for /blog/. Null when the API is unreachable (also at build time); retried within minutes. */
+export async function getBlogFirstPage(): Promise<Paginated<BlogCard> | null> {
+  "use cache";
+  cacheTag("pages");
+  cacheLife("minutes");
+  try {
+    return await apiFetch<Paginated<BlogCard>>("/blog?page=1");
+  } catch (error) {
+    console.error("GET /blog failed", error instanceof Error ? error.message : error);
+    return null;
+  }
 }
 
 /** A published blog post. Null = not found, draft or scheduled for later. */

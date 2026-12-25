@@ -5,7 +5,17 @@ import { Icon } from "@/components/ui/Icon";
 import type { BlogCard, PageMeta } from "@/lib/api/types";
 import { blogPageUrl } from "@/lib/blog";
 
-export function BlogListView({ posts, meta, siteUrl }: { posts: BlogCard[]; meta: PageMeta; siteUrl: string }) {
+export function BlogListView({
+  posts,
+  meta,
+  siteUrl,
+  unavailable = false,
+}: {
+  posts: BlogCard[];
+  meta: PageMeta;
+  siteUrl: string;
+  unavailable?: boolean;
+}) {
   const page = meta.current_page;
   const link = "flex min-h-11 items-center gap-1 rounded-ctl px-4 font-semibold hover:bg-primary-soft";
   return (
@@ -16,7 +26,9 @@ export function BlogListView({ posts, meta, siteUrl }: { posts: BlogCard[]; meta
       />
       <h1 className="font-display text-3xl font-extrabold md:text-4xl">Blog</h1>
       {posts.length === 0 ? (
-        <p className="rounded-crd bg-primary-soft p-6 text-muted">No articles yet. Please check back soon.</p>
+        <p className="rounded-crd bg-primary-soft p-6 text-muted">
+          {unavailable ? "Articles could not be loaded right now. Please try again in a few minutes." : "No articles yet. Please check back soon."}
+        </p>
       ) : (
         <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {posts.map((post, i) => (
