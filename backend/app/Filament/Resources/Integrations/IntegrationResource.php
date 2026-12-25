@@ -9,9 +9,12 @@ use App\Domain\Integrations\Services\IntegrationCatalog;
 use App\Domain\Integrations\Services\IntegrationField;
 use App\Domain\Integrations\Services\IntegrationProvider;
 use App\Domain\Integrations\Services\IntegrationService;
+use App\Domain\Notifications\Services\OrderSmsNotifier;
+use App\Domain\Notifications\Sms\SmsException;
 use App\Domain\Shipping\Couriers\CourierBookingService;
 use App\Domain\Shipping\Couriers\CourierException;
 use App\Models\User;
+use App\Support\Phone\BangladeshPhone;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Select;
@@ -92,6 +95,25 @@ abstract class IntegrationResource extends Resource
                         } catch (CourierException $e) {
                             IntegrationService::log($record, 'test_connection', false, $e->getMessage());
                             Notification::make()->danger()->title('Connection failed')->body($e->getMessage())->send();
+                        }
+                    }),
+                Action::make('testSms')->label('Send test SMS')->icon(Heroicon::OutlinedChatBubbleLeftEllipsis)->color('gray')
+                    ->visible(fn (Integration $record) => array_key_exists($record->provider, OrderSmsNotifier::GATEWAYS))
+                    ->schema([TextInput::make('phone')->label('Send to (Bangladeshi mobile)')->required()->tel()->maxLength(20)])
+                    ->action(function (Integration $record, array $data) {
+                        $phone = BangladeshPhone::normalize((string) $data['phone']);
+                        if ($phone === null) {
+                            Notification::make()->danger()->title('Enter a valid Bangladeshi mobile number.')->send();
+
+                            throw new Halt;
+                        }
+                        try {
+                            (new (OrderSmsNotifier::GATEWAYS[$record->provider])($record))->send($phone, 'Test message from '.config('store.name').'.');
+                            IntegrationService::log($record, 'test_sms', true, 'Test SMS sent');
+                            Notification::make()->success()->title('Test SMS sent')->send();
+                        } catch (SmsException $e) {
+                            IntegrationService::log($record, 'test_sms', false, $e->getMessage());
+                            Notification::make()->danger()->title('SMS failed')->body($e->getMessage())->send();
                         }
                     }),
                 Action::make('remove')->label('Remove')->color('danger')->icon(Heroicon::OutlinedTrash)

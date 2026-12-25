@@ -4,6 +4,7 @@ namespace App\Domain\Orders\Services;
 
 use App\Domain\Identity\Enums\Permission;
 use App\Domain\Integrations\Services\ServerTracking;
+use App\Domain\Notifications\Services\OrderSmsNotifier;
 use App\Domain\Orders\Enums\FulfilmentStatus;
 use App\Domain\Orders\Enums\OrderStatus;
 use App\Domain\Orders\Enums\PaymentStatus;
@@ -212,6 +213,15 @@ final class OrderWorkflow
         }
         if ($to === OrderStatus::Delivered) {
             $order->delivered_at = now(); // starts the return window (D-9)
+        }
+        $sms = match ($to) {
+            OrderStatus::Confirmed => 'order_confirmed',
+            OrderStatus::Shipped => 'order_shipped',
+            OrderStatus::Delivered => 'order_delivered',
+            default => null,
+        };
+        if ($sms !== null) {
+            OrderSmsNotifier::queue($order, $sms);
         }
 
         $fulfilment = match ($to) {

@@ -57,11 +57,11 @@ final class IntegrationCatalog
 
             // SMS
             new IntegrationProvider('bulksmsbd', C::Sms, 'BulkSMSBD', 'Local Bangladesh SMS gateway.', [
-                F::secret('api_key', 'API key'), F::text('sender_id', 'Sender ID', true), F::url('base_url', 'API base URL'),
+                F::secret('api_key', 'API key'), F::text('sender_id', 'Sender ID', true), F::url('base_url', 'API base URL', 'Leave empty for https://bulksmsbd.net/api/smsapi'),
             ]),
             new IntegrationProvider('mimsms', C::Sms, 'Mimsms', 'Bangladesh SMS service provider.', [
-                F::secret('api_key', 'API key'), F::secret('secret_key', 'Secret key', required: false),
-                F::text('sender_id', 'Sender ID', true), F::url('base_url', 'API base URL'),
+                F::text('username', 'Username (account email)', true), F::secret('api_key', 'API key'),
+                F::text('sender_id', 'Sender ID', true), F::url('base_url', 'API base URL', 'Leave empty for https://api.mimsms.com/api/SmsSending/SMS'),
             ]),
             new IntegrationProvider('twilio', C::Sms, 'Twilio', 'International SMS.', [
                 F::text('account_sid', 'Account SID', true), F::secret('auth_token', 'Auth token'), F::text('from_number', 'From number', true),

@@ -4,6 +4,7 @@ namespace App\Filament\Support;
 
 use App\Filament\Pages\Appearance;
 use App\Filament\Pages\BusinessSettingsPage;
+use App\Filament\Pages\SmsMessagesPage;
 use App\Filament\Resources;
 use Filament\Navigation\NavigationBuilder;
 use Filament\Navigation\NavigationGroup;
@@ -67,6 +68,7 @@ final class AdminNavigation
             'Integrations' => ['icon' => 'heroicon-o-puzzle-piece', 'items' => [
                 Resources\Integrations\CourierIntegrationResource::class,
                 Resources\Integrations\SmsIntegrationResource::class,
+                SmsMessagesPage::class,
                 Resources\Integrations\EmailIntegrationResource::class,
                 Resources\Integrations\MessagingIntegrationResource::class,
                 Resources\Integrations\MarketingIntegrationResource::class,

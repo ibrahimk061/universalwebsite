@@ -8,6 +8,7 @@ use App\Domain\Cart\Services\CartQuote;
 use App\Domain\Cart\Services\CartQuoter;
 use App\Domain\Catalog\Enums\ProductType;
 use App\Domain\Catalog\Models\BundleItem;
+use App\Domain\Notifications\Services\OrderSmsNotifier;
 use App\Domain\Orders\Enums\OrderStatus;
 use App\Domain\Orders\Models\BlockedPhone;
 use App\Domain\Orders\Models\Order;
@@ -187,6 +188,7 @@ final class OrderPlacementService
             'landmark' => $data->landmark,
         ]);
         $order->statusHistory()->create(['field' => 'status', 'from' => null, 'to' => OrderStatus::Pending->value, 'note' => 'Order placed']);
+        OrderSmsNotifier::queue($order, 'order_received');
 
         return new PlacedOrder($order, $token);
     }
