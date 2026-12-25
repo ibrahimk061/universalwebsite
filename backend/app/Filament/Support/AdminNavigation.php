@@ -5,6 +5,7 @@ namespace App\Filament\Support;
 use App\Filament\Pages\Appearance;
 use App\Filament\Pages\BusinessSettingsPage;
 use App\Filament\Pages\EmailMessagesPage;
+use App\Filament\Pages\Reports\SalesReportPage;
 use App\Filament\Pages\SmsMessagesPage;
 use App\Filament\Resources;
 use Filament\Navigation\NavigationBuilder;
@@ -76,6 +77,9 @@ final class AdminNavigation
                 Resources\Integrations\MessagingIntegrationResource::class,
                 Resources\Integrations\MarketingIntegrationResource::class,
                 Resources\IntegrationLogs\IntegrationLogResource::class,
+            ]],
+            'Reports' => ['icon' => 'heroicon-o-chart-bar', 'items' => [
+                SalesReportPage::class,
             ]],
             'Users & Roles' => ['icon' => 'heroicon-o-users', 'items' => [
                 Resources\Staff\StaffResource::class,
