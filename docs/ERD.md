@@ -180,6 +180,10 @@ Delivery follows the owner's FlowTech store (D-5, 2026-12-13). Amounts are paisa
 
 **courier_events** (built 2026-12-24) — `id`, `shipment_id` FK nullable SET NULL (null = webhook for an unknown consignment, kept for audit), `courier`, `source` (`booking`,`webhook`,`refresh`), `consignment_id`, `invoice`, `notification_type`, `status`, `message`, `cod_amount`/`delivery_charge` (paisa), `fingerprint` UNIQUE (sha256 of the event; replays are ignored), `event_at` (courier time, UTC), timestamps.
 
+**sms_templates** (built 2026-12-25) — `id`, `event` UNIQUE (`order_received`, `order_confirmed`, `order_shipped`, `order_delivered`), `is_enabled`, `body` (≤480, placeholders), timestamps. Seeded with default English texts.
+
+**order_notifications** (built 2026-12-25) — `id`, `order_id` FK CASCADE, `event`, `channel` (`sms`), `provider`, `status` (`sending`,`sent`,`failed`), `error`, timestamps; UNIQUE (`order_id`,`event`,`channel`) so a message is sent at most once.
+
 ### Tax and business settings
 
 **vat_rates** — `id`, `name`, `rate_bp` (basis points, 1500 = 15.00%), `is_default` (exactly one active default), `is_active`, `sort_order`, timestamps. Prices are VAT-exclusive; VAT = round-half-up(line amount × rate_bp / 10000) per line, added at checkout and snapshotted on order items (D-12, 2026-12-13). Changes logged (`tax`).
