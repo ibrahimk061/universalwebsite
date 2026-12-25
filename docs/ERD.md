@@ -182,7 +182,9 @@ Delivery follows the owner's FlowTech store (D-5, 2026-12-13). Amounts are paisa
 
 **sms_templates** (built 2026-12-25) — `id`, `event` UNIQUE (`order_received`, `order_confirmed`, `order_shipped`, `order_delivered`), `is_enabled`, `body` (≤480, placeholders), timestamps. Seeded with default English texts.
 
-**order_notifications** (built 2026-12-25) — `id`, `order_id` FK CASCADE, `event`, `channel` (`sms`), `provider`, `status` (`sending`,`sent`,`failed`), `error`, timestamps; UNIQUE (`order_id`,`event`,`channel`) so a message is sent at most once.
+**email_templates** (built 2026-12-25) — `id`, `event` UNIQUE (the four customer events plus `staff_new_order`), `is_enabled`, `subject` (≤191), `body` TEXT (≤2000, plain text with the SMS placeholders), timestamps. Seeded with default English texts. Order items, totals and the address are added by the email layout.
+
+**order_notifications** (built 2026-12-25) — `id`, `order_id` FK CASCADE, `event`, `channel` (`sms`, `email`), `provider`, `status` (`sending`,`sent`,`failed`), `error`, timestamps; UNIQUE (`order_id`,`event`,`channel`) so a message is sent at most once.
 
 **wishlist_items** (built 2026-12-25) — `id`, `user_id` FK CASCADE, `product_id` FK CASCADE, `created_at`; UNIQUE (`user_id`,`product_id`). Max 200 per customer (service rule).
 
