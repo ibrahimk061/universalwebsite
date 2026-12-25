@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useState } from "react";
+import { AccountWishlist } from "@/components/account/AccountWishlist";
 import { FormField, inputClass, secondaryButton } from "@/components/account/FormField";
 import { STATUS } from "@/components/order/OrderStatus";
 import type { ApiErrorEnvelope, Customer, MyOrder, PageMeta, ReviewableProduct } from "@/lib/api/types";
@@ -10,7 +11,7 @@ import { announceCart, call, fieldError } from "@/lib/cart-client";
 
 const dhaka = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone: "Asia/Dhaka" });
 
-/** Account home: profile (name, email), order history and sign out. Redirects to sign-in when signed out. */
+/** Account home: profile (name, email), order history, wishlist and sign out. Redirects to sign-in when signed out. */
 export function AccountView() {
   const uid = useId();
   const f = (name: string) => `${uid}${name}`;
@@ -72,48 +73,51 @@ export function AccountView() {
 
   return (
     <div className="grid gap-8 lg:grid-cols-3">
-      <section aria-labelledby={f("orders-title")} className="space-y-4 lg:col-span-2">
-        <h2 id={f("orders-title")} className="font-display text-2xl font-extrabold">
-          Your orders
-        </h2>
-        {orders === null ? (
-          <div className="h-40 animate-pulse rounded-crd bg-primary-soft" aria-label="Loading orders" />
-        ) : orders.length === 0 ? (
-          <p className="rounded-crd bg-surface p-6 ring-1 ring-line">
-            No orders yet.{" "}
-            <Link href="/" className="font-semibold text-primary underline">
-              Start shopping
-            </Link>
-            . Orders you place while signed in appear here.
-          </p>
-        ) : (
-          <>
-            <ul className="divide-y divide-line overflow-hidden rounded-crd bg-surface ring-1 ring-line">
-              {orders.map((o) => (
-                <li key={o.reference}>
-                  <Link href={`/order/${o.reference}/`} className="flex flex-wrap items-center justify-between gap-3 p-4 hover:bg-primary-soft">
-                    <span>
-                      <span className="block font-semibold">{o.reference}</span>
-                      <span className="text-sm text-muted">
-                        {dhaka.format(new Date(o.placed_at))} · {o.item_count} {o.item_count === 1 ? "item" : "items"}
+      <div className="space-y-10 lg:col-span-2">
+        <section aria-labelledby={f("orders-title")} className="space-y-4">
+          <h2 id={f("orders-title")} className="font-display text-2xl font-extrabold">
+            Your orders
+          </h2>
+          {orders === null ? (
+            <div className="h-40 animate-pulse rounded-crd bg-primary-soft" aria-label="Loading orders" />
+          ) : orders.length === 0 ? (
+            <p className="rounded-crd bg-surface p-6 ring-1 ring-line">
+              No orders yet.{" "}
+              <Link href="/" className="font-semibold text-primary underline">
+                Start shopping
+              </Link>
+              . Orders you place while signed in appear here.
+            </p>
+          ) : (
+            <>
+              <ul className="divide-y divide-line overflow-hidden rounded-crd bg-surface ring-1 ring-line">
+                {orders.map((o) => (
+                  <li key={o.reference}>
+                    <Link href={`/order/${o.reference}/`} className="flex flex-wrap items-center justify-between gap-3 p-4 hover:bg-primary-soft">
+                      <span>
+                        <span className="block font-semibold">{o.reference}</span>
+                        <span className="text-sm text-muted">
+                          {dhaka.format(new Date(o.placed_at))} · {o.item_count} {o.item_count === 1 ? "item" : "items"}
+                        </span>
                       </span>
-                    </span>
-                    <span className="text-right">
-                      <span className="block font-semibold">{o.total.formatted}</span>
-                      <span className="text-sm text-muted">{STATUS[o.status] ?? o.status}</span>
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-            {meta !== null && meta.current_page < meta.last_page && (
-              <button type="button" onClick={() => void more()} disabled={loadingMore} className={`${secondaryButton} w-full disabled:opacity-50`}>
-                {loadingMore ? "Loading…" : "Show older orders"}
-              </button>
-            )}
-          </>
-        )}
-      </section>
+                      <span className="text-right">
+                        <span className="block font-semibold">{o.total.formatted}</span>
+                        <span className="text-sm text-muted">{STATUS[o.status] ?? o.status}</span>
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+              {meta !== null && meta.current_page < meta.last_page && (
+                <button type="button" onClick={() => void more()} disabled={loadingMore} className={`${secondaryButton} w-full disabled:opacity-50`}>
+                  {loadingMore ? "Loading…" : "Show older orders"}
+                </button>
+              )}
+            </>
+          )}
+        </section>
+        <AccountWishlist />
+      </div>
 
       <aside className="space-y-6">
         {reviewable.length > 0 && (

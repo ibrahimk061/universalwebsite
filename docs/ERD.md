@@ -184,6 +184,8 @@ Delivery follows the owner's FlowTech store (D-5, 2026-12-13). Amounts are paisa
 
 **order_notifications** (built 2026-12-25) — `id`, `order_id` FK CASCADE, `event`, `channel` (`sms`), `provider`, `status` (`sending`,`sent`,`failed`), `error`, timestamps; UNIQUE (`order_id`,`event`,`channel`) so a message is sent at most once.
 
+**wishlist_items** (built 2026-12-25) — `id`, `user_id` FK CASCADE, `product_id` FK CASCADE, `created_at`; UNIQUE (`user_id`,`product_id`). Max 200 per customer (service rule).
+
 ### Tax and business settings
 
 **vat_rates** — `id`, `name`, `rate_bp` (basis points, 1500 = 15.00%), `is_default` (exactly one active default), `is_active`, `sort_order`, timestamps. Prices are VAT-exclusive; VAT = round-half-up(line amount × rate_bp / 10000) per line, added at checkout and snapshotted on order items (D-12, 2026-12-13). Changes logged (`tax`).

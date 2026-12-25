@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Stars } from "@/components/product/Stars";
+import { WishlistButton } from "@/components/product/WishlistButton";
 import { StoreImage } from "@/components/ui/StoreImage";
 import type { ProductCard as Card } from "@/lib/api/types";
 import { safeHref } from "@/lib/url";
@@ -56,6 +57,9 @@ export function ProductCard({ product, variant = "soft", priority = false }: { p
           {outOfStock && (
             <span className="rounded-full bg-foreground px-2.5 py-0.5 text-xs font-bold text-surface">Out of stock</span>
           )}
+        </div>
+        <div className="absolute right-2 top-2">
+          <WishlistButton product={product} />
         </div>
       </div>
       <div className={`flex flex-1 flex-col gap-1 ${centered ? "items-center px-2 pt-3" : compact ? "p-2.5" : "p-4"}`}>

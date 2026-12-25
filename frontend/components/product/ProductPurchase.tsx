@@ -3,6 +3,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { AddToCart } from "@/components/cart/AddToCart";
 import { BoughtTogether } from "@/components/product/BoughtTogether";
+import { WishlistButton } from "@/components/product/WishlistButton";
 import { StoreImage } from "@/components/ui/StoreImage";
 import type { ProductDetail } from "@/lib/api/types";
 import { track } from "@/lib/tracking/client";
@@ -157,6 +158,7 @@ export function ProductPurchase({ product, heading }: { product: Props; heading:
           product={product}
           needsChoice={product.attributes.length > 0 ? `Choose ${product.attributes.map((a) => a.name.toLowerCase()).join(" and ")} first.` : null}
         />
+        <WishlistButton product={product} variant="full" />
 
         {product.frequently_bought_together && product.frequently_bought_together.length > 0 && (
           <BoughtTogether product={product} items={product.frequently_bought_together} variant={variant} />
