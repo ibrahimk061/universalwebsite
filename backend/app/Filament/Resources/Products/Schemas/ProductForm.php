@@ -15,6 +15,7 @@ use App\Domain\Catalog\Models\ProductTag;
 use App\Domain\Catalog\Models\ProductVariant;
 use App\Domain\Catalog\Services\CategoryService;
 use App\Domain\Catalog\Services\ProductMerchandising;
+use App\Domain\Catalog\Support\Specifications;
 use App\Domain\Identity\Enums\Permission;
 use App\Domain\Media\Models\Media;
 use App\Domain\Routing\Services\SlugRegistry;
@@ -25,20 +26,23 @@ use App\Filament\Resources\Categories\Schemas\CategoryForm;
 use App\Filament\Resources\Products\Pages\EditProduct;
 use App\Filament\Resources\Products\RelationManagers\VariantsRelationManager;
 use App\Filament\Resources\ShippingZones\ShippingZoneResource;
-use App\Filament\Support\MediaPicker;
+use App\Filament\Support\MediaImageField;
 use App\Filament\Support\MediaPickerTable;
 use App\Filament\Support\MoneyInput;
 use App\Filament\Support\SeoChecklist;
 use Filament\Actions\Action;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\ModalTableSelect;
+use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\Repeater;
+use Filament\Forms\Components\Repeater\TableColumn;
 use Filament\Forms\Components\RichEditor;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TagsInput;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
+use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Html;
 use Filament\Schemas\Components\Livewire;
@@ -214,6 +218,51 @@ class ProductForm
                     ]),
                 ]),
 
+                Section::make('Specifications')->key('specifications')->icon(Heroicon::OutlinedTableCells)->collapsible()
+                    ->description('Shown in the Specifications tab, in sections (e.g. General, Size & fit). Product details from Attributes are listed first.')
+                    ->headerActions([
+                        Action::make('paste_specifications')->label('Paste importer')->icon(Heroicon::OutlinedClipboardDocument)->color('gray')
+                            ->modalHeading('Paste specifications')->modalSubmitActionLabel('Create specifications')
+                            ->schema([
+                                Textarea::make('text')->hiddenLabel()->rows(10)->required()
+                                    ->placeholder("Paste rows from a website table, Excel or a brochure\n\nGeneral\nMaterial: 100% cotton\nCare\tMachine wash cold")
+                                    ->helperText('Supports tabs, colons and dashes. A short line on its own starts a new section.'),
+                                Radio::make('mode')->options(['append' => 'Add to the list', 'replace' => 'Replace all'])->default('append')->inline(),
+                            ])
+                            ->action(function (array $data, Get $get, Set $set): void {
+                                $parsed = Specifications::parse((string) $data['text']);
+                                if ($parsed === []) {
+                                    Notification::make()->danger()->title('No specification rows found in that text.')->send();
+
+                                    return;
+                                }
+                                $current = ($data['mode'] ?? 'append') === 'replace' ? [] : array_values((array) $get('specification_groups'));
+                                $set('specification_groups', [...$current, ...$parsed]);
+                                $rows = array_sum(array_map(fn (array $g) => count($g['rows']), $parsed));
+                                Notification::make()->success()->title("Added {$rows} rows in ".count($parsed).' section'.(count($parsed) === 1 ? '' : 's'))->send();
+                            }),
+                    ])
+                    ->schema([
+                        Repeater::make('specification_groups')->hiddenLabel()
+                            ->defaultItems(0)->addActionLabel('Add section')->reorderable()->collapsible()
+                            ->maxItems(Specifications::MAX_GROUPS)
+                            ->itemLabel(fn (array $state): ?string => filled($state['title'] ?? null) ? $state['title'] : 'Section')
+                            ->schema([
+                                TextInput::make('title')->label('Section title')->placeholder('e.g. General specifications')->maxLength(Specifications::TITLE_MAX),
+                                Repeater::make('rows')->hiddenLabel()
+                                    ->table([
+                                        TableColumn::make('Name'),
+                                        TableColumn::make('Value'),
+                                    ])
+                                    ->defaultItems(1)->addActionLabel('Add spec row')->reorderable()
+                                    ->maxItems(Specifications::MAX_ROWS)
+                                    ->schema([
+                                        TextInput::make('name')->placeholder('e.g. Material')->maxLength(Specifications::NAME_MAX),
+                                        TextInput::make('value')->placeholder('e.g. 100% cotton')->maxLength(Specifications::VALUE_MAX),
+                                    ]),
+                            ]),
+                    ]),
+
                 Section::make('Product short description')->collapsible()->schema([
                     Textarea::make('short_description')->hiddenLabel()->maxLength(500)->rows(3)
                         ->placeholder('One or two sentences shown near the price and in search results.'),
@@ -291,7 +340,7 @@ class ProductForm
 
                 Section::make('Product image')->description('Main image, shown first on the product page and in lists.')
                     ->schema([
-                        MediaPicker::make('main_media_id')->hiddenLabel(),
+                        MediaImageField::make('main_media_id')->label('Product image')->hiddenLabel()->emptyLabel('Set product image'),
                         TextInput::make('main_alt_text')->label('Alt text (optional)')->maxLength(191)
                             ->helperText('Describe the photo. Empty uses the product name.'),
                     ]),
@@ -327,10 +376,10 @@ class ProductForm
                                     }
                                     $component->callAfterStateUpdated();
                                 }))
-                            ->defaultItems(0)->addActionLabel('Add one image')->reorderable()->collapsible()
+                            ->defaultItems(0)->addActionLabel('Add one image')->reorderable()->grid(2)
                             ->schema([
-                                MediaPicker::make('media_id')->label('Image')->required(),
-                                TextInput::make('alt_text')->label('Alt text (optional)')->maxLength(191),
+                                MediaImageField::make('media_id')->label('Image')->hiddenLabel()->required()->emptyLabel('Set image')->compact(),
+                                TextInput::make('alt_text')->label('Alt text')->placeholder('Optional')->maxLength(191),
                                 Select::make('variant_id')->label('Variant (optional)')
                                     ->options(fn ($livewire) => ($product = method_exists($livewire, 'getRecord') ? $livewire->getRecord() : null) instanceof Product
                                         ? $product->variants()->pluck('sku', 'id')->all()

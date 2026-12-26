@@ -15,7 +15,7 @@ final class ProductFormData
 {
     private const PASS_THROUGH = [
         'type', 'status', 'name', 'slug', 'product_code', 'brand_id', 'category_ids', 'primary_category_id',
-        'is_featured', 'short_description', 'description_html', 'key_features', 'care_instructions',
+        'is_featured', 'short_description', 'description_html', 'key_features', 'specification_groups', 'care_instructions',
         'age_guidance', 'descriptive_value_ids', 'intro_html', 'bottom_content_html',
         'weight_grams', 'length_mm', 'width_mm', 'height_mm', 'shipping_class_id', 'vat_rate_id',
     ];

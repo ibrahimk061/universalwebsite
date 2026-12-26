@@ -234,6 +234,8 @@ export type ProductDetail = Omit<ProductCard, "image"> & {
     values: { slug: string; label: string; swatch?: string }[];
   }[];
   specifications: { name: string; value: string }[];
+  /** Staff-written specification sections (FlowTech style). */
+  specification_groups?: { title: string; rows: { name: string; value: string }[] }[];
   variants: ProductVariant[];
   vat: { rate: string; included_in_price: boolean };
   bundle_items: { product_name: string; variant_label: string | null; quantity: number }[] | null;

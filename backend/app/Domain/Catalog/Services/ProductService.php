@@ -11,6 +11,7 @@ use App\Domain\Catalog\Models\AttributeValue;
 use App\Domain\Catalog\Models\Category;
 use App\Domain\Catalog\Models\Product;
 use App\Domain\Catalog\Models\ProductVariant;
+use App\Domain\Catalog\Support\Specifications;
 use App\Domain\Identity\Enums\Permission;
 use App\Domain\Routing\Exceptions\SlugUnavailable;
 use App\Domain\Routing\Services\RedirectManager;
@@ -38,10 +39,25 @@ final class ProductService
     private const PRODUCT_FIELDS = [
         'name', 'brand_id', 'attribute_set_id', 'short_description', 'intro_html', 'description_html',
         'bottom_content_html', 'shipping_return_html', 'warranty_html', 'key_features', 'care_instructions', 'age_guidance', 'is_featured', 'is_returnable',
+        'specification_groups',
         'weight_grams', 'length_mm', 'width_mm', 'height_mm', 'shipping_class_id',
     ];
 
     private const VARIANT_FIELDS = ['sku', 'barcode', 'regular_price', 'sale_price', 'sale_starts_at', 'sale_ends_at', 'cost_price', 'stock_status', 'weight_grams', 'is_active', 'sort_order'];
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private static function withCleanSpecifications(array $data): array
+    {
+        if (array_key_exists('specification_groups', $data)) {
+            $groups = Specifications::clean($data['specification_groups']);
+            $data['specification_groups'] = $groups === [] ? null : $groups;
+        }
+
+        return $data;
+    }
 
     public function __construct(
         private readonly SlugRegistry $slugs,
@@ -63,6 +79,7 @@ final class ProductService
         return DB::transaction(function () use ($data, $actor, $type) {
             $product = new Product;
             $product->type = $type;
+            $data = self::withCleanSpecifications($data);
             $product->fill(array_intersect_key($data, array_flip(self::PRODUCT_FIELDS)));
             $this->checkShippingClass($product);
             $this->applyVatRate($product, $data, $actor);
@@ -107,6 +124,7 @@ final class ProductService
             $product = Product::query()->lockForUpdate()->findOrFail($product->getKey());
             $oldSlug = $product->slug;
 
+            $data = self::withCleanSpecifications($data);
             $product->fill(array_intersect_key($data, array_flip(self::PRODUCT_FIELDS)));
             $this->checkShippingClass($product);
             $this->applyVatRate($product, $data, $actor);

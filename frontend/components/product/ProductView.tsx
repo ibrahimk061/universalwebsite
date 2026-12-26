@@ -78,21 +78,29 @@ export function ProductView({
 
   // Tabs only for what this product really has (owner request 2026-12-21, FlowTech-style).
   const tabs: { label: string; panel: ReactNode }[] = [];
-  if (details.length > 0 || product.care_instructions) {
+  const specGroups = (product.specification_groups ?? []).filter((g) => g.rows.length > 0);
+  const specList = (rows: { name: string; value: string }[]) => (
+    <dl className="divide-y divide-line rounded-crd bg-surface ring-1 ring-line">
+      {rows.map((d, i) => (
+        <div key={`${d.name}-${i}`} className="grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-4 px-4 py-3 text-sm">
+          <dt className="font-semibold">{d.name}</dt>
+          <dd className="text-muted">{d.value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+  if (details.length > 0 || specGroups.length > 0 || product.care_instructions) {
     tabs.push({
       label: "Specifications",
       panel: (
         <div className="space-y-6">
-          {details.length > 0 && (
-            <dl className="divide-y divide-line rounded-crd bg-surface ring-1 ring-line">
-              {details.map((d) => (
-                <div key={d.name} className="grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-4 px-4 py-3 text-sm">
-                  <dt className="font-semibold">{d.name}</dt>
-                  <dd className="text-muted">{d.value}</dd>
-                </div>
-              ))}
-            </dl>
-          )}
+          {details.length > 0 && specList(details)}
+          {specGroups.map((g, i) => (
+            <section key={`${g.title}-${i}`} className="space-y-2">
+              {g.title && <h3 className="font-bold">{g.title}</h3>}
+              {specList(g.rows)}
+            </section>
+          ))}
           {product.care_instructions && (
             <div>
               <h3 className="mb-1 font-bold">Care</h3>

@@ -194,6 +194,26 @@ class ProductAdminTest extends TestCase
             ->assertSchemaStateSet(['main_media_id' => $media[0]->id]);
     }
 
+    public function test_specifications_are_saved_and_pasted_text_becomes_sections(): void
+    {
+        $owner = $this->signIn(StaffRole::Owner);
+        $product = app(ProductService::class)->create([
+            'type' => 'simple', 'name' => 'Towel', 'product_code' => 'TWL', 'category_ids' => [$this->category->id],
+            'variant' => ['regular_price' => 30000],
+        ], $owner);
+
+        Livewire::test(EditProduct::class, ['record' => $product->getRouteKey()])
+            ->fillForm(['specification_groups' => [['title' => 'General', 'rows' => [['name' => 'Material', 'value' => 'Cotton']]]]])
+            ->callAction(TestAction::make('paste_specifications')->schemaComponent('specifications'), ['text' => "Care\nWashing: Cold", 'mode' => 'append'])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $this->assertEquals([ // MySQL JSON may reorder object keys
+            ['title' => 'General', 'rows' => [['name' => 'Material', 'value' => 'Cotton']]],
+            ['title' => 'Care', 'rows' => [['name' => 'Washing', 'value' => 'Cold']]],
+        ], $product->fresh()->specification_groups);
+    }
+
     public function test_linked_products_tags_and_seo_fields_are_saved(): void
     {
         $owner = $this->signIn(StaffRole::Owner);

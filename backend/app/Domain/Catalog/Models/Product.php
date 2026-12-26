@@ -39,6 +39,7 @@ use Illuminate\Database\Eloquent\Relations\MorphOne;
  * @property string|null $shipping_return_html
  * @property string|null $warranty_html
  * @property list<string>|null $key_features
+ * @property list<array{title: string, rows: list<array{name: string, value: string}>}>|null $specification_groups
  * @property ProductStatus $status
  * @property bool $is_featured
  * @property bool $is_returnable false = "Not returnable" (D-9)
@@ -62,6 +63,7 @@ class Product extends Model
             'is_featured' => 'boolean',
             'is_returnable' => 'boolean',
             'key_features' => 'array',
+            'specification_groups' => 'array',
             'min_price' => 'integer',
             'max_price' => 'integer',
             'reviews_count' => 'integer',
