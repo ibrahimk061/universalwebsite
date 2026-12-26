@@ -42,7 +42,8 @@ class ProductSpecificationsTest extends TestCase
             ],
         ], $owner);
 
-        $this->assertSame([['title' => 'General', 'rows' => [['name' => 'Material', 'value' => 'Cotton x']]]], $product->fresh()->specification_groups);
+        // MySQL JSON may reorder object keys, so compare without key order.
+        $this->assertEquals([['title' => 'General', 'rows' => [['name' => 'Material', 'value' => 'Cotton x']]]], $product->fresh()->specification_groups);
         $this->getJson('/api/v1/products/'.$product->slug)->assertOk()
             ->assertJsonPath('data.specification_groups.0.title', 'General')
             ->assertJsonPath('data.specification_groups.0.rows.0.value', 'Cotton x');

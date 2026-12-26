@@ -208,7 +208,7 @@ class ProductAdminTest extends TestCase
             ->call('save')
             ->assertHasNoFormErrors();
 
-        $this->assertSame([
+        $this->assertEquals([ // MySQL JSON may reorder object keys
             ['title' => 'General', 'rows' => [['name' => 'Material', 'value' => 'Cotton']]],
             ['title' => 'Care', 'rows' => [['name' => 'Washing', 'value' => 'Cold']]],
         ], $product->fresh()->specification_groups);
