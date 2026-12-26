@@ -58,6 +58,7 @@ class ProductDetailResource extends JsonResource
             'images' => $p->images->map(fn (ProductImage $i) => ProductPayload::image($i, $p->name))->filter()->values()->all(),
             'attributes' => $this->variationAttributes(),
             'specifications' => $this->specifications(),
+            'specification_groups' => array_values(array_filter((array) $p->specification_groups, 'is_array')),
             'variants' => $p->variants->map(fn (ProductVariant $v) => [
                 'id' => $v->id,
                 'sku' => $v->sku,

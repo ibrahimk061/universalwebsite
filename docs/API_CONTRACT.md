@@ -192,6 +192,8 @@ Product card shape:
 **As implemented (P1-3d):** cards also carry `url` (`/slug/`); `image` is `{ id, url, alt, width, height, variant_id }` from the media library (alt falls back to the media alt, then the product name), `null` if none; `brand` is `null` when unset or hidden; `rating` is `{average, count}` from approved reviews or `null`. Only `active` products with at least one active variant are listed. `category` takes a full category **path** (`baby/clothing`) and includes sub-categories; unknown path → 404. `price_min`/`price_max` match products whose price range overlaps. Invalid `sort`/`per_page` → 422. Cost price is never returned.
 
 ### `GET /products/{slug}`
+Also returns `specification_groups: [{ title, rows: [{ name, value }] }]` (staff-written sections, may be empty) next to `specifications` (attribute details).
+
 
 ```json
 {

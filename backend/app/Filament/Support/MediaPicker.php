@@ -18,7 +18,13 @@ final class MediaPicker
     /** Stores the media id (appearance documents, sections, banners). */
     public static function make(string $name): ModalTableSelect
     {
-        return self::base($name)
+        return self::configureForId(ModalTableSelect::make($name));
+    }
+
+    /** Media-id configuration, shared with MediaImageField (large preview). */
+    public static function configureForId(ModalTableSelect $field): ModalTableSelect
+    {
+        return self::configure($field)
             ->getOptionLabelUsing(fn ($value) => self::label(filled($value) ? Media::query()->find((int) $value) : null))
             ->dehydrateStateUsing(fn ($state) => filled($state) ? (int) $state : null);
     }
@@ -42,7 +48,12 @@ final class MediaPicker
 
     private static function base(string $name): ModalTableSelect
     {
-        return ModalTableSelect::make($name)
+        return self::configure(ModalTableSelect::make($name));
+    }
+
+    private static function configure(ModalTableSelect $field): ModalTableSelect
+    {
+        return $field
             ->tableConfiguration(MediaPickerTable::class)
             ->selectAction(fn (Action $action) => $action->label('Choose from media library')->modalHeading('Media library'))
             ->hintAction(
