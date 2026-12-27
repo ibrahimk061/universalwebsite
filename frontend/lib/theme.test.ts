@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { contrastRatio, DEFAULT_COLORS, onColor, safeStyleText, themeCss } from "./theme";
+import { contrastRatio, darkColors, darkModeOf, DEFAULT_COLORS, onColor, safeStyleText, themeCss, themeInitScript } from "./theme";
 
 describe("themeCss", () => {
   it("writes colour, radius and font variables from the design", () => {
@@ -46,5 +46,37 @@ describe("safeStyleText", () => {
     expect(safeStyleText("a{}</style><script>alert(1)</script>")).not.toMatch(/<\/style/i);
     expect(safeStyleText("a{}</STYLE>")).not.toMatch(/<\/style/i);
     expect(safeStyleText(null)).toBe("");
+  });
+});
+
+describe("dark mode", () => {
+  it("derives readable dark colours from every kind of theme palette", () => {
+    const palettes = [
+      DEFAULT_COLORS,
+      { ...DEFAULT_COLORS, primary: "#000000", secondary: "#111111", accent: "#FFEE00" },
+      { ...DEFAULT_COLORS, primary: "#1E40AF", secondary: "#0F766E", warning: "#92400E" },
+    ];
+    for (const palette of palettes) {
+      const dark = darkColors(palette);
+      for (const key of ["text", "muted", "primary", "secondary", "success", "warning", "danger"] as const) {
+        expect(contrastRatio(dark[key], dark.surface)).toBeGreaterThanOrEqual(4.5);
+      }
+      expect(contrastRatio(dark.onPrimary, dark.primary)).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(dark.text, dark.background)).toBeGreaterThanOrEqual(7);
+    }
+  });
+
+  it("writes a dark block unless dark mode is off", () => {
+    const base = { colors: DEFAULT_COLORS, fonts: { heading: "Nunito", body: "Nunito" }, radius: "rounded" };
+    expect(themeCss(base)).toContain(":root.dark{");
+    expect(themeCss({ ...base, dark_mode: "auto" })).toContain("color-scheme:dark");
+    expect(themeCss({ ...base, dark_mode: "off" })).not.toContain(".dark");
+  });
+
+  it("only follows the device setting in auto mode", () => {
+    expect(themeInitScript("off")).toBe("");
+    expect(themeInitScript("switch")).not.toContain("prefers-color-scheme");
+    expect(themeInitScript("auto")).toContain("prefers-color-scheme: dark");
+    expect(darkModeOf({ dark_mode: "bogus" as never })).toBe("switch");
   });
 });

@@ -9,7 +9,7 @@ import { Tracking } from "@/components/tracking/Tracking";
 import { getAppearance } from "@/lib/appearance";
 import { readServerEnv } from "@/lib/env";
 import { fontVariables } from "@/lib/fonts";
-import { safeStyleText, themeCss } from "@/lib/theme";
+import { darkModeOf, safeStyleText, themeCss, themeInitScript } from "@/lib/theme";
 import "./globals.css";
 
 // Search-engine verification tags staff can enter (Appearance → Customise).
@@ -47,6 +47,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   const appearance = await getAppearance();
   const storeName = appearance?.store.name ?? env.storeName;
   const banners = appearance?.banners ?? [];
+  const themeInit = themeInitScript(darkModeOf(appearance?.design));
 
   return (
     <html
@@ -54,8 +55,11 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       className={`${fontVariables} h-full antialiased`}
       data-theme={appearance?.theme ?? "baby"}
       data-button={appearance?.design.button_style ?? "solid"}
+      // The head script may add "dark" before React hydrates.
+      suppressHydrationWarning
     >
       <head>
+        {themeInit && <script dangerouslySetInnerHTML={{ __html: themeInit }} />}
         <style id="theme-tokens">{themeCss(appearance?.design ?? null)}</style>
         {appearance?.custom_css ? <style id="custom-css">{safeStyleText(appearance.custom_css)}</style> : null}
       </head>

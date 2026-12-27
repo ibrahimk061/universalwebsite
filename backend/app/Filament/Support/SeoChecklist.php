@@ -294,7 +294,7 @@ final class SeoChecklist
             .'<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.5rem;border-bottom:1px solid rgba(127,127,127,.2);padding:.6rem 1rem">'
             .'<p style="font-size:.875rem;font-weight:600">'.e($title).'</p><div role="group" aria-label="Filter checks" style="display:inline-flex;border-radius:.375rem;background:rgba(127,127,127,.1);padding:2px;font-size:.75rem;font-weight:500">';
         foreach ($tabs as $k => $label) {
-            $html .= '<button type="button" x-on:click="f = \''.$k.'\'" x-bind:aria-pressed="f === \''.$k.'\'" x-bind:style="f === \''.$k.'\' ? { background: \'white\', boxShadow: \'0 1px 2px rgba(0,0,0,.08)\' } : { background: \'transparent\', boxShadow: \'none\' }" style="border-radius:.25rem;padding:.2rem .6rem;color:'.$tabColor[$k].'">'.e($label).'</button>';
+            $html .= '<button type="button" x-on:click="f = \''.$k.'\'" x-bind:aria-pressed="f === \''.$k.'\'" x-bind:style="f === \''.$k.'\' ? { background: \'var(--bb-raised)\', boxShadow: \'0 1px 2px rgba(0,0,0,.08)\' } : { background: \'transparent\', boxShadow: \'none\' }" style="border-radius:.25rem;padding:.2rem .6rem;color:'.$tabColor[$k].'">'.e($label).'</button>';
         }
         $html .= '</div></div><ul>';
         foreach ($checks as $c) {

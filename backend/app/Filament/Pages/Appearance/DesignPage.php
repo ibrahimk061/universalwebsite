@@ -79,6 +79,8 @@ class DesignPage extends AppearancePage
                 Select::make('footer_style')->label('Footer')->options($registry->options($theme, 'footer_styles'))->required()
                     ->helperText('Columns: widget and menu columns. Brand: logo and first widget area in a wide first column. Centred: everything centred. Minimal: one centred row.'),
                 Select::make('footer_color')->label('Footer colour')->options(AppearanceService::FOOTER_COLORS)->default('light')->required(),
+                Select::make('dark_mode')->label('Dark mode on the store')->options(AppearanceService::DARK_MODES)->default('switch')->required()
+                    ->helperText('Dark colours are made from your theme colours automatically. The sun/moon button sits in the header.'),
             ])->columns(2),
             Section::make('Logo and icon')->schema([
                 $image('logo_media_id', 'Logo'),

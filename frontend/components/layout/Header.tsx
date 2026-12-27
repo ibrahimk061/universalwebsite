@@ -3,11 +3,13 @@ import type { ReactNode } from "react";
 import { CartBadge } from "@/components/cart/CartBadge";
 import { DesktopNav } from "@/components/layout/DesktopNav";
 import { MobileNav } from "@/components/layout/MobileNav";
+import { ThemeToggle } from "@/components/layout/ThemeToggle";
 import { SearchBox } from "@/components/search/SearchBox";
 import { Icon } from "@/components/ui/Icon";
 import { SmartLink } from "@/components/ui/SmartLink";
 import { ArtDirectedImage } from "@/components/ui/StoreImage";
 import type { Appearance } from "@/lib/api/types";
+import { darkModeOf } from "@/lib/theme";
 
 /**
  * Store header (Appearance → Design + Menus). Layouts: classic (logo, search,
@@ -70,6 +72,7 @@ export function Header({
           {item.label}
         </SmartLink>
       ))}
+      {darkModeOf(design) !== "off" && <ThemeToggle />}
       <Link href="/account/" prefetch={false} className="rounded-ctl p-2 hover:bg-primary-soft hover:text-primary">
         <Icon name="user" className="size-6" />
         <span className="sr-only">Your account</span>

@@ -49,6 +49,9 @@ final class AppearanceService
 
     public const FOOTER_COLORS = self::HEADER_COLORS;
 
+    /** Storefront light/dark mode. 'switch' shows a sun/moon button and starts light; 'auto' starts from the visitor's device setting. */
+    public const DARK_MODES = ['switch' => 'Visitors can switch (starts light)', 'auto' => 'Visitors can switch (starts like their device)', 'off' => 'Off (light only)'];
+
     private const VERIFICATION_KEYS = ['google', 'bing', 'facebook', 'pinterest'];
 
     public function __construct(private readonly ThemeRegistry $themes) {}
@@ -136,7 +139,7 @@ final class AppearanceService
         $defaults = (array) ($this->themes->find($themeId)['default_design'] ?? []);
         $design = array_replace_recursive($defaults, (array) ($data['design'] ?? []));
         $design += ['logo_media_id' => null, 'mobile_logo_media_id' => null, 'favicon_media_id' => null,
-            'header_color' => 'light', 'header_sticky' => false, 'footer_color' => 'light'];
+            'header_color' => 'light', 'header_sticky' => false, 'footer_color' => 'light', 'dark_mode' => 'switch'];
 
         return [
             'schema' => 1,
@@ -189,6 +192,7 @@ final class AppearanceService
         $design['header_color'] = $this->oneOf($input['header_color'] ?? 'light', self::HEADER_COLORS, 'header_color');
         $design['header_sticky'] = (bool) ($input['header_sticky'] ?? false);
         $design['footer_color'] = $this->oneOf($input['footer_color'] ?? 'light', self::FOOTER_COLORS, 'footer_color');
+        $design['dark_mode'] = $this->oneOf($input['dark_mode'] ?? 'switch', self::DARK_MODES, 'dark_mode');
         foreach (['logo_media_id', 'mobile_logo_media_id', 'favicon_media_id'] as $key) {
             $design[$key] = $this->imageId($input[$key] ?? null, $key);
         }
@@ -284,6 +288,7 @@ final class AppearanceService
                     'mobile_logo_media_id' => $data['design']['mobile_logo_media_id'],
                     'favicon_media_id' => $data['design']['favicon_media_id'],
                     'header_sticky' => $data['design']['header_sticky'],
+                    'dark_mode' => $data['design']['dark_mode'],
                 ]);
             } else {
                 foreach (self::STYLE_KEYS as $key => $manifestKey) {

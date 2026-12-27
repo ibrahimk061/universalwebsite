@@ -3,7 +3,7 @@
     use App\Filament\Pages\Appearance\SectionsPage;
     $sections = $this->sections;
     $shown = count(array_filter($sections, fn ($s) => $s['data']['enabled'] ?? true));
-    $card = 'border-radius:.75rem;border:1px solid rgba(127,127,127,.2);background:var(--fi-section-bg, white);';
+    $card = 'border-radius:.75rem;border:1px solid rgba(127,127,127,.2);background:var(--bb-card-bg);';
     $badge = 'display:inline-block;border:1px solid rgba(127,127,127,.35);border-radius:.375rem;padding:0 .4rem;font-size:.68rem;opacity:.8;white-space:nowrap';
     $tz = (string) config('store.display_timezone');
 @endphp
@@ -16,7 +16,7 @@
                     title="{{ $label }}"
                     style="display:flex;flex-direction:column;align-items:center;gap:.4rem;border-radius:.5rem;border:1px solid rgba(127,127,127,.25);padding:.75rem .5rem;text-align:center"
                     >
-                    <x-filament::icon :icon="SectionsPage::ICONS[$type] ?? 'heroicon-o-rectangle-stack'" style="width:1.1rem;height:1.1rem;color:var(--primary-600)" />
+                    <x-filament::icon :icon="SectionsPage::ICONS[$type] ?? 'heroicon-o-rectangle-stack'" style="width:1.1rem;height:1.1rem;color:var(--bb-accent)" />
                     <span style="font-size:.72rem;line-height:1.2">{{ SectionsPage::typeLabel($type) }}</span>
                 </button>
             @endforeach
@@ -26,7 +26,7 @@
     <section aria-labelledby="homepage-layout" style="{{ $card }}padding:1rem">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:.75rem;margin-bottom:.75rem">
             <h2 id="homepage-layout" style="font-size:.875rem;font-weight:600;display:flex;align-items:center;gap:.5rem">
-                <x-filament::icon icon="heroicon-o-rectangle-stack" style="width:1rem;height:1rem;color:var(--primary-600)" />
+                <x-filament::icon icon="heroicon-o-rectangle-stack" style="width:1rem;height:1rem;color:var(--bb-accent)" />
                 Homepage layout
                 <span style="font-size:.75rem;font-weight:400;opacity:.65">{{ $shown }} of {{ count($sections) }} showing</span>
             </h2>
@@ -52,7 +52,7 @@
                         </div>
                         <span style="width:1.25rem;text-align:right;font-size:.7rem;opacity:.6;font-variant-numeric:tabular-nums">{{ $i + 1 }}</span>
                         <span style="display:grid;place-items:center;width:2.25rem;height:2.25rem;border-radius:.5rem;flex:none;background:color-mix(in oklab, var(--primary-500) 12%, transparent);{{ $on ? '' : 'opacity:.5;' }}">
-                            <x-filament::icon :icon="SectionsPage::ICONS[$section['type']] ?? 'heroicon-o-rectangle-stack'" style="width:1rem;height:1rem;color:var(--primary-600)" />
+                            <x-filament::icon :icon="SectionsPage::ICONS[$section['type']] ?? 'heroicon-o-rectangle-stack'" style="width:1rem;height:1rem;color:var(--bb-accent)" />
                         </span>
                         <button type="button" wire:click="mountAction('editSection', { index: {{ $i }} })" style="flex:1;min-width:0;text-align:left;{{ $on ? '' : 'opacity:.6' }}">
                             <span style="display:block;font-size:.875rem;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ $d['title'] ?: SectionsPage::typeLabel($section['type']) }}</span>

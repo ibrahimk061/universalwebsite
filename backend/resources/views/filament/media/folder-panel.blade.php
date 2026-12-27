@@ -8,11 +8,11 @@
         $active = $current === $key;
         return [
             'key' => $key, 'label' => $label, 'count' => $count, 'active' => $active,
-            'style' => 'padding-left:'.(0.5 + ($depth - 1) * 0.9).'rem;'.($active ? 'background:color-mix(in oklab, var(--primary-500) 12%, transparent);color:var(--primary-600);font-weight:600;' : ''),
+            'style' => 'padding-left:'.(0.5 + ($depth - 1) * 0.9).'rem;'.($active ? 'background:color-mix(in oklab, var(--primary-500) 12%, transparent);color:var(--bb-accent);font-weight:600;' : ''),
         ];
     };
 @endphp
-<nav aria-label="Media folders" class="fi-section" style="border-radius:.75rem;border:1px solid rgba(127,127,127,.2);background:var(--fi-section-bg, white);padding:.75rem">
+<nav aria-label="Media folders" class="fi-section" style="border-radius:.75rem;border:1px solid rgba(127,127,127,.2);background:var(--bb-card-bg);padding:.75rem">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:.5rem">
         <p style="font-size:.75rem;font-weight:600;text-transform:uppercase;letter-spacing:.05em;opacity:.7">Folders</p>
         @if ($this->newFolderAction->isVisible())
