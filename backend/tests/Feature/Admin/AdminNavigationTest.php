@@ -56,4 +56,13 @@ class AdminNavigationTest extends TestCase
         $this->get(Dashboard::getUrl())->assertOk()
             ->assertSee('Appearance')->assertDontSee('Blocked phones')->assertDontSee('VAT rates');
     }
+
+    public function test_admin_has_a_light_dark_switch_and_dark_aware_card_colours(): void
+    {
+        $this->signIn(StaffRole::Owner);
+        $this->get('/admin')->assertOk()
+            ->assertSee('bb-theme-toggle', false)
+            ->assertSee("\$dispatch('theme-changed'", false)
+            ->assertSee('.dark{--bb-card-bg', false);
+    }
 }

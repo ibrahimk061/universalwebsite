@@ -200,6 +200,7 @@ class AppearanceServiceTest extends TestCase
             ['header_style' => 'not-in-theme'],
             ['header_color' => 'neon'],
             ['footer_color' => 'neon'],
+            ['dark_mode' => 'sometimes'],
             ['footer_style' => 'not-in-theme'],
             ['logo_media_id' => 999],
         ] as $bad) {
@@ -241,6 +242,21 @@ class AppearanceServiceTest extends TestCase
         $this->assertTrue($this->service->draftData()['design']['header_sticky']);
         $this->assertSame('light', $this->service->draftData()['design']['header_color']);
         $this->assertSame('light', $this->service->draftData()['design']['footer_color']);
+    }
+
+    public function test_storefront_dark_mode_setting_is_saved_kept_by_presets_and_published(): void
+    {
+        $owner = $this->staff(StaffRole::Owner);
+        // Older documents have no dark_mode key: the store shows the switch, starting light.
+        $this->getJson('/api/v1/appearance')->assertOk()->assertJsonPath('data.design.dark_mode', 'switch');
+
+        $this->service->saveDesign(array_replace($this->designInput(), ['dark_mode' => 'off']), $owner);
+        $this->service->activateTheme('electronics', true, $owner);
+        $this->assertSame('off', $this->service->draftData()['design']['dark_mode']);
+
+        $this->service->saveDesign(array_replace($this->designInput(), ['dark_mode' => 'auto']), $owner);
+        $this->service->publish($owner);
+        $this->getJson('/api/v1/appearance')->assertOk()->assertJsonPath('data.design.dark_mode', 'auto');
     }
 
     public function test_custom_css_is_owner_only_and_validated(): void
@@ -302,12 +318,13 @@ class AppearanceServiceTest extends TestCase
     {
         // An older release cached the live document before header_color/footer_color existed.
         $old = $this->service->live();
-        unset($old['design']['header_color'], $old['design']['header_sticky'], $old['design']['footer_color']);
+        unset($old['design']['header_color'], $old['design']['header_sticky'], $old['design']['footer_color'], $old['design']['dark_mode']);
         Cache::forever('appearance:live', $old);
 
         $live = $this->service->live();
         $this->assertSame('light', $live['design']['header_color']);
         $this->assertFalse($live['design']['header_sticky']);
+        $this->assertSame('switch', $live['design']['dark_mode']);
         $this->getJson('/api/v1/appearance')->assertOk()->assertJsonPath('data.design.header_color', 'light');
     }
 }

@@ -67,6 +67,8 @@ export type ThemeColors = Record<
   string
 >;
 
+export type DarkMode = "switch" | "auto" | "off";
+
 export type Design = {
   colors: ThemeColors;
   fonts: { heading: string; body: string };
@@ -76,6 +78,8 @@ export type Design = {
   header_color: "light" | "primary" | "dark";
   header_sticky: boolean;
   footer_color?: "light" | "primary" | "dark";
+  /** Storefront dark mode: "switch" (button, starts light), "auto" (button, starts like the device) or "off". */
+  dark_mode?: DarkMode;
   menu_style: string;
   footer_style: string;
   product_card_style: string;

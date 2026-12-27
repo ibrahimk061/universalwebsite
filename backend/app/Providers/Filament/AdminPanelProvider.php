@@ -3,6 +3,7 @@
 namespace App\Providers\Filament;
 
 use App\Filament\Support\AdminNavigation;
+use App\Filament\Support\AdminTheme;
 use App\Http\Controllers\Admin\CourierLabelController;
 use App\Http\Controllers\Admin\OrderInvoiceController;
 use App\Http\Controllers\Admin\ReturnPhotoController;
@@ -46,6 +47,10 @@ class AdminPanelProvider extends PanelProvider
             ->navigation(fn (NavigationBuilder $builder): NavigationBuilder => AdminNavigation::build($builder))
             ->sidebarCollapsibleOnDesktop()
             ->renderHook(PanelsRenderHook::BODY_END, fn () => AdminNavigation::openActiveSectionScript())
+            // Light/dark: Filament's mode plus a one-click top-bar switch (owner, 2026-12-26).
+            ->darkMode(true)
+            ->renderHook(PanelsRenderHook::HEAD_END, fn () => AdminTheme::styles())
+            ->renderHook(PanelsRenderHook::USER_MENU_BEFORE, fn () => AdminTheme::toggle())
             ->colors([
                 'primary' => Color::Amber,
             ])

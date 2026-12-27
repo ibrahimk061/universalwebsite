@@ -569,9 +569,9 @@ class ProductForm
 
         // Inline styles: the admin's CSS build doesn't include arbitrary utility classes.
         return new HtmlString('<div aria-label="Google preview" style="border:1px solid rgba(128,128,128,.3);border-radius:.5rem;padding:.75rem 1rem;font-family:arial,sans-serif">'
-            .'<p style="font-size:.8rem;color:#4d5156;margin:0">'.e($url).'</p>'
-            .'<p style="font-size:1.15rem;color:#1a0dab;margin:.15rem 0">'.e($title).'</p>'
-            .'<p style="font-size:.85rem;color:#4d5156;margin:0">'.e($description).'</p></div>');
+            .'<p style="font-size:.8rem;color:var(--bb-serp-url);margin:0">'.e($url).'</p>'
+            .'<p style="font-size:1.15rem;color:var(--bb-serp-title);margin:.15rem 0">'.e($title).'</p>'
+            .'<p style="font-size:.85rem;color:var(--bb-serp-url);margin:0">'.e($description).'</p></div>');
     }
 
     /**
