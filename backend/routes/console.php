@@ -3,6 +3,7 @@
 use App\Domain\Cart\Models\Cart;
 use App\Domain\Catalog\Services\ProductService;
 use App\Domain\Orders\Models\IdempotencyKey;
+use App\Domain\Payments\Services\PaymentService;
 use App\Support\Storefront\StorefrontRevalidator;
 use Illuminate\Support\Facades\Schedule;
 
@@ -25,3 +26,7 @@ Schedule::call(function () {
         app(StorefrontRevalidator::class)->revalidate(['products'], 'scheduled sale started or ended');
     }
 })->name('catalog:scheduled-sale-prices')->everyMinute()->withoutOverlapping();
+
+// Payments whose customer closed the browser before returning: ask bKash/Nagad again.
+Schedule::call(fn () => app(PaymentService::class)->reconcile())
+    ->name('payments:reconcile')->everyFiveMinutes()->withoutOverlapping();

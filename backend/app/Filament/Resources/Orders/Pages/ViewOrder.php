@@ -45,7 +45,7 @@ class ViewOrder extends ViewRecord
                         ->default(fn () => array_key_first(CourierBookingService::available()))->required(),
                 ])
                 ->modalDescription(fn () => 'Sends the parcel to the courier and marks the order shipped. COD amount: '
-                    .Money::format($this->order()->payment_status === PaymentStatus::Unpaid ? $this->order()->grand_total_amount : 0).'.')
+                    .Money::format($this->order()->payment_status === PaymentStatus::Paid ? 0 : $this->order()->amountDue()).'.')
                 ->action(fn (array $data) => $this->book((string) $data['courier'])),
             Action::make('refreshCourier')->label('Refresh courier status')->icon(Heroicon::OutlinedArrowPath)->color('gray')
                 ->visible(fn () => $this->order()->latestShipment?->consignment_id !== null
@@ -72,11 +72,12 @@ class ViewOrder extends ViewRecord
                     'Order marked as shipped')),
             $this->statusAction('deliver', OrderStatus::Delivered, 'Mark delivered', 'success', Heroicon::OutlinedHomeModern),
             Action::make('collect')->label('Cash collected')->icon(Heroicon::OutlinedBanknotes)->color('success')
-                ->visible(fn () => $this->order()->payment_method === 'cod'
-                    && $this->order()->payment_status === PaymentStatus::Unpaid
+                ->visible(fn () => $this->order()->amountDue() > 0
+                    && in_array($this->order()->payment_status, [PaymentStatus::Unpaid, PaymentStatus::PartiallyPaid], true)
                     && in_array($this->order()->status, [OrderStatus::Shipped, OrderStatus::Delivered], true))
                 ->requiresConfirmation()
-                ->modalDescription(fn () => 'Record that the full amount of '.Money::format($this->order()->grand_total_amount).' was collected.')
+                ->modalDescription(fn () => 'Record that '.Money::format($this->order()->amountDue()).' was collected'
+                    .($this->order()->paid_amount > 0 ? ' (the rest after '.Money::format($this->order()->paid_amount).' paid online).' : ' (the full amount).'))
                 ->action(fn () => $this->run(fn (OrderWorkflow $w, Order $o) => $w->markCodCollected($o, OrderResource::actor()), 'Payment recorded')),
             Action::make('label')->label('Courier label')->icon(Heroicon::OutlinedTag)->color('gray')
                 ->url(fn () => route('filament.admin.orders.labels', ['orders' => $this->order()->reference]), shouldOpenInNewTab: true),

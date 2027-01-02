@@ -55,6 +55,19 @@ final class IntegrationCatalog
             new IntegrationProvider('sa_paribahan', C::Courier, 'SA Paribahan', 'Manual courier (no API).', [], hasApi: false),
             new IntegrationProvider('manual_courier', C::Courier, 'Other courier (manual)', 'Any courier booked by phone or in person.', [], hasApi: false),
 
+            // Online payments (owner, 2027-01-02): verified by the gateway's API, never by the browser redirect.
+            new IntegrationProvider('bkash', C::Payment, 'bKash', 'bKash Tokenized Checkout. Keys from your bKash merchant account (PGW).', [
+                F::choice('environment', 'Environment', ['sandbox', 'live']),
+                F::secret('app_key', 'App key'), F::secret('app_secret', 'App secret'),
+                F::secret('username', 'Username'), F::secret('password', 'Password'),
+            ]),
+            new IntegrationProvider('nagad', C::Payment, 'Nagad', 'Nagad merchant checkout. Keys from your Nagad merchant account.', [
+                F::choice('environment', 'Environment', ['sandbox', 'live']),
+                F::text('merchant_id', 'Merchant ID', true, pattern: '/^[0-9A-Za-z]{4,40}$/'),
+                F::secret('merchant_private_key', 'Merchant private key', required: true),
+                F::secret('pg_public_key', 'Nagad public key', required: true),
+            ]),
+
             // SMS
             new IntegrationProvider('bulksmsbd', C::Sms, 'BulkSMSBD', 'Local Bangladesh SMS gateway.', [
                 F::secret('api_key', 'API key'), F::text('sender_id', 'Sender ID', true), F::url('base_url', 'API base URL', 'Leave empty for https://bulksmsbd.net/api/smsapi'),

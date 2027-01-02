@@ -162,9 +162,9 @@ Indexes: UNIQUE(`reference`), (`status`,`placed_at`), (`customer_phone`), (`user
 
 ### Payments and delivery
 
-**payments** — `id`, `order_id` FK, `method` (`cod`, …), `amount`, `status` ENUM(`pending`,`paid`,`failed`,`refunded`,`partially_refunded`), `collected_at`, `collected_by` nullable, timestamps.
+**payments** (built 2027-01-02, bKash/Nagad) — `id`, `order_id` FK CASCADE, `gateway` (`bkash`,`nagad`,`cash`), `purpose` (`advance` = delivery charge, `full`, `collection` = cash the courier/staff collected), `amount` (paisa), `currency` CHAR(3), `status` (`initiated`,`pending`,`paid`,`failed`,`cancelled`), `gateway_payment_id` (bKash paymentID / Nagad payment reference), `gateway_trx_id`, `payer_account` (masked), `return_url` (encrypted), `failure_reason`, `gateway_response` JSON (the gateway's answer, no credentials), `recorded_by` FK users SET NULL (staff for cash), `paid_at`, timestamps. UNIQUE(`gateway`,`gateway_payment_id`); index (`status`,`created_at`) for the reconcile job. A row becomes `paid` only after the server asked the gateway (bKash execute/query, Nagad verify) and the amount and invoice/order id match; settling locks the row, so a repeated callback changes nothing.
 
-**payment_transactions** — `id`, `payment_id` FK, `provider`, `provider_txn_id` UNIQUE nullable, `type` (`charge`,`refund`,`callback`), `amount`, `status`, `payload` JSON (secrets stripped), `signature_valid` BOOL, `created_at`. (Used from Phase 2 gateways; table created in Phase 1.)
+`orders` gained `payment_plan` (`cod`,`advance`,`full`) and `paid_amount` (paisa, sum of paid payments); `payment_status` adds `partially_paid`. The courier COD amount is `grand_total − paid_amount`. Refunds of online payments are still recorded by staff (returns flow); no gateway refund API yet.
 
 Delivery follows the owner's FlowTech store (D-5, 2026-12-13). Amounts are paisa.
 

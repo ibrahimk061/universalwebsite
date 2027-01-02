@@ -5,6 +5,8 @@ namespace App\Domain\Orders\Enums;
 enum PaymentStatus: string
 {
     case Unpaid = 'unpaid';
+    /** Part paid online (e.g. the delivery charge in advance); the rest is collected on delivery. */
+    case PartiallyPaid = 'partially_paid';
     case Paid = 'paid';
     case PartiallyRefunded = 'partially_refunded';
     case Refunded = 'refunded';
@@ -20,6 +22,7 @@ enum PaymentStatus: string
         return match ($this) {
             self::Paid => 'success',
             self::Unpaid => 'warning',
+            self::PartiallyPaid => 'info',
             default => 'danger',
         };
     }

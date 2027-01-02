@@ -14,6 +14,7 @@ use App\Http\Controllers\Api\V1\Content\PageController;
 use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\MeController;
 use App\Http\Controllers\Api\V1\Orders\OrderController;
+use App\Http\Controllers\Api\V1\Payments\PaymentCallbackController;
 use App\Http\Controllers\Api\V1\Reviews\ReviewController;
 use App\Http\Controllers\Api\V1\Shipping\ShippingController;
 use App\Http\Controllers\Api\V1\Webhooks\CourierWebhookController;
@@ -113,10 +114,16 @@ Route::prefix('orders')->name('api.v1.orders.')->group(function () {
             ->where('reference', '[A-Za-z0-9\-]{3,20}')->name('cancel');
         Route::post('/{reference}/returns', [OrderController::class, 'requestReturn'])
             ->where('reference', '[A-Za-z0-9\-]{3,20}')->middleware('throttle:returns')->name('returns.store');
+        Route::post('/{reference}/payments', [OrderController::class, 'pay'])
+            ->where('reference', '[A-Za-z0-9\-]{3,20}')->middleware('throttle:10,1')->name('payments.store');
         Route::post('/{reference}/tracking/purchase-sent', [OrderController::class, 'purchaseSent'])
             ->where('reference', '[A-Za-z0-9\-]{3,20}')->name('tracking.purchase-sent');
     });
 });
+
+// Customer returns from bKash/Nagad (docs/API_CONTRACT.md §5.3). Verified with the gateway's API, never trusted as is.
+Route::get('/payments/{gateway}/callback', PaymentCallbackController::class)
+    ->whereIn('gateway', ['bkash', 'nagad'])->middleware('throttle:60,1')->name('api.v1.payments.callback');
 
 // Courier status webhooks (docs/API_CONTRACT.md §9). Authenticated by the courier's Bearer token.
 Route::prefix('webhooks/couriers')->name('api.v1.webhooks.couriers.')->middleware('throttle:240,1')->group(function () {

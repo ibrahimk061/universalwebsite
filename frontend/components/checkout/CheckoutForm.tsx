@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { CouponBox } from "@/components/cart/CouponBox";
 import { Summary } from "@/components/cart/Summary";
-import type { ApiErrorEnvelope, Cart, Customer, OrderView, ShippingArea, Totals } from "@/lib/api/types";
+import { safeGatewayUrl } from "@/lib/payments";
+import type { ApiErrorEnvelope, Cart, Customer, OnlineGateway, OrderView, ShippingArea, Totals } from "@/lib/api/types";
 import { announceCart, call, fieldError, isBdMobile } from "@/lib/cart-client";
 import { track } from "@/lib/tracking/client";
 import { cartParams } from "@/lib/tracking/events";
@@ -22,13 +23,19 @@ type Form = {
 };
 const EMPTY: Form = { name: "", phone: "", email: "", district: "", police_station: "", address_line: "", landmark: "", note: "" };
 
+/** What the shopper picked: cash on delivery, or a gateway with "advance" (delivery charge now) or "full". */
+type PayChoice = { method: "cod" } | { method: OnlineGateway; plan: "advance" | "full" };
+
 /**
- * Guest checkout, cash on delivery (D-4, D-5, D-12). Delivery options and
- * every total come from the server for the chosen address; the order is
- * placed with the total the shopper saw, and Laravel refuses it if that
+ * Guest checkout (D-4, D-5, D-12): cash on delivery, or bKash/Nagad for the
+ * delivery charge or the full amount (owner, 2027-01-02). Delivery options
+ * and every total come from the server for the chosen address; the order
+ * is placed with the total the shopper saw, and Laravel refuses it if that
  * changed. A retried click reuses the same Idempotency-Key, so one order.
+ * Online orders then go to the gateway; Laravel records the payment only
+ * after the gateway's API confirms it.
  */
-export function CheckoutForm({ areas }: { areas: ShippingArea[] }) {
+export function CheckoutForm({ areas, gateways }: { areas: ShippingArea[]; gateways: { key: OnlineGateway; label: string }[] }) {
   const router = useRouter();
   const [cart, setCart] = useState<Cart | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -38,6 +45,7 @@ export function CheckoutForm({ areas }: { areas: ShippingArea[] }) {
   const [error, setError] = useState<ApiErrorEnvelope["error"] | null>(null);
   const [local, setLocal] = useState<Partial<Record<keyof Form | "method", string>>>({});
   const [placing, setPlacing] = useState(false);
+  const [pay, setPay] = useState<PayChoice>({ method: "cod" });
   const attempt = useRef<{ key: string; payload: string } | null>(null);
 
   const [signedInAs, setSignedInAs] = useState<string | null>(null);
@@ -60,6 +68,9 @@ export function CheckoutForm({ areas }: { areas: ShippingArea[] }) {
       }));
     });
   }, []);
+
+  const freeDelivery = cart?.totals.shipping?.amount === 0;
+  const effectivePlan = pay.method === "cod" ? null : freeDelivery ? "full" : pay.plan;
 
   const stations = areas.find((a) => a.district === form.district)?.police_stations ?? [];
   const options = cart?.shipping_options ?? [];
@@ -126,6 +137,8 @@ export function CheckoutForm({ areas }: { areas: ShippingArea[] }) {
         landmark: form.landmark.trim() || null,
       },
       shipping_method_id: methodId,
+      payment_method: pay.method,
+      payment_plan: pay.method === "cod" ? null : effectivePlan,
       customer_note: form.note.trim() || null,
       expected_total: cart.totals.total.amount,
     };
@@ -135,15 +148,21 @@ export function CheckoutForm({ areas }: { areas: ShippingArea[] }) {
 
     setPlacing(true);
     setError(null);
-    // COD is the only method for now; shipping tier = the chosen delivery option.
+    // Shipping tier = the chosen delivery option.
     const tier = cart.shipping_options?.find((o) => o.id === methodId)?.title;
     const params = { ...cartParams(cart.totals.total.currency, cart.items, cart.totals.total), ...(cart.coupon?.applied ? { coupon: cart.coupon.code } : {}) };
     track("add_shipping_info", { ...params, ...(tier ? { shipping_tier: tier } : {}) });
-    track("add_payment_info", { ...params, payment_type: "cod" });
+    track("add_payment_info", { ...params, payment_type: pay.method });
     const r = await call<OrderView>("/api/orders/", { method: "POST", body: payload, headers: { "Idempotency-Key": attempt.current.key } });
     if (r.ok) {
       announceCart(0);
-      router.push(`/order/${r.data.reference}/?t=${encodeURIComponent(r.data.access_token ?? "")}&placed=1`);
+      const orderPage = `/order/${r.data.reference}/?t=${encodeURIComponent(r.data.access_token ?? "")}&placed=1`;
+      const gateway = safeGatewayUrl(r.data.payment_redirect?.url);
+      if (gateway) {
+        window.location.assign(gateway);
+        return;
+      }
+      router.push(r.data.payment_redirect ? `${orderPage}&payment=error` : orderPage);
       return;
     }
     setPlacing(false);
@@ -272,10 +291,7 @@ export function CheckoutForm({ areas }: { areas: ShippingArea[] }) {
 
         <fieldset className="space-y-3 rounded-crd bg-surface p-5 ring-1 ring-line">
           <legend className="px-1 font-display text-lg font-extrabold">Payment</legend>
-          <label className="flex items-center gap-3 rounded-ctl border-2 border-primary bg-primary-soft px-4 py-3">
-            <input type="radio" checked readOnly className="size-4 accent-[var(--c-primary)]" />
-            Cash on delivery
-          </label>
+          <PaymentChoice gateways={gateways} value={pay} onChange={setPay} deliveryCharge={cart.totals.shipping} total={cart.totals.total.formatted} />
           <Field id="note" label="Note for us (optional)" error={fieldError(error, "customer_note")}>
             <textarea id="note" rows={3} maxLength={500} value={form.note} onChange={(e) => update("note", e.target.value)} className="w-full rounded-ctl border border-line bg-surface p-3" />
           </Field>
@@ -313,11 +329,80 @@ export function CheckoutForm({ areas }: { areas: ShippingArea[] }) {
           </p>
         )}
         <button type="submit" disabled={placing || quoting || !cart.valid_for_checkout || cart.coupon?.applied === false} className="btn w-full disabled:cursor-not-allowed disabled:opacity-50">
-          {placing ? "Placing your order…" : `Place order (${cart.totals.total.formatted})`}
+          {placing ? "Placing your order…" : pay.method === "cod" ? `Place order (${cart.totals.total.formatted})` : `Place order and pay with ${gatewayLabel(gateways, pay.method)}`}
         </button>
-        <p className="text-xs text-muted">We will call you to confirm your order before it is sent. You pay the delivery person.</p>
+        <p className="text-xs text-muted">
+          {pay.method === "cod"
+            ? "We will call you to confirm your order before it is sent. You pay the delivery person."
+            : effectivePlan === "advance"
+              ? "You pay the delivery charge now and the rest to the delivery person. We will call you to confirm your order."
+              : "You pay the full amount now. We will call you to confirm your order."}
+        </p>
       </aside>
     </form>
+  );
+}
+
+function gatewayLabel(gateways: { key: OnlineGateway; label: string }[], key: OnlineGateway): string {
+  return gateways.find((g) => g.key === key)?.label ?? key;
+}
+
+/** Cash on delivery, or a gateway with "delivery charge now" / "full amount now". */
+function PaymentChoice({
+  gateways,
+  value,
+  onChange,
+  deliveryCharge,
+  total,
+}: {
+  gateways: { key: OnlineGateway; label: string }[];
+  value: PayChoice;
+  onChange: (next: PayChoice) => void;
+  deliveryCharge: Totals["shipping"];
+  total: string;
+}) {
+  const advance = deliveryCharge !== null && deliveryCharge.amount > 0;
+  const box = (on: boolean) => `flex cursor-pointer items-center gap-3 rounded-ctl border-2 px-4 py-3 ${on ? "border-primary bg-primary-soft" : "border-line"}`;
+  return (
+    <div className="space-y-3">
+      <label className={box(value.method === "cod")}>
+        <input type="radio" name="payment" checked={value.method === "cod"} onChange={() => onChange({ method: "cod" })} className="size-4 accent-[var(--c-primary)]" />
+        Cash on delivery
+      </label>
+      {gateways.map((g) => (
+        <label key={g.key} className={box(value.method === g.key)}>
+          <input
+            type="radio"
+            name="payment"
+            checked={value.method === g.key}
+            onChange={() => onChange({ method: g.key, plan: advance ? "advance" : "full" })}
+            className="size-4 accent-[var(--c-primary)]"
+          />
+          Pay with {g.label}
+        </label>
+      ))}
+      {value.method !== "cod" && (
+        <fieldset className="space-y-2 rounded-ctl bg-background p-3">
+          <legend className="sr-only">How much to pay now</legend>
+          {advance && (
+            <label className="flex cursor-pointer items-start gap-3">
+              <input type="radio" name="plan" checked={value.plan === "advance"} onChange={() => onChange({ method: value.method, plan: "advance" })} className="mt-1 size-4 accent-[var(--c-primary)]" />
+              <span>
+                <span className="font-semibold">Delivery charge now ({deliveryCharge.formatted})</span>
+                <span className="block text-sm text-muted">Pay the rest in cash on delivery.</span>
+              </span>
+            </label>
+          )}
+          <label className="flex cursor-pointer items-start gap-3">
+            <input type="radio" name="plan" checked={value.plan === "full" || !advance} onChange={() => onChange({ method: value.method, plan: "full" })} className="mt-1 size-4 accent-[var(--c-primary)]" />
+            <span>
+              <span className="font-semibold">Full amount now ({total})</span>
+              <span className="block text-sm text-muted">Nothing to pay on delivery.</span>
+            </span>
+          </label>
+        </fieldset>
+      )}
+    </div>
   );
 }
 
@@ -353,6 +438,7 @@ function CheckoutError({ error }: { error: ApiErrorEnvelope["error"] }) {
     phone_blocked: "We can’t take orders for this phone number online. Please call us.",
     item_unavailable: "Some items are no longer available.",
     cart_empty: "Your cart is empty.",
+    advance_unavailable: "Delivery is free for this order, so choose “Full amount now” or cash on delivery.",
   };
   return (
     <div role="alert" className="rounded-ctl bg-danger/10 p-3 text-sm font-semibold text-danger">

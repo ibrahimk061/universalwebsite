@@ -69,6 +69,7 @@ final class AdminNavigation
                 Resources\AppearanceVersions\AppearanceVersionResource::class,
             ]],
             'Integrations' => ['icon' => 'heroicon-o-puzzle-piece', 'items' => [
+                Resources\Integrations\PaymentIntegrationResource::class,
                 Resources\Integrations\CourierIntegrationResource::class,
                 Resources\Integrations\SmsIntegrationResource::class,
                 SmsMessagesPage::class,

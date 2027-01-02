@@ -102,7 +102,7 @@
     </table>
 
     @if ($slip)
-        <table class="totals"><tr class="grand"><td>Cash to collect</td><td class="num">{{ $order->payment_status->value === 'paid' ? Money::format(0) : Money::format($order->grand_total_amount) }}</td></tr></table>
+        <table class="totals"><tr class="grand"><td>Cash to collect</td><td class="num">{{ Money::format($order->payment_status->value === 'paid' ? 0 : $order->amountDue()) }}</td></tr></table>
     @else
         <table class="totals">
             <tr><td>Subtotal (excl. VAT)</td><td class="num">{{ Money::format($order->subtotal_amount) }}</td></tr>
@@ -110,6 +110,10 @@
             <tr><td>VAT</td><td class="num">{{ Money::format($order->vat_amount) }}</td></tr>
             <tr><td>Delivery</td><td class="num">{{ Money::format($order->shipping_amount) }}</td></tr>
             <tr class="grand"><td>Total</td><td class="num">{{ Money::format($order->grand_total_amount) }}</td></tr>
+            @if ($order->paid_amount > 0)
+            <tr><td>Paid</td><td class="num">−{{ Money::format($order->paid_amount) }}</td></tr>
+            <tr class="grand"><td>To pay on delivery</td><td class="num">{{ Money::format($order->amountDue()) }}</td></tr>
+            @endif
         </table>
     @endif
 </div>

@@ -11,6 +11,7 @@ use App\Domain\Orders\Models\Order;
 use App\Domain\Orders\Models\OrderItem;
 use App\Domain\Orders\Models\OrderStatusHistory;
 use App\Domain\Orders\Services\OrderWorkflow;
+use App\Domain\Payments\Models\Payment;
 use App\Domain\Shipping\Couriers\CourierBookingService;
 use App\Domain\Shipping\Couriers\CourierException;
 use App\Filament\Resources\Orders\Pages\ListOrders;
@@ -87,7 +88,7 @@ class OrderResource extends Resource
                     TextEntry::make('status')->badge()
                         ->formatStateUsing(fn (OrderStatus $state) => $state->label())->color(fn (OrderStatus $state) => $state->color()),
                     TextEntry::make('payment_status')->label('Payment')->badge()
-                        ->formatStateUsing(fn (PaymentStatus $state) => $state->label().' (cash on delivery)')->color(fn (PaymentStatus $state) => $state->color()),
+                        ->formatStateUsing(fn (PaymentStatus $state, Order $record) => $state->label().' ('.self::paymentMethodLabel($record).')')->color(fn (PaymentStatus $state) => $state->color()),
                     TextEntry::make('fulfilment_status')->label('Fulfilment')->badge()
                         ->formatStateUsing(fn (FulfilmentStatus $state) => $state->label())->color(fn (FulfilmentStatus $state) => $state->color()),
                     TextEntry::make('placed_at')->label('Placed')->dateTime('d M Y, h:i A', $tz),
@@ -140,9 +141,37 @@ class OrderResource extends Resource
                     TextEntry::make('discount_amount')->label('Discount')->formatStateUsing($money)
                         ->helperText(fn (Order $record) => $record->coupon_code ? 'Coupon '.$record->coupon_code : null),
                     TextEntry::make('shipping_amount')->label('Delivery')->formatStateUsing($money),
-                    TextEntry::make('grand_total_amount')->label('Total to collect')->formatStateUsing($money)->weight('bold'),
+                    TextEntry::make('grand_total_amount')->label('Total')->formatStateUsing($money)->weight('bold')
+                        ->helperText(fn (Order $record) => $record->paid_amount > 0
+                            ? 'Paid '.Money::format($record->paid_amount).' · to collect '.Money::format($record->amountDue())
+                            : 'To collect '.Money::format($record->amountDue())),
                 ]),
             ]),
+            Section::make('Payments')->columnSpanFull()->collapsible()
+                ->visible(fn (Order $record) => $record->payments()->exists())
+                ->description('Online payments are recorded only after bKash/Nagad confirm them through their API.')
+                ->schema([
+                    RepeatableEntry::make('payments')->hiddenLabel()->table([
+                        TableColumn::make('When'),
+                        TableColumn::make('Method'),
+                        TableColumn::make('For'),
+                        TableColumn::make('Amount'),
+                        TableColumn::make('Status'),
+                        TableColumn::make('Transaction ID'),
+                    ])->schema([
+                        TextEntry::make('created_at')->dateTime('d M, h:i A', $tz),
+                        TextEntry::make('gateway')->formatStateUsing(fn (Payment $record) => $record->gatewayLabel()
+                            .($record->payer_account ? ' · '.$record->payer_account : '')),
+                        TextEntry::make('purpose')->formatStateUsing(fn (string $state) => Payment::PURPOSE_LABELS[$state] ?? $state),
+                        TextEntry::make('amount')->formatStateUsing($money),
+                        TextEntry::make('status')->badge()->formatStateUsing(fn (string $state) => ucfirst($state))
+                            ->color(fn (string $state) => match ($state) {
+                                'paid' => 'success', 'failed' => 'danger', 'cancelled' => 'gray', default => 'warning'
+                            })
+                            ->helperText(fn (Payment $record) => $record->failure_reason),
+                        TextEntry::make('gateway_trx_id')->placeholder('—')->copyable(),
+                    ]),
+                ]),
             Grid::make(2)->columnSpanFull()->schema([
                 Section::make('Notes')->schema([
                     TextEntry::make('customer_note')->label('From the customer')->placeholder('—'),
@@ -329,5 +358,14 @@ class OrderResource extends Resource
         $actor = auth()->user();
 
         return $actor;
+    }
+
+    public static function paymentMethodLabel(Order $order): string
+    {
+        return match (true) {
+            $order->payment_method === 'cod' => 'cash on delivery',
+            $order->payment_plan === 'advance' => (Payment::GATEWAY_LABELS[$order->payment_method] ?? $order->payment_method).', delivery charge in advance',
+            default => (Payment::GATEWAY_LABELS[$order->payment_method] ?? $order->payment_method).', full amount online',
+        };
     }
 }

@@ -25,7 +25,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
- * Places a cash-on-delivery order from a cart (P1-6, D-4, D-5, D-12).
+ * Places an order from a cart (P1-6, D-4, D-5, D-12). Online orders are
+ * placed unpaid; PaymentService then sends the customer to bKash/Nagad.
  *
  * Every amount is recomputed on the server; the client's expected_total
  * is only compared, never used. The order, its item/address snapshots and
@@ -35,7 +36,8 @@ use Illuminate\Support\Str;
  */
 final class OrderPlacementService
 {
-    public const PAYMENT_METHODS = ['cod'];
+    /** COD, or an online gateway (PaymentService::GATEWAYS) that staff switched on. */
+    public const PAYMENT_METHODS = ['cod', 'bkash', 'nagad'];
 
     private const REFERENCE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 
@@ -105,6 +107,9 @@ final class OrderPlacementService
         if ($quote->selectedShipping === null) {
             throw new ApiProblem(409, 'shipping_unavailable', 'This delivery option is not available for your address.');
         }
+        if ($data->paymentPlan === 'advance' && ($quote->shippingAmount() ?? 0) <= 0) {
+            throw new ApiProblem(409, 'advance_unavailable', 'Delivery is free for this order, so there is no delivery charge to pay now. Choose cash on delivery or pay the full amount.');
+        }
         if ($quote->total() !== $data->expectedTotal) {
             throw new ApiProblem(409, 'price_changed', 'Prices or delivery charges have changed. Please review the new total.', [
                 'totals' => [
@@ -132,6 +137,8 @@ final class OrderPlacementService
             'payment_status' => 'unpaid',
             'fulfilment_status' => 'unfulfilled',
             'payment_method' => $data->paymentMethod,
+            'payment_plan' => $data->paymentPlan,
+            'paid_amount' => 0,
             'currency' => (string) config('store.currency'),
             'subtotal_amount' => $quote->subtotal,
             'discount_amount' => $quote->discount(),

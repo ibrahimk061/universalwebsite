@@ -121,7 +121,7 @@ final class CourierBookingService
             recipientName: $address->recipient_name ?: $order->customer_name,
             recipientPhone: $phone,
             recipientAddress: implode(', ', array_filter([$address->address_line, $address->landmark, $address->police_station, $address->district])),
-            codAmount: $order->payment_status === PaymentStatus::Unpaid ? (int) $order->grand_total_amount : 0,
+            codAmount: $order->payment_status === PaymentStatus::Paid ? 0 : $order->amountDue(), // the rest after any online payment
             note: $order->customer_note,
             district: $address->district,
             policeStation: $address->police_station,

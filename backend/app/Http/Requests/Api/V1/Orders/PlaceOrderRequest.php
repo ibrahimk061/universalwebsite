@@ -4,6 +4,7 @@ namespace App\Http\Requests\Api\V1\Orders;
 
 use App\Domain\Orders\Services\OrderPlacementService;
 use App\Domain\Orders\Services\PlaceOrderData;
+use App\Domain\Payments\Services\PaymentService;
 use App\Domain\Shipping\Services\BangladeshGeo;
 use App\Support\Phone\BangladeshPhone;
 use Illuminate\Foundation\Http\FormRequest;
@@ -35,6 +36,8 @@ class PlaceOrderRequest extends FormRequest
             'address.landmark' => ['nullable', 'string', 'max:255'],
             'shipping_method_id' => ['required', 'integer', 'min:1'],
             'payment_method' => ['required', Rule::in(OrderPlacementService::PAYMENT_METHODS)],
+            // Online only: "advance" = delivery charge now, rest on delivery; "full" = everything now.
+            'payment_plan' => ['nullable', Rule::in(PaymentService::PLANS)],
             'customer_note' => ['nullable', 'string', 'max:500'],
             'expected_total' => ['required', 'integer', 'min:0'],
         ];
@@ -48,6 +51,13 @@ class PlaceOrderRequest extends FormRequest
         return [function (Validator $validator) {
             if ($validator->errors()->isNotEmpty()) {
                 return;
+            }
+            $method = $this->string('payment_method')->toString();
+            if ($method !== 'cod' && ! in_array($method, PaymentService::activeGateways(), true)) {
+                $validator->errors()->add('payment_method', 'This payment method is not available right now. Please choose another.');
+            }
+            if ($method !== 'cod' && ! $this->filled('payment_plan')) {
+                $validator->errors()->add('payment_plan', 'Choose whether to pay the delivery charge or the full amount now.');
             }
             if (BangladeshPhone::normalize($this->string('customer.phone')->toString()) === null) {
                 $validator->errors()->add('customer.phone', 'Enter a valid Bangladeshi mobile number, e.g. 01XXXXXXXXX.');
@@ -75,6 +85,7 @@ class PlaceOrderRequest extends FormRequest
             landmark: $this->filled('address.landmark') ? trim($this->string('address.landmark')->toString()) : null,
             shippingMethodId: $this->integer('shipping_method_id'),
             paymentMethod: $this->string('payment_method')->toString(),
+            paymentPlan: $this->string('payment_method')->toString() === 'cod' ? 'cod' : $this->string('payment_plan')->toString(),
             customerNote: $this->filled('customer_note') ? trim($this->string('customer_note')->toString()) : null,
             expectedTotal: $this->integer('expected_total'),
             ipAddress: $this->ip(),

@@ -15,6 +15,7 @@ final readonly class PlaceOrderData
         public ?string $landmark,
         public int $shippingMethodId,
         public string $paymentMethod,
+        public string $paymentPlan, // cod|advance|full
         public ?string $customerNote,
         public int $expectedTotal,
         public ?string $ipAddress = null,

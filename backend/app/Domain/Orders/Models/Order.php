@@ -5,6 +5,7 @@ namespace App\Domain\Orders\Models;
 use App\Domain\Orders\Enums\FulfilmentStatus;
 use App\Domain\Orders\Enums\OrderStatus;
 use App\Domain\Orders\Enums\PaymentStatus;
+use App\Domain\Payments\Models\Payment;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -25,7 +26,9 @@ use Illuminate\Support\Carbon;
  * @property OrderStatus $status
  * @property PaymentStatus $payment_status
  * @property FulfilmentStatus $fulfilment_status
- * @property string $payment_method
+ * @property string $payment_method cod|bkash|nagad
+ * @property string $payment_plan cod|advance|full (owner, 2027-01-02)
+ * @property int $paid_amount paisa received so far (online payments + cash collected)
  * @property string $currency
  * @property int $subtotal_amount
  * @property int $discount_amount
@@ -67,6 +70,7 @@ class Order extends Model
             'vat_amount' => 'integer',
             'shipping_amount' => 'integer',
             'grand_total_amount' => 'integer',
+            'paid_amount' => 'integer',
             'placed_at' => 'datetime',
             'confirmed_at' => 'datetime',
             'delivered_at' => 'datetime',
@@ -101,6 +105,17 @@ class Order extends Model
     public function latestShipment(): HasOne
     {
         return $this->hasOne(Shipment::class)->latestOfMany();
+    }
+
+    public function payments(): HasMany
+    {
+        return $this->hasMany(Payment::class)->orderBy('id');
+    }
+
+    /** What is still owed: collected by the courier on delivery. */
+    public function amountDue(): int
+    {
+        return max(0, $this->grand_total_amount - $this->paid_amount);
     }
 
     public function user(): BelongsTo

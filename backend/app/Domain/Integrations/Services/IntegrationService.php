@@ -18,7 +18,7 @@ use Illuminate\Support\Facades\DB;
  */
 final class IntegrationService
 {
-    private const MAX_VALUE = 2000;
+    private const MAX_VALUE = 4000; // RSA keys (Nagad) are long
 
     public function __construct(private readonly StorefrontRevalidator $revalidator) {}
 
@@ -117,11 +117,11 @@ final class IntegrationService
         $this->refreshStorefront($integration->category);
     }
 
-    /** Tracking IDs are part of GET /appearance, so the storefront must refetch it. */
+    /** Tracking IDs and checkout payment options are part of GET /appearance, so the storefront must refetch it. */
     private function refreshStorefront(IntegrationCategory $category): void
     {
-        if ($category === IntegrationCategory::Marketing) {
-            $this->revalidator->revalidate(['appearance'], 'tracking settings');
+        if ($category === IntegrationCategory::Marketing || $category === IntegrationCategory::Payment) {
+            $this->revalidator->revalidate(['appearance'], $category === IntegrationCategory::Payment ? 'payment settings' : 'tracking settings');
         }
     }
 

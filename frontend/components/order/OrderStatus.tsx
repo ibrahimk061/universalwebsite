@@ -7,6 +7,7 @@ import type { OrderView } from "@/lib/api/types";
 import { call } from "@/lib/cart-client";
 import { consentServerSnapshot, consentSnapshot, subscribeConsent, track } from "@/lib/tracking/client";
 import { purchaseParams } from "@/lib/tracking/events";
+import { OrderPayment } from "./OrderPayment";
 import { OrderReturns } from "./OrderReturns";
 
 export const STATUS: Record<string, string> = {
@@ -31,6 +32,7 @@ export function OrderStatus() {
   const search = useSearchParams();
   const token = search.get("t") ?? "";
   const justPlaced = search.get("placed") === "1";
+  const paymentResult = search.get("payment");
   const [order, setOrder] = useState<OrderView | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [cancelling, setCancelling] = useState(false);
@@ -141,10 +143,11 @@ export function OrderStatus() {
               <dd>{order.totals.shipping.formatted}</dd>
             </div>
             <div className="flex justify-between border-t border-line pt-2 text-base font-bold">
-              <dt>Total (cash on delivery)</dt>
+              <dt>{order.payment_method === "cod" ? "Total (cash on delivery)" : "Total"}</dt>
               <dd className="text-primary">{order.totals.total.formatted}</dd>
             </div>
           </dl>
+          <OrderPayment order={order} endpoint={`${base}payments/${query}`} result={paymentResult} />
           {order.address && (
             <p className="text-sm text-muted">
               Delivering to {order.address.police_station}, {order.address.district}

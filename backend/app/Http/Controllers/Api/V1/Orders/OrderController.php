@@ -12,6 +12,9 @@ use App\Domain\Orders\Models\OrderStatusHistory;
 use App\Domain\Orders\Services\IdempotencyGuard;
 use App\Domain\Orders\Services\OrderPlacementService;
 use App\Domain\Orders\Services\OrderWorkflow;
+use App\Domain\Payments\Exceptions\PaymentException;
+use App\Domain\Payments\Models\Payment;
+use App\Domain\Payments\Services\PaymentService;
 use App\Domain\Returns\Enums\ReturnReason;
 use App\Domain\Returns\Exceptions\ReturnRuleViolation;
 use App\Domain\Returns\Models\ReturnRequest;
@@ -45,6 +48,7 @@ class OrderController extends Controller
         private readonly OrderWorkflow $workflow,
         private readonly ReturnService $returns,
         private readonly ServerTracking $tracking,
+        private readonly PaymentService $payments,
     ) {}
 
     public function store(PlaceOrderRequest $request): JsonResponse
@@ -60,19 +64,50 @@ class OrderController extends Controller
             $cartToken !== null ? CartService::hashToken($cartToken) : null,
         ], JSON_THROW_ON_ERROR));
 
-        [$status, $body] = $this->idempotency->run('orders', (string) $request->header('Idempotency-Key', ''), $requestHash, function () use ($customer, $cartToken, $data) {
+        [$status, $body] = $this->idempotency->run('orders', (string) $request->header('Idempotency-Key', ''), $requestHash, function () use ($customer, $cartToken, $data, $request) {
             $cart = $this->carts->find($customer, $cartToken)
                 ?? throw new ApiProblem(409, 'cart_empty', 'Your cart is empty.');
             $placed = $this->placement->place($cart, $customer, $data);
+            $trackingUrl = '/order/'.$placed->order->reference.'?t='.$placed->accessToken;
             $body = ['data' => $this->payload($placed->order, full: true) + [
-                'tracking_url' => '/order/'.$placed->order->reference.'?t='.$placed->accessToken,
+                'tracking_url' => $trackingUrl,
                 'access_token' => $placed->accessToken,
+                // Online orders: where to send the customer now. The order exists either way, so a gateway error is reported, not thrown.
+                'payment_redirect' => $this->startPayment($placed->order, $trackingUrl, $request->ip()),
             ]];
 
             return [201, $body, $placed->order->id];
         });
 
         return response()->json($body, $status);
+    }
+
+    /** Starts (or retries) the online payment for an order; returns the gateway page to open. */
+    public function pay(Request $request, string $reference): JsonResponse
+    {
+        $order = $this->authorisedOrder($request, $reference);
+        $token = $request->query('t');
+        $returnPath = '/order/'.$order->reference.(is_string($token) && $token !== '' ? '?t='.rawurlencode($token) : '');
+        try {
+            $url = $this->payments->start($order, (string) config('store.storefront_url').$returnPath, $request->ip());
+        } catch (PaymentException $e) {
+            throw new ApiProblem(409, 'payment_unavailable', $e->getMessage());
+        }
+
+        return response()->json(['data' => ['redirect_url' => $url]], 201);
+    }
+
+    /** @return array{url: string|null, error: string|null}|null */
+    private function startPayment(Order $order, string $trackingUrl, ?string $ip): ?array
+    {
+        if ($order->payment_method === 'cod') {
+            return null;
+        }
+        try {
+            return ['url' => $this->payments->start($order, (string) config('store.storefront_url').$trackingUrl, $ip), 'error' => null];
+        } catch (PaymentException $e) {
+            return ['url' => null, 'error' => $e->getMessage()];
+        }
     }
 
     public function show(Request $request, string $reference): JsonResponse
@@ -159,7 +194,7 @@ class OrderController extends Controller
      */
     private function payload(Order $order, bool $full): array
     {
-        $order->loadMissing(['items', 'address', 'statusHistory']);
+        $order->loadMissing(['items', 'address', 'statusHistory', 'payments']);
         $address = $order->address;
 
         return [
@@ -168,6 +203,7 @@ class OrderController extends Controller
             'payment_status' => $order->payment_status->value,
             'fulfilment_status' => $order->fulfilment_status->value,
             'payment_method' => $order->payment_method,
+            'payment' => $this->paymentPayload($order),
             'placed_at' => $order->placed_at->toIso8601String(),
             'can_cancel' => $order->status->value === 'pending',
             'returns' => $this->returnsPayload($order),
@@ -207,6 +243,28 @@ class OrderController extends Controller
             ],
             'timeline' => $order->statusHistory->where('field', 'status')->map(fn (OrderStatusHistory $h) => [
                 'status' => $h->to, 'at' => $h->created_at?->toIso8601String(),
+            ])->values()->all(),
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    private function paymentPayload(Order $order): array
+    {
+        $toPay = $this->payments->amountToPay($order);
+
+        return [
+            'plan' => $order->payment_plan,
+            'paid' => Money::toArray($order->paid_amount),
+            'due' => Money::toArray($order->amountDue()),
+            // Online orders not yet paid: the customer can (re)try from the order page.
+            'can_pay' => $toPay > 0 && in_array($order->payment_method, PaymentService::activeGateways(), true),
+            'pay_amount' => Money::toArray($toPay),
+            'payments' => $order->payments->where('gateway', '!=', 'cash')->map(fn (Payment $p) => [
+                'gateway' => $p->gateway,
+                'amount' => Money::toArray($p->amount),
+                'status' => $p->status,
+                'trx_id' => $p->status === 'paid' ? $p->gateway_trx_id : null,
+                'at' => ($p->paid_at ?? $p->created_at)->toIso8601String(),
             ])->values()->all(),
         ];
     }
