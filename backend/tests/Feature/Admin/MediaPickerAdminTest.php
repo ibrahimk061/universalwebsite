@@ -13,6 +13,7 @@ use App\Filament\Pages\Appearance\DesignPage;
 use App\Filament\Pages\Appearance\SectionsPage;
 use App\Filament\Resources\Brands\Pages\ManageBrands;
 use App\Filament\Resources\Categories\Pages\EditCategory;
+use App\Filament\Support\AdminTheme;
 use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Filament\Actions\Testing\TestAction;
@@ -101,5 +102,24 @@ class MediaPickerAdminTest extends TestCase
     {
         $this->get(DesignPage::getUrl())->assertOk()->assertSee('Choose from media library');
         $this->get(SectionsPage::getUrl())->assertOk();
+    }
+
+    public function test_dark_mode_logo_reaches_the_store_and_the_admin_shows_the_store_logo(): void
+    {
+        $logo = $this->media('logo.png');
+        $dark = $this->media('logo-dark.png');
+
+        Livewire::test(DesignPage::class)
+            ->set('data.logo_media_id', $logo->id)->set('data.dark_logo_media_id', $dark->id)
+            ->call('save')->assertHasNoErrors();
+        $service = app(AppearanceService::class);
+        $service->publish(auth()->user());
+
+        $this->getJson('/api/v1/appearance')->assertOk()
+            ->assertJsonPath('data.design.logo.url', $logo->url())
+            ->assertJsonPath('data.design.logo_dark.url', $dark->url());
+        $this->assertSame($logo->url(), AdminTheme::logoUrl());
+        $this->assertSame($dark->url(), AdminTheme::logoUrl(dark: true));
+        $this->get('/admin')->assertOk()->assertSee($logo->url(), false);
     }
 }

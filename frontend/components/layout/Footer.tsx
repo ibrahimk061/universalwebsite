@@ -1,10 +1,10 @@
 import Link from "next/link";
+import { StoreLogo } from "@/components/layout/StoreLogo";
 import type { CSSProperties, ReactNode } from "react";
 import { cacheLife } from "next/cache";
 import { Icon } from "@/components/ui/Icon";
 import { SmartLink } from "@/components/ui/SmartLink";
 import { CookieSettingsButton } from "@/components/tracking/Tracking";
-import { ArtDirectedImage } from "@/components/ui/StoreImage";
 import type { Appearance, Menu, SocialNetwork, Widget } from "@/lib/api/types";
 import { safeHref } from "@/lib/url";
 
@@ -84,13 +84,7 @@ export async function Footer({ appearance, storeName }: { appearance: Appearance
 
   const logo = (
     <Link href="/" className="inline-flex items-center" aria-label={`${storeName} home`}>
-      {appearance?.design.logo ? (
-        <span className="relative block h-10 w-auto [&_img]:h-full [&_img]:w-auto">
-          <ArtDirectedImage image={appearance.design.logo} mobileImage={appearance.design.mobile_logo} sizes="200px" />
-        </span>
-      ) : (
-        <span className="font-display text-2xl font-extrabold tracking-tight text-primary">{storeName}</span>
-      )}
+      <StoreLogo design={appearance?.design} storeName={storeName} className="h-12" />
     </Link>
   );
   const renderColumn = (column: Column, i: number, inline = false) =>

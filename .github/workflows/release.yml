@@ -16,7 +16,7 @@ on:
       store_name:
         description: "Store name (fallback if the API is unreachable during the build)"
         required: true
-        default: "BUBELLE"
+        default: "Mishtuki"
       site_indexable:
         description: "Let search engines index the site (true only for the live store)"
         required: true

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { StoreLogo } from "@/components/layout/StoreLogo";
 import type { ReactNode } from "react";
 import { CartBadge } from "@/components/cart/CartBadge";
 import { DesktopNav } from "@/components/layout/DesktopNav";
@@ -7,7 +8,6 @@ import { ThemeToggle } from "@/components/layout/ThemeToggle";
 import { SearchBox } from "@/components/search/SearchBox";
 import { Icon } from "@/components/ui/Icon";
 import { SmartLink } from "@/components/ui/SmartLink";
-import { ArtDirectedImage } from "@/components/ui/StoreImage";
 import type { Appearance } from "@/lib/api/types";
 import { darkModeOf } from "@/lib/theme";
 
@@ -36,20 +36,7 @@ export function Header({
       className="flex shrink-0 items-center"
       aria-label={`${storeName} home`}
     >
-      {design?.logo ? (
-        <span className="relative block h-10 w-auto md:h-12 [&_img]:h-full [&_img]:w-auto">
-          <ArtDirectedImage
-            image={design.logo}
-            mobileImage={design.mobile_logo}
-            sizes="200px"
-            priority
-          />
-        </span>
-      ) : (
-        <span className="font-display text-2xl font-extrabold tracking-tight text-primary">
-          {storeName}
-        </span>
-      )}
+      <StoreLogo design={design} storeName={storeName} className="h-10 md:h-12" priority />
     </Link>
   );
 

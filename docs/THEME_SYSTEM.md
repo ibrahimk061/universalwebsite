@@ -4,7 +4,7 @@
 **Why:** the platform is no longer BUBELLE-only. It is a **universal e-commerce platform**
 that can run stores in different industries. The store owner picks a theme, and the
 storefront's colours, fonts, header, menus and homepage sections follow that theme.
-BUBELLE is the first store and uses the **Baby** theme.
+Mishtuki (formerly BUBELLE) is the first store and uses the **Baby** theme.
 
 **Tenancy (owner decision D-13, 2026-12-13): one codebase, one store per deployment.**
 Each website (BUBELLE, an electronics shop, …) is its own deployment with its own

@@ -138,7 +138,7 @@ final class AppearanceService
             ? $data['theme'] : $this->themes->defaultId();
         $defaults = (array) ($this->themes->find($themeId)['default_design'] ?? []);
         $design = array_replace_recursive($defaults, (array) ($data['design'] ?? []));
-        $design += ['logo_media_id' => null, 'mobile_logo_media_id' => null, 'favicon_media_id' => null,
+        $design += ['logo_media_id' => null, 'mobile_logo_media_id' => null, 'dark_logo_media_id' => null, 'favicon_media_id' => null,
             'header_color' => 'light', 'header_sticky' => false, 'footer_color' => 'light', 'dark_mode' => 'switch'];
 
         return [
@@ -193,7 +193,7 @@ final class AppearanceService
         $design['header_sticky'] = (bool) ($input['header_sticky'] ?? false);
         $design['footer_color'] = $this->oneOf($input['footer_color'] ?? 'light', self::FOOTER_COLORS, 'footer_color');
         $design['dark_mode'] = $this->oneOf($input['dark_mode'] ?? 'switch', self::DARK_MODES, 'dark_mode');
-        foreach (['logo_media_id', 'mobile_logo_media_id', 'favicon_media_id'] as $key) {
+        foreach (['logo_media_id', 'mobile_logo_media_id', 'dark_logo_media_id', 'favicon_media_id'] as $key) {
             $design[$key] = $this->imageId($input[$key] ?? null, $key);
         }
 
@@ -286,6 +286,7 @@ final class AppearanceService
                 $data['design'] = array_replace($this->defaults($themeId)['design'], [
                     'logo_media_id' => $data['design']['logo_media_id'],
                     'mobile_logo_media_id' => $data['design']['mobile_logo_media_id'],
+                    'dark_logo_media_id' => $data['design']['dark_logo_media_id'],
                     'favicon_media_id' => $data['design']['favicon_media_id'],
                     'header_sticky' => $data['design']['header_sticky'],
                     'dark_mode' => $data['design']['dark_mode'],

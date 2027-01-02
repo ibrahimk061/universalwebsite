@@ -85,6 +85,8 @@ export type Design = {
   product_card_style: string;
   logo: Image | null;
   mobile_logo: Image | null;
+  /** Optional logo for dark mode (light artwork on transparent). */
+  logo_dark?: Image | null;
   favicon: Image | null;
 };
 
