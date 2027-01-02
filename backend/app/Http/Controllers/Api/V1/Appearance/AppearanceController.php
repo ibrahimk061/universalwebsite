@@ -30,7 +30,7 @@ class AppearanceController extends Controller
         $published = $preview ? null : $this->appearance->latestPublished();
         $design = $data['design'];
         $media = Media::query()->whereIn('id', array_filter([
-            $design['logo_media_id'], $design['mobile_logo_media_id'], $design['favicon_media_id'],
+            $design['logo_media_id'], $design['mobile_logo_media_id'], $design['dark_logo_media_id'], $design['favicon_media_id'],
         ]))->get()->keyBy('id');
         $image = function (?int $id) use ($media): ?array {
             $m = $id !== null ? $media->get($id) : null;
@@ -58,6 +58,7 @@ class AppearanceController extends Controller
                 'product_card_style' => $design['product_card_style'],
                 'logo' => $image($design['logo_media_id']),
                 'mobile_logo' => $image($design['mobile_logo_media_id']),
+                'logo_dark' => $image($design['dark_logo_media_id']),
                 'favicon' => $image($design['favicon_media_id']),
             ],
             'custom_css' => $data['customise']['custom_css'],

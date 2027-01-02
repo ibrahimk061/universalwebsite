@@ -85,8 +85,9 @@ class DesignPage extends AppearancePage
             Section::make('Logo and icon')->schema([
                 $image('logo_media_id', 'Logo'),
                 $image('mobile_logo_media_id', 'Mobile logo (optional)'),
+                $image('dark_logo_media_id', 'Logo for dark mode (optional)'),
                 $image('favicon_media_id', 'Favicon (square, at least 48×48)'),
-            ])->columns(3),
+            ])->columns(2)->description('Use a transparent PNG. The dark-mode logo is shown when visitors switch to dark mode; without it the normal logo is used.'),
         ])->statePath('data');
     }
 

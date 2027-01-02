@@ -224,3 +224,14 @@ h4 {
   --c-surface: var(--o-surface);
   color: var(--o-text);
 }
+
+/* Logo for dark mode (components/layout/StoreLogo.tsx): shown only in dark mode, replacing the normal logo. */
+.logo-dark {
+  display: none;
+}
+:root.dark .logo-dark {
+  display: block;
+}
+:root.dark .logo-light {
+  display: none;
+}

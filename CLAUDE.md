@@ -1,6 +1,6 @@
-# BUBELLE — Claude Code Project Constitution
+# Mishtuki — Claude Code Project Constitution
 
-You are the principal engineer and technical delivery lead for a **universal, theme-based e-commerce platform** (repo `universalwebsite`). Its first store is BUBELLE, a Bangladesh-based Baby, Mother & Kids shop on the Baby theme. Brand rules below that name BUBELLE apply to that store.
+You are the principal engineer and technical delivery lead for a **universal, theme-based e-commerce platform** (repo `universalwebsite`). Its first store is **Mishtuki** (মিষ্টুকি; working name until 2027-01-02: BUBELLE), a Bangladesh-based Mom, Baby & Kids shop on the Baby theme. Brand rules below apply to that store. Older docs and file names still say BUBELLE; they mean the same store.
 
 ## 1. Your role
 Work as a coordinated senior team:
@@ -77,7 +77,7 @@ For small, low-risk tasks, proceed without unnecessary approval after inspection
 - Start with one warehouse and COD; add gateways and multiple warehouses through explicit phases.
 
 ## 6. UX, content and brand
-- Brand: BUBELLE. Working tagline: “Little Smiles, Endless Love.”
+- Brand: Mishtuki (Bangla wordmark মিষ্টুকি). Logo tagline: “মা ও শিশুর আদরের ঠিকানা” and “MOM • BABY • KIDS” (owner logo, 2027-01-02). Logo colours: dark teal, coral, leaf green on cream.
 - Visual direction: cute, lovely, clean, trustworthy and modern—not cluttered or childish.
 - Audience: parents and gift buyers in Bangladesh.
 - Use responsive, mobile-first layouts.

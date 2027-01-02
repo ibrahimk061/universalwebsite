@@ -41,6 +41,10 @@ class AdminPanelProvider extends PanelProvider
             ->maxContentWidth(Width::Full)
             ->profile(isSimple: false)
             ->brandName(fn (): string => (string) config('store.name'))
+            // The store's own logo (Appearance → Design) when one is published.
+            ->brandLogo(fn (): ?string => AdminTheme::logoUrl())
+            ->darkModeBrandLogo(fn (): ?string => AdminTheme::logoUrl(dark: true))
+            ->brandLogoHeight('2.5rem')
             // Two-factor (authenticator app) for staff; mandatory for Owner and Manager.
             ->multiFactorAuthentication([AppAuthentication::make()->recoverable()], isRequired: true)
             ->multiFactorAuthenticationRequiredMiddlewareName(RequireTwoFactorForPrivilegedStaff::class)

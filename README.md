@@ -1,6 +1,6 @@
 # Universal Store Platform
 
-Theme-based e-commerce platform: one codebase, one store per deployment, with themes for Baby, Electronics, Clothing, Books, Gadgets and Organic Food. First store: **BUBELLE** (baby, mother and kids, Bangladesh) on the Baby theme.
+Theme-based e-commerce platform: one codebase, one store per deployment, with themes for Baby, Electronics, Clothing, Books, Gadgets and Organic Food. First store: **Mishtuki** (মিষ্টুকি; earlier working name BUBELLE; mom, baby and kids, Bangladesh) on the Baby theme.
 
 Stack: Next.js + TypeScript storefront, Laravel API, Filament admin, MySQL, Redis.
 
