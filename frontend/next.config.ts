@@ -20,7 +20,21 @@ function imagePatterns(): URL[] {
   return [...patterns].map((pattern) => new URL(pattern));
 }
 
+/** Baseline browser security headers (pre-launch review 2027-01-02). No script CSP: GTM/Pixel and the theme init script are inline; frame-ancestors stops clickjacking. Browsers ignore HSTS over plain http, so local runs are unaffected. */
+const securityHeaders = [
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  { key: "X-Frame-Options", value: "SAMEORIGIN" },
+  { key: "Content-Security-Policy", value: "frame-ancestors 'self'" },
+  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=()" },
+  { key: "Strict-Transport-Security", value: "max-age=31536000" },
+];
+
 const nextConfig: NextConfig = {
+  poweredByHeader: false,
+  async headers() {
+    return [{ source: "/:path*", headers: securityHeaders }];
+  },
   // Release builds for cPanel / plain Node hosting (docs/DEPLOY_CPANEL.md): a self-contained
   // server.js with only the node_modules it needs. Local dev and CI keep the normal build.
   output: process.env.NEXT_OUTPUT === "standalone" ? "standalone" : undefined,

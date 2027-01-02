@@ -7,11 +7,14 @@ import { readServerEnv } from "@/lib/env";
 export async function generateMetadata(): Promise<Metadata> {
   const appearance = await getAppearance();
   const storeName = appearance?.store.name ?? readServerEnv().storeName;
+  // The layout template adds the store name to other pages; the homepage is its own title (staff-written, else the store name).
+  const title = appearance?.design.home_seo?.title || storeName;
+  const description = appearance?.design.home_seo?.description || undefined;
   return {
-    // The layout template adds the store name to other pages; the homepage is the store name itself.
-    title: { absolute: storeName },
+    title: { absolute: title },
+    description,
     alternates: { canonical: "/" },
-    openGraph: { title: storeName, url: "/" },
+    openGraph: { title, description, url: "/" },
   };
 }
 

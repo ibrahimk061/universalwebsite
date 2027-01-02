@@ -191,13 +191,60 @@ limit, so fix the header name before launch.
 
 ## 7. Backups and restore test (before launch)
 
-- Use the hosting's backup tool (e.g. Backuply/JetBackup) for daily database and home
-  directory backups, kept off the server.
-- What must be backed up: the database, `~/store/api/.env`, `~/store/api/storage/app`
-  (uploaded media). Everything else can be rebuilt from GitHub.
-- Restore test: restore last night's database into a new empty database, point a copy of
-  staging at it and check orders and products appear. Record the date in the release
-  checklist.
+### 7.1 What to back up
+
+| What | Where | Why |
+| --- | --- | --- |
+| Database | the MySQL database in `.env` (`DB_DATABASE`) | orders, customers, products, settings |
+| API settings | `~/store/api/.env` | holds `APP_KEY`: without the **same** key, saved integration keys (couriers, SMS, bKash/Nagad) and sessions cannot be read |
+| Uploads | `~/store/api/storage/app` (media library, return photos) | images are not in GitHub |
+
+Everything else (code, `node_modules`, `.next`) comes back from a release build. Keep a copy of
+`.env` in a password manager or an encrypted drive, never in email or chat.
+
+### 7.2 Daily automatic backup (no Terminal needed)
+
+1. Use the host's backup tool first if it has one (JetBackup / Backuply: daily database +
+   home directory, kept off the server). Check how many days it keeps.
+2. Add your own daily database copy as well. In File Manager create `~/.my.cnf`
+   (permissions **600**) with:
+
+   ```ini
+   [client]
+   user=DB_USERNAME
+   password="DB_PASSWORD"
+   ```
+
+   and create the folder `~/backups` (outside `public_html`). Then **Cron Jobs → Once per day**
+   (e.g. 21:00 UTC = 3 AM Dhaka):
+
+   ```bash
+   mysqldump --defaults-extra-file=$HOME/.my.cnf --single-transaction --no-tablespaces DB_DATABASE | gzip > $HOME/backups/db-$(date +\%F).sql.gz; find $HOME/backups -name 'db-*.sql.gz' -mtime +14 -delete
+   ```
+
+   (`\%` is needed inside cron.) It keeps 14 days.
+3. Once a week, download the newest `db-….sql.gz` and a zip of `~/store/api/storage/app`
+   to a computer or cloud drive: a backup on the same server doesn't survive losing the server.
+
+### 7.3 Restore test (do it once before launch, then every few months)
+
+1. cPanel → **MySQL Databases**: create an empty database `cpuser_restoretest`, add the store's
+   database user to it (all privileges).
+2. **phpMyAdmin** → select `cpuser_restoretest` → Import → the newest `db-….sql.gz` → Go.
+3. Check it: the tables `orders`, `products`, `users`, `payments` exist and the row counts look
+   like the live ones (phpMyAdmin shows counts on the database page).
+4. Drop `cpuser_restoretest` afterwards, and write the date in the release checklist.
+
+### 7.4 Real restore (if something goes wrong)
+
+1. Maintenance on: cron one-shot `cd ~/store/api && /opt/alt/php83/usr/bin/php artisan down`.
+2. phpMyAdmin → the store database → export it first (even broken data can help), then
+   Import the chosen backup.
+3. If files were lost: put `.env` back (same `APP_KEY`) and extract the uploads zip into
+   `~/store/api/storage/app`.
+4. Cron one-shot: `cache:clear`, `optimize`, `filament:optimize`, then `up` (same as §6).
+5. Orders placed after the backup are gone from the database: check the staff email
+   notifications and the bKash/Nagad merchant panels for payments made in that gap.
 
 ## 8. Release checklist (staging)
 
@@ -212,4 +259,7 @@ limit, so fix the header name before launch.
 - [ ] Appearance Publish updates the storefront
 - [ ] Media upload works and images show on the storefront
 - [ ] Staging is `noindex` (`/robots.txt` disallows everything)
-- [ ] Backup taken and restore tested
+- [ ] Daily database backup cron runs; a restore test was done (§7.3)
+- [ ] Security headers: `curl -I` on both domains shows `X-Frame-Options` and `X-Content-Type-Options`
+
+Going live on the real domain: see `docs/DOMAIN_SWITCH.md`.

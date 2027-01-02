@@ -139,7 +139,8 @@ final class AppearanceService
         $defaults = (array) ($this->themes->find($themeId)['default_design'] ?? []);
         $design = array_replace_recursive($defaults, (array) ($data['design'] ?? []));
         $design += ['logo_media_id' => null, 'mobile_logo_media_id' => null, 'dark_logo_media_id' => null, 'favicon_media_id' => null,
-            'header_color' => 'light', 'header_sticky' => false, 'footer_color' => 'light', 'dark_mode' => 'switch'];
+            'header_color' => 'light', 'header_sticky' => false, 'footer_color' => 'light', 'dark_mode' => 'switch',
+            'home_seo_title' => null, 'home_seo_description' => null];
 
         return [
             'schema' => 1,
@@ -196,6 +197,9 @@ final class AppearanceService
         foreach (['logo_media_id', 'mobile_logo_media_id', 'dark_logo_media_id', 'favicon_media_id'] as $key) {
             $design[$key] = $this->imageId($input[$key] ?? null, $key);
         }
+        // Homepage title/description in search results (staff write them; pre-launch SEO review).
+        $design['home_seo_title'] = $this->plainText($input['home_seo_title'] ?? null, 70, 'home_seo_title');
+        $design['home_seo_description'] = $this->plainText($input['home_seo_description'] ?? null, 160, 'home_seo_description');
 
         $this->update($actor, fn (array $data) => ['design' => $design] + $data, 'Design updated');
 
@@ -290,6 +294,8 @@ final class AppearanceService
                     'favicon_media_id' => $data['design']['favicon_media_id'],
                     'header_sticky' => $data['design']['header_sticky'],
                     'dark_mode' => $data['design']['dark_mode'],
+                    'home_seo_title' => $data['design']['home_seo_title'] ?? null,
+                    'home_seo_description' => $data['design']['home_seo_description'] ?? null,
                 ]);
             } else {
                 foreach (self::STYLE_KEYS as $key => $manifestKey) {
@@ -523,5 +529,19 @@ final class AppearanceService
         if (! $actor->is_staff || ! $actor->is_active || ! $actor->can($permission->value)) {
             throw new AuthorizationException('You cannot change this part of the appearance.');
         }
+    }
+
+    /** One line of plain text (tags and line breaks removed), or null when empty. */
+    private function plainText(mixed $value, int $max, string $field): ?string
+    {
+        $text = trim((string) preg_replace('/\s+/u', ' ', strip_tags((string) ($value ?? ''))));
+        if ($text === '') {
+            return null;
+        }
+        if (mb_strlen($text) > $max) {
+            throw new AppearanceRuleViolation("Keep this under {$max} characters.", $field);
+        }
+
+        return $text;
     }
 }
