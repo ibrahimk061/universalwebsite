@@ -11,6 +11,9 @@ use Illuminate\Support\Carbon;
 /** Daily order value for the last 30 days (Bangladesh dates), cancelled/failed excluded. */
 class OrdersChart extends ChartWidget
 {
+    /** Render with the page: on shared hosting a lazy widget is one more slow request (each showed "Loading…" for seconds). */
+    protected static ?bool $isLazyLoaded = false;
+
     protected static ?int $sort = -8;
 
     protected ?string $heading = 'Order value, last 30 days';

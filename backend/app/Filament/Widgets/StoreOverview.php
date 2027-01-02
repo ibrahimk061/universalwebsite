@@ -27,6 +27,9 @@ use Illuminate\Support\Carbon;
  */
 class StoreOverview extends StatsOverviewWidget
 {
+    /** Render with the page: on shared hosting a lazy widget is one more slow request (each showed "Loading…" for seconds). */
+    protected static ?bool $isLazyLoaded = false;
+
     protected static ?int $sort = -9;
 
     protected ?string $pollingInterval = '60s';

@@ -11,6 +11,9 @@ use Filament\Widgets\StatsOverviewWidget\Stat;
 /** Order count and value per stage above the order list (FlowTech "Web orders" cards). */
 class OrderStatusSummary extends StatsOverviewWidget
 {
+    /** Render with the page: on shared hosting a lazy widget is one more slow request (each showed "Loading…" for seconds). */
+    protected static ?bool $isLazyLoaded = false;
+
     protected ?string $pollingInterval = null;
 
     protected function getColumns(): int
