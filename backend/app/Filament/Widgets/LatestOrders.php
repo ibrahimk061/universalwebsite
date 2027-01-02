@@ -13,6 +13,9 @@ use Filament\Widgets\TableWidget;
 
 class LatestOrders extends TableWidget
 {
+    /** Render with the page: on shared hosting a lazy widget is one more slow request (each showed "Loading…" for seconds). */
+    protected static ?bool $isLazyLoaded = false;
+
     protected static ?int $sort = -7;
 
     protected int|string|array $columnSpan = 'full';

@@ -14,6 +14,9 @@ use Filament\Widgets\Widget;
 /** Tile shortcuts at the top of the dashboard (FlowTech "Quick access"). Each tile shows only to staff who may open it. */
 class QuickActions extends Widget
 {
+    /** Render with the page: on shared hosting a lazy widget is one more slow request (each showed "Loading…" for seconds). */
+    protected static ?bool $isLazyLoaded = false;
+
     protected string $view = 'filament.widgets.quick-actions';
 
     protected static ?int $sort = -10;

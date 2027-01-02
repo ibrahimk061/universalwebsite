@@ -39,7 +39,8 @@ class DashboardTest extends TestCase
     {
         $this->signIn(StaffRole::Owner);
 
-        $this->get(Dashboard::getUrl())->assertOk();
+        // Widgets render with the page itself (not lazy): no "Loading…" round trips.
+        $this->get(Dashboard::getUrl())->assertOk()->assertSee('Quick access')->assertSee('Orders today')->assertSee('No orders yet');
         Livewire::test(QuickActions::class)->assertSee('Quick access')->assertSee('New product')->assertSee('Homepage sections');
         Livewire::test(StoreOverview::class)->assertSee('Orders today')->assertSee('Order value this month');
         Livewire::test(OrdersChart::class)->assertOk();
