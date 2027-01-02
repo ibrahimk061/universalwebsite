@@ -58,11 +58,14 @@ class DemoCatalogTest extends TestCase
 
         $this->artisan('store:demo-catalog --list=mishtuki-50')->assertSuccessful();
         $this->assertSame(60, Product::query()->published()->where('product_code', 'like', 'DEMO-%')->count());
-        $this->assertSame(10, Category::query()->count());
+        // 10 main categories (owner 2027-01-02: "add main category as 10"), plus the first set's 6.
+        $this->assertSame(16, Category::query()->count());
+        $this->assertSame(10 + 3, Category::query()->whereNull('parent_id')->count());
 
         $pump = Product::query()->where('product_code', 'DEMO-MC-033')->sole();
         $this->assertSame('Electric Breast Pump', $pump->name);
-        $this->assertSame('Mother Care & Maternity', $pump->primaryCategory?->name);
+        $this->assertSame('Nursing & Breastfeeding', $pump->primaryCategory?->name);
+        $this->assertNull($pump->primaryCategory?->parent_id);
         $this->assertSame(1, $pump->images()->count());
         $this->getJson('/api/v1/products/'.$pump->slug)->assertOk()
             ->assertJsonPath('data.variants.0.sku', 'DEMO-MC-033')

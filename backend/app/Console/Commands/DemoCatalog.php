@@ -31,7 +31,7 @@ use Illuminate\Support\Str;
 class DemoCatalog extends Command
 {
     protected $signature = 'store:demo-catalog
-        {--list= : Add a larger demo list instead: "mishtuki-50" (50 products in 4 categories, from the owner\'s list)}
+        {--list= : Add a larger demo list instead: "mishtuki-50" (50 products in 10 categories, from the owner\'s list)}
         {--remove : Archive the demo products (hide them from the shop)}';
 
     protected $description = 'Add (or remove) a demo catalogue of categories and 10 products for staging';
@@ -40,7 +40,7 @@ class DemoCatalog extends Command
 
     private const FOLDER = 'Demo products';
 
-    /** --list value => CSV in database/data (columns category,name,sku,price_taka). */
+    /** --list value => CSV in database/data (columns category,subcategory,name,sku,price_taka). */
     public const LISTS = ['mishtuki-50' => 'demo-mishtuki-50.csv'];
 
     /** Placeholder photo colours, one per category of a list (cycled). */
@@ -100,6 +100,7 @@ class DemoCatalog extends Command
         $rows = $this->readList(database_path('data/'.self::LISTS[$list]));
 
         $categoryIds = [];
+        $subIds = [];
         $colours = [];
         foreach ($rows as $row) {
             $name = $row['category'];
@@ -108,8 +109,13 @@ class DemoCatalog extends Command
                     ?? $categories->create(['name' => $name, 'parent_id' => null])->id;
                 $colours[$name] = self::LIST_COLOURS[count($colours) % count(self::LIST_COLOURS)];
             }
+            $key = $name.' / '.$row['subcategory'];
+            if ($row['subcategory'] !== '' && ! isset($subIds[$key])) {
+                $subIds[$key] = Category::query()->where('name', $row['subcategory'])->where('parent_id', $categoryIds[$name])->value('id')
+                    ?? $categories->create(['name' => $row['subcategory'], 'parent_id' => $categoryIds[$name]])->id;
+            }
         }
-        $this->info(count($categoryIds).' categories ready.');
+        $this->info(count($categoryIds).' categories and '.count($subIds).' sub-categories ready.');
 
         $folder = MediaFolder::query()->where('name', self::FOLDER)->whereNull('parent_id')->first()
             ?? $media->createFolder(self::FOLDER, null);
@@ -139,8 +145,9 @@ class DemoCatalog extends Command
                 'status' => 'active',
                 'name' => $row['name'],
                 'product_code' => $code,
-                'category_ids' => [$categoryIds[$row['category']]],
-                'primary_category_id' => $categoryIds[$row['category']],
+                // In the sub-category (its page) and the main category (its listing).
+                'category_ids' => array_values(array_filter([$categoryIds[$row['category']], $subIds[$row['category'].' / '.$row['subcategory']] ?? null])),
+                'primary_category_id' => $subIds[$row['category'].' / '.$row['subcategory']] ?? $categoryIds[$row['category']],
                 'is_featured' => $i % 10 === 0,
                 'short_description' => 'Demo product for testing the store. Replace it with a real product before launch.',
                 'description_html' => '<p>This is a demo product added for testing. Its photo and price are placeholders, not real product information.</p>',
@@ -154,7 +161,7 @@ class DemoCatalog extends Command
         return self::SUCCESS;
     }
 
-    /** @return list<array{category: string, name: string, sku: string, price: int}> */
+    /** @return list<array{category: string, subcategory: string, name: string, sku: string, price: int}> */
     private function readList(string $file): array
     {
         $handle = fopen($file, 'r');
@@ -164,10 +171,10 @@ class DemoCatalog extends Command
         $rows = [];
         fgetcsv($handle, escape: '');
         while (($cols = fgetcsv($handle, escape: '')) !== false) {
-            if (count($cols) < 4 || trim((string) $cols[1]) === '') {
+            if (count($cols) < 5 || trim((string) $cols[2]) === '') {
                 continue;
             }
-            $rows[] = ['category' => trim((string) $cols[0]), 'name' => trim((string) $cols[1]), 'sku' => strtoupper(trim((string) $cols[2])), 'price' => (int) $cols[3]];
+            $rows[] = ['category' => trim((string) $cols[0]), 'subcategory' => trim((string) $cols[1]), 'name' => trim((string) $cols[2]), 'sku' => strtoupper(trim((string) $cols[3])), 'price' => (int) $cols[4]];
         }
         fclose($handle);
 
