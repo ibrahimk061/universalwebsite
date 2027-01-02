@@ -23,16 +23,28 @@ use Illuminate\Support\Str;
  *
  * Hide them later with --remove: archives the products whose code starts
  * with DEMO- (nothing else is touched).
+ *
+ * --list=mishtuki-50 adds the owner's 50-product test list
+ * (database/data/demo-mishtuki-50.csv, 2027-01-02) the same way: codes
+ * DEMO-<sku>, placeholder photos and demo prices, so --remove hides them too.
  */
 class DemoCatalog extends Command
 {
-    protected $signature = 'store:demo-catalog {--remove : Archive the demo products (hide them from the shop)}';
+    protected $signature = 'store:demo-catalog
+        {--list= : Add a larger demo list instead: "mishtuki-50" (50 products in 10 categories, from the owner\'s list)}
+        {--remove : Archive the demo products (hide them from the shop)}';
 
     protected $description = 'Add (or remove) a demo catalogue of categories and 10 products for staging';
 
     public const CODE_PREFIX = 'DEMO-';
 
     private const FOLDER = 'Demo products';
+
+    /** --list value => CSV in database/data (columns category,subcategory,name,sku,price_taka). */
+    public const LISTS = ['mishtuki-50' => 'demo-mishtuki-50.csv'];
+
+    /** Placeholder photo colours, one per category of a list (cycled). */
+    private const LIST_COLOURS = [[244, 194, 194], [190, 214, 240], [205, 232, 210], [253, 230, 168], [230, 210, 245]];
 
     /** name => parent name (null = top level) */
     private const CATEGORIES = [
@@ -67,7 +79,106 @@ class DemoCatalog extends Command
             return self::FAILURE;
         }
 
-        return $this->option('remove') ? $this->remove($owner, $products) : $this->add($owner, $categories, $products, $media);
+        if ($this->option('remove')) {
+            return $this->remove($owner, $products);
+        }
+        $list = $this->option('list');
+        if ($list !== null) {
+            return $this->addList((string) $list, $owner, $categories, $products, $media);
+        }
+
+        return $this->add($owner, $categories, $products, $media);
+    }
+
+    private function addList(string $list, User $owner, CategoryService $categories, ProductService $products, MediaService $media): int
+    {
+        if (! array_key_exists($list, self::LISTS)) {
+            $this->error('Unknown list. Available: '.implode(', ', array_keys(self::LISTS)).'.');
+
+            return self::FAILURE;
+        }
+        $rows = $this->readList(database_path('data/'.self::LISTS[$list]));
+
+        $categoryIds = [];
+        $subIds = [];
+        $colours = [];
+        foreach ($rows as $row) {
+            $name = $row['category'];
+            if (! isset($categoryIds[$name])) {
+                $categoryIds[$name] = Category::query()->where('name', $name)->whereNull('parent_id')->value('id')
+                    ?? $categories->create(['name' => $name, 'parent_id' => null])->id;
+                $colours[$name] = self::LIST_COLOURS[count($colours) % count(self::LIST_COLOURS)];
+            }
+            $key = $name.' / '.$row['subcategory'];
+            if ($row['subcategory'] !== '' && ! isset($subIds[$key])) {
+                $subIds[$key] = Category::query()->where('name', $row['subcategory'])->where('parent_id', $categoryIds[$name])->value('id')
+                    ?? $categories->create(['name' => $row['subcategory'], 'parent_id' => $categoryIds[$name]])->id;
+            }
+        }
+        $this->info(count($categoryIds).' categories and '.count($subIds).' sub-categories ready.');
+
+        $folder = MediaFolder::query()->where('name', self::FOLDER)->whereNull('parent_id')->first()
+            ?? $media->createFolder(self::FOLDER, null);
+        $canDraw = function_exists('imagecreatetruecolor');
+        if (! $canDraw) {
+            $this->warn('PHP GD is not available: products are added without images.');
+        }
+
+        $added = 0;
+        $skipped = 0;
+        foreach ($rows as $i => $row) {
+            $code = self::CODE_PREFIX.$row['sku'];
+            // Safe to run again: products already added (by code) are skipped.
+            if (Product::query()->where('product_code', $code)->exists()) {
+                $skipped++;
+
+                continue;
+            }
+            $images = [];
+            if ($canDraw) {
+                $path = $this->drawImage($row['name'], $colours[$row['category']], $i);
+                $item = $media->registerUpload($path, Str::slug($row['name']).'.png', $folder->id, $row['name'].' (demo photo)', $owner);
+                $images = [['media_id' => $item->id, 'alt_text' => $row['name']]];
+            }
+            $products->create([
+                'type' => 'simple',
+                'status' => 'active',
+                'name' => $row['name'],
+                'product_code' => $code,
+                // In the sub-category (its page) and the main category (its listing).
+                'category_ids' => array_values(array_filter([$categoryIds[$row['category']], $subIds[$row['category'].' / '.$row['subcategory']] ?? null])),
+                'primary_category_id' => $subIds[$row['category'].' / '.$row['subcategory']] ?? $categoryIds[$row['category']],
+                'is_featured' => $i % 10 === 0,
+                'short_description' => 'Demo product for testing the store. Replace it with a real product before launch.',
+                'description_html' => '<p>This is a demo product added for testing. Its photo and price are placeholders, not real product information.</p>',
+                'variant' => ['regular_price' => $row['price'] * 100, 'sale_price' => null],
+                'images' => $images,
+            ], $owner);
+            $added++;
+        }
+        $this->info("{$added} demo products added, {$skipped} already there. Hide them later with --remove.");
+
+        return self::SUCCESS;
+    }
+
+    /** @return list<array{category: string, subcategory: string, name: string, sku: string, price: int}> */
+    private function readList(string $file): array
+    {
+        $handle = fopen($file, 'r');
+        if ($handle === false) {
+            throw new \RuntimeException("Cannot read {$file}.");
+        }
+        $rows = [];
+        fgetcsv($handle, escape: '');
+        while (($cols = fgetcsv($handle, escape: '')) !== false) {
+            if (count($cols) < 5 || trim((string) $cols[2]) === '') {
+                continue;
+            }
+            $rows[] = ['category' => trim((string) $cols[0]), 'subcategory' => trim((string) $cols[1]), 'name' => trim((string) $cols[2]), 'sku' => strtoupper(trim((string) $cols[3])), 'price' => (int) $cols[4]];
+        }
+        fclose($handle);
+
+        return $rows;
     }
 
     private function add(User $owner, CategoryService $categories, ProductService $products, MediaService $media): int
