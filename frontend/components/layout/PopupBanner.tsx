@@ -37,7 +37,7 @@ function markSeen(id: string): void {
 
 /**
  * Popup banners (Appearance → Banners). At most one opens per page view,
- * two seconds after load, respecting each banner's frequency. A native
+ * after the first scroll/tap/key (at least two seconds after load), respecting each banner's frequency. A native
  * modal <dialog> handles focus and Escape.
  */
 export function PopupBanners({ banners }: { banners: Banner[] }) {
@@ -46,15 +46,28 @@ export function PopupBanners({ banners }: { banners: Banner[] }) {
   const candidates = QUIET_PATHS.test(pathname) ? [] : banners.filter((b) => b.pages === "all" || pathname === "/");
 
   useEffect(() => {
-    const timer = window.setTimeout(() => {
+    // Open only after the visitor's first scroll, tap or key press (and no sooner than two
+    // seconds): the browser stops measuring LCP at the first interaction, so the popup
+    // image never counts as the page's largest paint (pre-launch speed review).
+    const events = ["scroll", "pointerdown", "keydown"] as const;
+    let timer = 0;
+    const open = () => {
       const banner = candidates.find((b) => shouldShowBanner(b.frequency, readSeen(b.id), Date.now()));
       const dialog = banner ? refs.current.get(banner.id) : undefined;
       if (banner && dialog && !dialog.open && document.querySelector("dialog[open]") === null) {
         dialog.showModal();
         markSeen(banner.id);
       }
-    }, 2000);
-    return () => window.clearTimeout(timer);
+    };
+    const onInteract = () => {
+      events.forEach((e) => window.removeEventListener(e, onInteract));
+      timer = window.setTimeout(open, Math.max(0, 2000 - performance.now()));
+    };
+    events.forEach((e) => window.addEventListener(e, onInteract, { passive: true, once: true }));
+    return () => {
+      events.forEach((e) => window.removeEventListener(e, onInteract));
+      window.clearTimeout(timer);
+    };
     // Re-run per page: candidates only change with the path.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pathname]);

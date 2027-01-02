@@ -8,7 +8,8 @@ export async function generateMetadata(): Promise<Metadata> {
   const title = `Blog | ${storeName}`;
   const description = `Articles and guides from ${storeName}.`;
   return {
-    title,
+    // The layout template adds " | store name".
+    title: "Blog",
     description,
     alternates: { canonical: `${siteUrl}/blog/` },
     robots: { index: siteIndexable, follow: siteIndexable },

@@ -57,6 +57,7 @@ class AppearanceController extends Controller
                 'footer_style' => $design['footer_style'],
                 'footer_color' => $design['footer_color'],
                 'dark_mode' => $design['dark_mode'],
+                'home_seo' => ['title' => $design['home_seo_title'] ?? null, 'description' => $design['home_seo_description'] ?? null],
                 'product_card_style' => $design['product_card_style'],
                 'logo' => $image($design['logo_media_id']),
                 'mobile_logo' => $image($design['mobile_logo_media_id']),

@@ -259,6 +259,31 @@ class AppearanceServiceTest extends TestCase
         $this->getJson('/api/v1/appearance')->assertOk()->assertJsonPath('data.design.dark_mode', 'auto');
     }
 
+    public function test_homepage_seo_text_is_plain_limited_kept_by_presets_and_published(): void
+    {
+        $owner = $this->staff(StaffRole::Owner);
+        $this->getJson('/api/v1/appearance')->assertOk()->assertJsonPath('data.design.home_seo.title', null);
+
+        $this->service->saveDesign(array_replace($this->designInput(), [
+            'home_seo_title' => '  Baby <b>clothes</b> and gifts ',
+            'home_seo_description' => "Clothes, toys and\ncare for babies.",
+        ]), $owner);
+        $this->service->activateTheme('electronics', true, $owner);
+        $this->assertSame('Baby clothes and gifts', $this->service->draftData()['design']['home_seo_title']);
+
+        try {
+            $this->service->saveDesign(array_replace($this->designInput(), ['home_seo_description' => str_repeat('a', 161)]), $owner);
+            $this->fail('A 161-character description should be refused.');
+        } catch (AppearanceRuleViolation $e) {
+            $this->assertSame('home_seo_description', $e->field);
+        }
+
+        $this->service->publish($owner);
+        $this->getJson('/api/v1/appearance')->assertOk()
+            ->assertJsonPath('data.design.home_seo.title', 'Baby clothes and gifts')
+            ->assertJsonPath('data.design.home_seo.description', 'Clothes, toys and care for babies.');
+    }
+
     public function test_custom_css_is_owner_only_and_validated(): void
     {
         $owner = $this->staff(StaffRole::Owner);

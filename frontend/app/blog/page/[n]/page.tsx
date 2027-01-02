@@ -26,7 +26,7 @@ export async function generateMetadata({ params }: PageProps<"/blog/page/[n]">):
   const { siteIndexable, siteUrl, storeName } = readServerEnv();
   const url = `${siteUrl}${blogPageUrl(target.page)}`;
   return {
-    title: `Blog, page ${target.page} | ${storeName}`,
+    title: `Blog, page ${target.page}`,
     alternates: { canonical: url },
     robots: { index: siteIndexable, follow: siteIndexable },
     openGraph: { type: "website", url, title: `Blog, page ${target.page} | ${storeName}` },

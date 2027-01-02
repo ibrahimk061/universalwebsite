@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\AssignRequestId;
+use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\TrustStorefrontClientIp;
 use App\Support\Api\ApiExceptionRenderer;
 use Illuminate\Foundation\Application;
@@ -18,6 +19,7 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->prepend(AssignRequestId::class);
+        $middleware->append(SecurityHeaders::class);
         // Before any throttle: rate limits count the shopper, not the storefront server.
         $middleware->prepend(TrustStorefrontClientIp::class);
 

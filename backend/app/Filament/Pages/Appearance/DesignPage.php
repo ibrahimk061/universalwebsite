@@ -9,6 +9,8 @@ use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Forms\Components\ColorPicker;
 use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Actions;
@@ -88,6 +90,14 @@ class DesignPage extends AppearancePage
                 $image('dark_logo_media_id', 'Logo for dark mode (optional)'),
                 $image('favicon_media_id', 'Favicon (square, at least 48×48)'),
             ])->columns(2)->description('Use a transparent PNG. The dark-mode logo is shown when visitors switch to dark mode; without it the normal logo is used.'),
+            Section::make('Homepage in search results')
+                ->description('What Google shows for your homepage. Leave the title empty to use the store name.')
+                ->schema([
+                    TextInput::make('home_seo_title')->label('Homepage title')->maxLength(70)
+                        ->helperText('Up to 70 characters, e.g. the store name and what you sell.'),
+                    Textarea::make('home_seo_description')->label('Homepage description')->rows(3)->maxLength(160)
+                        ->helperText('Up to 160 characters: a short, honest summary of the store.'),
+                ]),
         ])->statePath('data');
     }
 

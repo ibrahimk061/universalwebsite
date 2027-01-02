@@ -80,6 +80,8 @@ export type Design = {
   footer_color?: "light" | "primary" | "dark";
   /** Storefront dark mode: "switch" (button, starts light), "auto" (button, starts like the device) or "off". */
   dark_mode?: DarkMode;
+  /** Homepage title/description for search results, written by staff (null = store name / none). */
+  home_seo?: { title: string | null; description: string | null };
   menu_style: string;
   footer_style: string;
   product_card_style: string;
