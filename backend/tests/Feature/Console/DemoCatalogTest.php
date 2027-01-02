@@ -50,4 +50,29 @@ class DemoCatalogTest extends TestCase
         $this->assertSame(10, Product::query()->where('status', ProductStatus::Archived->value)->count());
         $this->assertSame(6, Category::query()->count());
     }
+
+    public function test_adds_the_owners_50_product_list_next_to_the_first_demo_set(): void
+    {
+        User::factory()->staff(StaffRole::Owner)->create();
+        $this->artisan('store:demo-catalog')->assertSuccessful();
+
+        $this->artisan('store:demo-catalog --list=mishtuki-50')->assertSuccessful();
+        $this->assertSame(60, Product::query()->published()->where('product_code', 'like', 'DEMO-%')->count());
+        $this->assertSame(10, Category::query()->count());
+
+        $pump = Product::query()->where('product_code', 'DEMO-MC-033')->sole();
+        $this->assertSame('Electric Breast Pump', $pump->name);
+        $this->assertSame('Mother Care & Maternity', $pump->primaryCategory?->name);
+        $this->assertSame(1, $pump->images()->count());
+        $this->getJson('/api/v1/products/'.$pump->slug)->assertOk()
+            ->assertJsonPath('data.variants.0.sku', 'DEMO-MC-033')
+            ->assertJsonPath('data.variants.0.price.amount', 185000);
+
+        // Running it again adds nothing; --remove hides both sets.
+        $this->artisan('store:demo-catalog --list=mishtuki-50')->assertSuccessful();
+        $this->assertSame(60, Product::query()->count());
+        $this->artisan('store:demo-catalog --list=unknown')->assertFailed();
+        $this->artisan('store:demo-catalog --remove')->assertSuccessful();
+        $this->assertSame(60, Product::query()->where('status', ProductStatus::Archived->value)->count());
+    }
 }
