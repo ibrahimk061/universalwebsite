@@ -100,6 +100,8 @@ export type Appearance = {
   verification: Partial<Record<string, string>>;
   /** Public IDs of active tracking tools; with GTM on, GA4/Pixel run inside GTM and come back null. */
   tracking?: TrackingConfig;
+  /** Online payment gateways staff switched on (cash on delivery is always offered). */
+  payment_methods?: { key: OnlineGateway; label: string }[];
   menus: Partial<Record<MenuLocation, Menu>>;
   widgets: Partial<Record<WidgetArea, Widget[]>>;
   banners: Banner[];
@@ -355,6 +357,19 @@ export type Cart = {
   cross_sells?: ProductCard[];
 };
 
+export type OnlineGateway = "bkash" | "nagad";
+export type PaymentPlan = "cod" | "advance" | "full";
+
+/** Online payment state of an order (bKash/Nagad, owner 2027-01-02). */
+export type OrderPayment = {
+  plan: PaymentPlan;
+  paid: Money;
+  due: Money;
+  can_pay: boolean;
+  pay_amount: Money;
+  payments: { gateway: string; amount: Money; status: "initiated" | "pending" | "paid" | "failed" | "cancelled"; trx_id: string | null; at: string }[];
+};
+
 export type ShippingArea = { district: string; police_stations: string[]; served: boolean };
 
 export type OrderView = {
@@ -363,6 +378,9 @@ export type OrderView = {
   payment_status: string;
   fulfilment_status: string;
   payment_method: string;
+  payment?: OrderPayment;
+  /** Only in the placement answer of an online order: the gateway page, or why it could not start. */
+  payment_redirect?: { url: string | null; error: string | null } | null;
   placed_at: string;
   can_cancel: boolean;
   coupon?: string | null;

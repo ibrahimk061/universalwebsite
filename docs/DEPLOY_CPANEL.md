@@ -98,6 +98,15 @@ They hold no secrets; the `.env` lives only on the server.
    cd ~/store/api && php artisan schedule:run >> /dev/null 2>&1
    ```
 
+   The scheduler also runs scheduled sale prices and the bKash/Nagad `payments:reconcile`
+   check, so online payments whose shopper closed the tab are still recorded.
+
+   bKash and Nagad: enter the merchant keys in **Integrations → Payment gateways** (start
+   with Sandbox, press **Test connection**, then switch to Live). Give the gateway the
+   callback URLs `https://api.<domain>/api/v1/payments/bkash/callback` and
+   `…/payments/nagad/callback` if it asks for them, and set `STOREFRONT_URL` in the API
+   `.env` so shoppers come back to the store.
+
 5. Check: `https://api.shop.example.com/api/v1/appearance` returns JSON, and
    `https://api.shop.example.com/admin` shows the sign-in page. Sign in as the owner and turn
    on two-factor authentication.

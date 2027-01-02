@@ -14,6 +14,8 @@ use App\Domain\Notifications\Email\EmailMessage;
 use App\Domain\Notifications\Services\OrderEmailNotifier;
 use App\Domain\Notifications\Services\OrderSmsNotifier;
 use App\Domain\Notifications\Sms\SmsException;
+use App\Domain\Payments\Exceptions\PaymentException;
+use App\Domain\Payments\Services\PaymentService;
 use App\Domain\Shipping\Couriers\CourierBookingService;
 use App\Domain\Shipping\Couriers\CourierException;
 use App\Models\User;
@@ -86,16 +88,18 @@ abstract class IntegrationResource extends Resource
             ->recordActions([
                 static::configureAction(),
                 Action::make('testConnection')->label('Test connection')->icon(Heroicon::OutlinedSignal)->color('gray')
-                    ->visible(fn (Integration $record) => array_key_exists($record->provider, CourierBookingService::BOOKABLE))
+                    ->visible(fn (Integration $record) => array_key_exists($record->provider, CourierBookingService::BOOKABLE) || array_key_exists($record->provider, PaymentService::GATEWAYS))
                     ->action(function (Integration $record) {
                         try {
                             if (! $record->is_active) {
                                 throw new CourierException('Turn the provider on (Active) first.');
                             }
-                            $message = app(CourierBookingService::class)->gateway($record->provider)->ping();
+                            $message = array_key_exists($record->provider, PaymentService::GATEWAYS)
+                                ? app(PaymentService::class)->gateway($record->provider)->ping()
+                                : app(CourierBookingService::class)->gateway($record->provider)->ping();
                             IntegrationService::log($record, 'test_connection', true, $message);
                             Notification::make()->success()->title($message)->send();
-                        } catch (CourierException $e) {
+                        } catch (CourierException|PaymentException $e) {
                             IntegrationService::log($record, 'test_connection', false, $e->getMessage());
                             Notification::make()->danger()->title('Connection failed')->body($e->getMessage())->send();
                         }
@@ -217,7 +221,7 @@ abstract class IntegrationResource extends Resource
                 ->options(array_combine($field->options, $field->options));
         }
 
-        $input = TextInput::make($path)->label($field->label)->maxLength(2000)->helperText($field->help);
+        $input = TextInput::make($path)->label($field->label)->maxLength(4000)->helperText($field->help);
         if ($field->secret) {
             $saved = $record?->credential($field->key) !== null;
             $input->password()->revealable(false)->autocomplete('new-password')

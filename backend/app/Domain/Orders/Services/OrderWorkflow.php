@@ -12,6 +12,7 @@ use App\Domain\Orders\Enums\PaymentStatus;
 use App\Domain\Orders\Exceptions\OrderRuleViolation;
 use App\Domain\Orders\Models\Order;
 use App\Domain\Orders\Models\Shipment;
+use App\Domain\Payments\Services\PaymentService;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
@@ -158,27 +159,25 @@ final class OrderWorkflow
     }
 
     /**
-     * Cash collected for a COD order. Only the full order total can be
-     * recorded; partial collection is part of the return policy (D-9).
+     * Cash collected on delivery: records the rest of the order total (all
+     * of it for COD, the remainder after an online advance). Partial
+     * collection is part of the return policy (D-9).
      */
     public function markCodCollected(Order $order, User $actor): Order
     {
         $this->authorize($actor, Permission::OrdersManage);
 
         return $this->locked($order, function (Order $order) use ($actor) {
-            if ($order->payment_method !== 'cod') {
-                throw new OrderRuleViolation('Only cash-on-delivery orders can be marked as collected.', 'payment_status');
-            }
-            if ($order->payment_status !== PaymentStatus::Unpaid) {
+            if ($order->amountDue() <= 0 || ! in_array($order->payment_status, [PaymentStatus::Unpaid, PaymentStatus::PartiallyPaid], true)) {
                 throw new OrderRuleViolation('Payment is already recorded for this order.', 'payment_status');
             }
             if (! in_array($order->status, [OrderStatus::Shipped, OrderStatus::Delivered], true)) {
                 throw new OrderRuleViolation('Cash can only be recorded once the order is shipped or delivered.', 'payment_status');
             }
-            $this->history($order, 'payment_status', $order->payment_status->value, PaymentStatus::Paid->value, $actor, 'COD collected');
-            $order->payment_status = PaymentStatus::Paid;
-            $order->save();
-            $order->latestShipment?->forceFill(['cod_collected_amount' => $order->grand_total_amount])->save();
+            $due = $order->amountDue();
+            app(PaymentService::class)->recordCashCollection($order, $actor);
+            $order->refresh();
+            $order->latestShipment?->forceFill(['cod_collected_amount' => $due])->save();
 
             return $order;
         });

@@ -59,7 +59,7 @@
     @php
         $shipment = $order->latestShipment;
         $code = $shipment?->consignment_id ?: $shipment?->tracking_number ?: $order->reference;
-        $cod = $order->payment_status === PaymentStatus::Unpaid ? (int) $order->grand_total_amount : 0;
+        $cod = $order->payment_status === PaymentStatus::Paid ? 0 : $order->amountDue(); // the rest after any online payment
         $addr = $order->address;
     @endphp
     <section class="label" aria-label="Label for {{ $order->reference }}">

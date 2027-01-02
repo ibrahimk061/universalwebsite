@@ -346,6 +346,7 @@ Headers: `Idempotency-Key` (required, ≤255 chars), `X-Cart-Token` or `Authoriz
                "address_line": "…", "landmark": null },
   "shipping_method_id": 2,
   "payment_method": "cod",
+  "payment_plan": null,
   "customer_note": "…",
   "expected_total": 152000
 }
@@ -368,6 +369,10 @@ Headers: `Idempotency-Key` (required, ≤255 chars), `X-Cart-Token` or `Authoriz
 ```
 
 The access token is shown only here; the server stores its hash.
+
+Online payment (2027-01-02): `payment_method` is `cod`, `bkash` or `nagad` (only gateways switched on in Integrations → Payment gateways; others `422`). For bKash/Nagad, `payment_plan` is required: `advance` (pay the delivery charge now, the courier collects the rest) or `full`. `advance` with free delivery → `409 advance_unavailable`. The order is created `unpaid` like COD; the `201` body then also has `payment_redirect: { url, error }`: `url` is the gateway page, or `null` with `error` when the gateway could not start (the order stays placed and the customer can retry from the order page).
+
+The order payload has `payment`: `{ plan, paid, due, can_pay, pay_amount, payments: [{ gateway, amount, status, trx_id (paid only), at }] }` (money objects). `payment_status` can be `unpaid`, `partially_paid` or `paid`.
 
 | Error | When |
 |---|---|
@@ -398,13 +403,14 @@ Same access rules as the lookup. `multipart/form-data`: `items[i][order_item_id]
 
 The order payload has `returns`: `{ window_ends_at, can_request, returnable: { "<order item id>": qty }, reasons: [{value,label}], requests: [{ reference ("ORD-…-R1"), status (requested/approved/rejected/refunded), status_label, reason, items: [{product_name, variant_label, quantity}], rejection_reason, refund: {amount {money}, method, at} | null, created_at }] }`, and `items[].id`. Photos are private: staff view them at `/admin/returns/photos/{id}` (orders.view). Staff approve/reject (orders.manage) and record a refund already paid by bKash/Nagad/bank/cash with a reference (orders.refund: Manager, Owner); the refund is at most the items' paid amount (after coupon share, with VAT) plus the delivery charge once when the reason is damaged or wrong item. Recording sets the order's `payment_status` to `partially_refunded` or `refunded`.
 
-## 6. Payments (Phase 2)
+## 6. Payments (built 2027-01-02: bKash tokenized checkout, Nagad)
 
 | Method | Path | Notes |
 |---|---|---|
-| `POST` | `/payments/{provider}/initiate` | `{ order_reference }` + `Idempotency-Key` → `{ redirect_url }` |
-| `POST` | `/payments/{provider}/callback` | Provider webhook. Signature verified, amount/currency/reference checked, unique `provider_txn_id`; replay returns 200 without side effects. |
-| `GET` | `/payments/{provider}/return` | Browser return. **Never** marks an order paid; shows status from DB. |
+| `POST` | `/orders/{reference}/payments?t=…` | Same access rules as the order lookup; 10/min. Starts (or retries) the gateway payment for `payment.pay_amount` → `201 { "data": { "redirect_url": "…" } }`. `409 payment_unavailable` when nothing is payable (COD order, already paid, cancelled/shipped) or the gateway refuses. |
+| `GET` | `/payments/{bkash\|nagad}/callback` | Where the gateway sends the shopper back (bKash `paymentID` + `status`, Nagad `payment_ref_id`); 60/min. **The query only identifies the payment**: the server then calls bKash execute / query payment status or Nagad verify, and records `paid` only if the gateway says so and the amount and invoice/order id match. Idempotent (row lock; a settled payment is not touched again). Redirects to the order page with `&payment=success\|pending\|cancelled\|failed` (a message only; the page reads the real state). |
+
+A scheduler job (`payments:reconcile`, every 5 minutes) asks the gateway about payments still open after 3 minutes, so a shopper who closes the tab is still recorded; open payments older than a day are marked cancelled. `GET /appearance` lists the switched-on gateways in `payment_methods: [{ key, label }]`.
 
 ---
 

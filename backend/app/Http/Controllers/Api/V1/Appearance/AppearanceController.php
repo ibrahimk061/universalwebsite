@@ -7,6 +7,8 @@ use App\Domain\Appearance\Services\SectionResolver;
 use App\Domain\Appearance\Support\Menus;
 use App\Domain\Integrations\Services\PublicTracking;
 use App\Domain\Media\Models\Media;
+use App\Domain\Payments\Models\Payment;
+use App\Domain\Payments\Services\PaymentService;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -64,6 +66,8 @@ class AppearanceController extends Controller
             'custom_css' => $data['customise']['custom_css'],
             'verification' => (object) $data['customise']['verification'],
             'tracking' => PublicTracking::config(),
+            // Online payment options for checkout (cash on delivery is always offered).
+            'payment_methods' => array_map(fn (string $key) => ['key' => $key, 'label' => Payment::GATEWAY_LABELS[$key]], PaymentService::activeGateways()),
             'menus' => (object) Menus::resolve($data['menus']),
             'widgets' => (object) array_filter($data['widgets'], fn ($widgets) => $widgets !== []),
             'sections' => $data['sections'],

@@ -1,7 +1,7 @@
 import { int, readJson, sameOriginJson, shopFetch, str, toResponse } from "@/lib/shop";
 
 /**
- * POST /api/orders/ — place a COD order from the cart. Only the shopper's
+ * POST /api/orders/ — place an order from the cart (COD, or bKash/Nagad). Only the shopper's
  * details, address, delivery option and the total they saw are sent;
  * Laravel re-prices everything and refuses if the total changed.
  * The Idempotency-Key makes a retried click return the same order.
@@ -29,7 +29,8 @@ export async function POST(request: Request): Promise<Response> {
           landmark: str(address.landmark, 255) || null,
         },
         shipping_method_id: int(body.shipping_method_id, 1, Number.MAX_SAFE_INTEGER),
-        payment_method: "cod",
+        payment_method: ["bkash", "nagad"].includes(String(body.payment_method)) ? String(body.payment_method) : "cod",
+        payment_plan: body.payment_plan === "advance" || body.payment_plan === "full" ? body.payment_plan : null,
         customer_note: str(body.customer_note, 500) || null,
         expected_total: int(body.expected_total, 0, Number.MAX_SAFE_INTEGER),
       },
